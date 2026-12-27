@@ -80,7 +80,8 @@ For keyboard control, Tab to the divider and use the arrow keys to move
 it in 10-pixel steps. Home and End choose the smallest and largest sizes.
 Double-click the divider or press Enter to restore automatic sizing.
 
-The four edges remember their sizes separately until the webview reloads.
+The four edges remember their sizes separately, for each profile, also after
+a restart. They are kept in `own-windows.json`.
 The workspace limits how much space docks can take, especially with
 windows on opposite edges.
 
@@ -123,7 +124,7 @@ and share the widget tree limit. Multiple windows on the same edge can
 be cramped on small screens.
 
 After building the console, run `CHROMIUM=/path/to/chromium node ui/window-test.mjs`
-and `node ui/own-window-test.mjs`.
+and `node ui/own-window-test.mjs`. `node ui/map-window-test.mjs` checks the map in these windows.
 Set `MUD_CLIENT` when the executable is outside the default target directory.
 
 ### TideglassUI settings and colour picker

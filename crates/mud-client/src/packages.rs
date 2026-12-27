@@ -1,5 +1,6 @@
 //! Explicitly trusted startup packages. No extraction or persistent installation.
 mod automation;
+pub(crate) mod folders;
 pub mod modules;
 mod runtime;
 mod saved;
@@ -668,7 +669,15 @@ fn activate(
     if directory.is_symlink() {
         return Err(format!("package directory is a symlink: {}", directory.display()).into());
     }
+    // A folder that cannot be read may hold the player's files.
+    let new = match std::fs::read_dir(&directory) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    };
     std::fs::create_dir_all(directory)?;
+    if let Some(folders) = records.borrow().folders.clone() {
+        folders.installed(&name, path, new);
+    }
     let mut resources = Vec::new();
     // One reader per archive. Keeping keys in the ordinary mount table
     // preserves directory enumeration and uninstall semantics without
@@ -696,6 +705,22 @@ fn activate(
     }
     let copies = saved::Saved::open(Path::new(&home));
     let saved: Table = lua.named_registry_value(mud_lua::profile::PACKAGE_SAVED)?;
+    let mut info = package.info;
+    // setPackageInfo writes config.lua, also for an XML file that has none.
+    let config = format!("{name}/config.lua");
+    let shipped = package.files.get("config.lua").map_or(&[][..], Vec::as_slice);
+    if copies.replaces(Path::new(&home), &config, shipped) {
+        let key = format!("{home}/{config}");
+        saved.raw_set(key.as_str(), true)?;
+        // The package manager keeps the details of its own packages, for one
+        // exact archive.
+        if !records.borrow().keeps_info(&name) {
+            info.extend(folders::details(Path::new(&home), &name));
+        }
+    }
+    if !package.files.contains_key("config.lua") {
+        resources.push(format!("{home}/{config}"));
+    }
     for (file, data) in package.files {
         let key = format!("{home}/{name}/{file}");
         if copies.replaces(Path::new(&home), &format!("{name}/{file}"), &data) {
@@ -712,14 +737,14 @@ fn activate(
             mud_lua::profile::Module {
                 path: path.to_owned(),
                 priority,
-                info: package.info,
+                info,
                 resources,
             },
         );
     } else {
         records.borrow_mut().installed.push(mud_lua::profile::Package {
             name: name.clone(),
-            info: package.info,
+            info,
             resources,
         });
     }

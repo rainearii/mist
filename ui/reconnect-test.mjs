@@ -126,23 +126,23 @@ try {
   await page.mouse.up();
   await pause(200);
   assert.deepEqual([await page.evaluate(() => swaps),sockets.length,asked],[[true,false],4,[]]);
+  // Each faked step reads the page at once: a real state update in between would put the live connection back.
   // The keyboard is not held up, and stays in the same place.
   await page.focus('#toolbar [data-for="quit"]');
-  await page.evaluate(() => setStatus(false,"Disconnected",false,true));
-  const focused = () => page.evaluate(() => document.activeElement.dataset.for ?? document.activeElement.id);
-  assert.equal(await focused(),"reconnect");
-  await page.evaluate(() => setStatus(true,"Connected"));
-  assert.equal(await focused(),"quit");
+  const faked = (...status) => page.evaluate(status => {
+    setStatus(...status);
+    return ["quit","reconnect"].map(id => document.getElementById(id).disabled);
+  },status);
+  assert.deepEqual(await page.evaluate(() => [[false,"Disconnected",false,true],[true,"Connected"]].map(status => {
+    setStatus(...status);
+    return document.activeElement.dataset.for ?? document.activeElement.id;
+  })),["reconnect","quit"]);
   await page.keyboard.press("Enter");
   await until(()=>asked.length===1,"The key did nothing");
   // While Mist redials the last one stays, and Disconnect still ends the session. A missed answer changes nothing.
-  const state = () => page.evaluate(() => ["quit","reconnect"].map(id => document.getElementById(id).disabled));
-  await page.evaluate(() => setStatus(false,"Reconnecting",true));
-  assert.deepEqual(await state(),[false,true]);
-  await page.evaluate(() => setStatus(false,"Reconnecting"));
-  assert.deepEqual(await state(),[false,true]);
-  await page.evaluate(() => setStatus(false,"Disconnected"));
-  assert.deepEqual(await state(),[false,true]);
+  for (const status of [[false,"Reconnecting",true],[false,"Reconnecting"],[false,"Disconnected"]]) {
+    assert.deepEqual(await faked(...status),[false,true]);
+  }
   assert.equal(await showing(),"Disconnect Disconnect");
   await page.evaluate(() => setStatus(true,"Connected"));
   assert.deepEqual(errors,[]);

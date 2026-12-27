@@ -7,6 +7,9 @@ defaults new command lines to saving. Mist requires a separate opt-in
 for each named line because existing profiles may use those fields for
 private input. See [command history](preferences.md#what-gets-saved).
 
+The figures below are from an older run and are kept for their reasons. The current
+ones are in the [latest results](api-behaviour.md#latest-results).
+
 The table describes `5974475`. Since then `unzip` extracts synchronously and `saveProfile` writes XML.
 
 At `5974475`, **326 cases retain B and eight move to A** under a definition of B restricted to security and privacy. This changes the default failure split from 857 A and 334 B to 865 A and 326 B. C stays at 121 and D at 119. All 1,431 failures remain failures.

@@ -156,11 +156,40 @@ document.querySelector("#window").onclick = () => {
   else invoke("closeWindow","",state.active);
 };
 
-const indicators = [
-  ["unread", "●", "Unread output", tab => tab.unread === true],
-  ["offline", "○", "Offline", tab => tab.connected === false],
-  ["alert", "!", "Script attention", tab => tab.alert === true]
-];
+const filters = {
+  online: tab => tab.connected === true,
+  unread: tab => tab.unread === true,
+  alert: tab => tab.alert === true,
+  offline: tab => tab.connected === false
+};
+
+// A tab shows a dot (green when connected), its name, how many updates with new
+// text wait there, and "!" when a script asks for attention.
+function createFace() {
+  return ["dot", "label", "badge", "alert"].map(key => {
+    const part = document.createElement("span");
+    part.className = key;
+    if (key !== "label") part.setAttribute("aria-hidden", "true");
+    if (key === "alert") part.textContent = "!";
+    return part;
+  });
+}
+function updateFace(button, tab) {
+  const [dot, label, badge, alert] = [".dot", ".label", ".badge", ".alert"].map(key => button.querySelector(key));
+  const count = tab.count > 99 ? "99+" : String(tab.count || "");
+  dot.classList.toggle("online", filters.online(tab));
+  if (label.textContent !== tab.name) label.textContent = tab.name;
+  badge.textContent = count;
+  badge.hidden = !count;
+  alert.hidden = !filters.alert(tab);
+  const notes = [];
+  if (filters.offline(tab)) notes.push("Offline");
+  if (count) notes.push("Unread: " + count);
+  if (filters.alert(tab)) notes.push("Script attention");
+  if (notes.length) button.setAttribute("aria-description", notes.join(", "));
+  else button.removeAttribute("aria-description");
+  return filters.online(tab) ? ["Connected", ...notes] : notes;
+}
 
 // Walk from the active profile, even if a different tab has keyboard focus.
 // Only selecting a tab clears its unread marker in the host.
@@ -183,7 +212,7 @@ function updateUnread() {
   const count = state.tabs.filter(tab => tab.id !== state.active && tab.unread === true).length;
   const label = count ? "Next unread profile (" + count + " unread)" : "No other unread profiles";
   unread.disabled = !count;
-  unread.textContent = "● " + count;
+  unread.firstChild.textContent = count;
   unread.setAttribute("aria-label", label);
   unread.title = label + " · Ctrl+. next · Ctrl+, previous on tab bar";
 }
@@ -219,14 +248,13 @@ let candidate = "", returnTo;
 // searching. Keep the same candidate by ID as long as it still matches.
 function findTab(step = 0) {
   const term = filter.value.trim().toLowerCase();
-  const status = indicators.find(([key]) => key === scope.value);
+  const wanted = filters[scope.value];
   let profiles = state.tabs;
-  if (scope.value === "online") profiles = profiles.filter(tab => tab.connected === true);
   if (scope.value === "recent") {
     const tabs = new Map(state.tabs.map(tab => [tab.id, tab]));
     profiles = historyIds.slice(1).map(id => tabs.get(id)).filter(Boolean);
   }
-  const matches = profiles.filter(tab => tab.name.toLowerCase().includes(term) && (!status || status[3](tab)));
+  const matches = profiles.filter(tab => tab.name.toLowerCase().includes(term) && (!wanted || wanted(tab)));
   let index = matches.findIndex(tab => tab.id === candidate);
   if (index < 0) index = 0;
   else index = (index + step + matches.length) % matches.length;
@@ -234,9 +262,13 @@ function findTab(step = 0) {
   candidate = tab?.id || "";
   prev.disabled = next.disabled = matches.length < 2;
   match.disabled = !tab;
-  const marks = tab ? indicators.filter(item => item[3](tab)).map(item => item[1]).join("") : "";
-  const text = tab ? [String(index + 1) + "/" + matches.length, marks, tab.name].filter(Boolean).join(" ") : "No match";
-  if (match.textContent !== text) match.textContent = text;
+  const text = tab ? (index + 1) + "/" + matches.length : "No match";
+  if (!match.children.length) match.append(document.createElement("span"), ...createFace());
+  const [position, ...face] = match.children;
+  if (position.textContent !== text) position.textContent = text;
+  for (const part of face) part.hidden = !tab;
+  if (tab) updateFace(match, tab);
+  else match.removeAttribute("aria-description");
   match.title = tab ? "Switch to " + tab.name : text;
 }
 
@@ -315,16 +347,7 @@ function createTab(id) {
   row.dataset.id = id;
   const name = document.createElement("button");
   name.className = "name";
-  const status = document.createElement("span");
-  status.className = "status";
-  status.setAttribute("aria-hidden", "true");
-  for (const [key, symbol] of indicators) {
-    const mark = document.createElement("span");
-    mark.className = key;
-    mark.textContent = symbol;
-    status.append(mark);
-  }
-  name.append(status, document.createTextNode(""));
+  name.append(...createFace());
   name.onclick = event => {
     // Escape or a Shift release can end capture over the original tab.
     if (!event.detail || !ignoreTearClick) invoke("select", id);
@@ -346,19 +369,7 @@ function createTab(id) {
 }
 
 function updateButton(button, tab) {
-  const labels = [], legend = [];
-  indicators.forEach(([, symbol, label, visible], index) => {
-    const show = visible(tab);
-    button.firstChild.children[index].hidden = !show;
-    if (show) {
-      labels.push(label);
-      legend.push(symbol + " " + label);
-    }
-  });
-  if (button.lastChild.data !== tab.name) button.lastChild.data = tab.name;
-  button.title = [tab.name, ...legend].join("\n");
-  if (labels.length) button.setAttribute("aria-description", labels.join(", "));
-  else button.removeAttribute("aria-description");
+  button.title = [tab.name, ...updateFace(button, tab)].join("\n");
 }
 
 function render(next) {

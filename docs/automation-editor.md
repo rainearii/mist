@@ -134,7 +134,8 @@ Safe start cannot be used with a replay or a snapshot.
 ## While disconnected
 
 Use the desktop launcher to edit named rules while the game is closed.
-Choose a profile and open **Scripts**. Enter
+Choose a profile and open **Options → Scripts**. A new game shows that tab
+after you have opened it once. Enter
 an existing or new `.json` path under **Automation file to load and save**
 and choose **Edit automation…**. Use an absolute path, or a path relative
 to `data/` in portable mode.

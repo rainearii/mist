@@ -136,7 +136,8 @@ const USAGE: &str =
        mist-client --forget-certificate HOST PORT
        mist-client --module-list PATH --forget-module NAME
 
-Default transport is unencrypted TCP. Terminal input remains visible.
+Default transport is unencrypted TCP. What you type stays visible unless the
+game hides it, which only works in an interactive terminal.
 --discord ID     Let trusted Lua scripts share presence via local Discord IPC
                  for this session. Preferences has a lasting switch.
 --record PATH    Save incoming game data to a new private replay file
@@ -1027,7 +1028,7 @@ async fn drive(
                         && matches!(&*input, Input::Web(ui) if ui.generation == profile)
                     {
                         let mut windows = session.profile.windows.borrow_mut();
-                        if let Some(item) = windows.widgets.items.get_mut(&name).filter(|w| w.kind == "userwindow") {
+                        if let Some(item) = windows.widgets.dockable_mut(&name) {
                             item.visible = true;
                         }
                     }
@@ -1041,6 +1042,13 @@ async fn drive(
                             None => Change::Back,
                         };
                         widgets::own_window(session, name, view, change);
+                    }
+                }
+                Some(Command::DockSizes { profile, sizes }) => {
+                    if matches!(&*input, Input::Web(ui) if ui.generation == profile) {
+                        if let Err(error) = session.profile.windows.borrow_mut().set_dock_sizes(sizes) {
+                            eprintln!("Dock size: {error}");
+                        }
                     }
                 }
                 Some(Command::Window{name,dock,position,size}) => {

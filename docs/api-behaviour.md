@@ -1,5 +1,20 @@
 # Mudlet Lua behaviour audit
 
+## Latest results
+
+Measured on 27 December 2026, on the code after 0.5.0, with all 140 spec files
+from Mudlet `e78d575`: 7,245 passes, 514 failures and 696 skips.
+
+| Failures | Count |
+| --- | ---: |
+| Deliberate differences | 387 |
+| Limits of the test setup | 75 |
+| Need a real window or sound | 48 |
+| Real gaps, all about the built-in game list | 4 |
+
+The other counts on this page and in the reviews it links are from older runs.
+Each names the commit it measured. They are kept for their reasons.
+
 ## Reproduce the results
 
 Run these commands from the repository root with a freshly built client
@@ -362,10 +377,10 @@ the server stream. Server actions remain subject to command review.
 - `MxpParsing_spec.lua` went from 8 / 38 / 1 to 16 / 30 / 1.
 - `MXPTags_spec.lua` went from 16 / 42 / 0 to 22 / 36 / 0.
 
-## Current measurements
+## Per-file run at 219f0f1
 
 Mist `219f0f1` ran the same 140 files from Mudlet `e78d575`.
-The opening table records the historical baseline.
+The [historical audit](#historical-audit) has the runs before it.
 
 | Run | Pass | Fail | Skip |
 | --- | ---: | ---: | ---: |
@@ -630,7 +645,7 @@ one skipped file each. Two registration groups rely on debug access that Mist li
 The runner compares the whole expected error, allowing one Lua source
 location prefix. It uses simple table equality. Available debug
 functions and call stacks can affect results. Counts describe this
-specific headless configuration. They include missing fixtures and
+specific test configuration. They include missing fixtures and
 harness limitations alongside real differences in behaviour.
 
 ## Findings and fixes
@@ -645,8 +660,9 @@ harness limitations alongside real differences in behaviour.
   unchanged. Upstream accepts some unsolicited subnegotiations and larger
   scripted feeds that Mist rejects.
 - Trigger capture tables exist before the first dispatch. Single-line
-  triggers no longer inherit previous multiline captures. Mist still
-  constructs tables eagerly, which differs from Mudlet's lazy globals.
+  triggers no longer inherit previous multiline captures. Mist
+  builds the tables when a script first reads them, as Mudlet does. Turning off
+  `lazyCaptureGlobals` builds them at once.
 - The speech recognition API now exposes the disabled-engine state and
   reports errors without recursively calling the same error handler.
   Mist does not record audio or load models.

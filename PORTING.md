@@ -144,8 +144,10 @@ using the existing binary or JSON writer.
   written for an empty array. Names of the default and unnamed areas are not
   taken from the file. An invalid player-room colour keeps the map's.
   A relative path is inside the profile directory. No progress dialog.
-- The player-room marker settings (style, diameters, colours) are stored in
-  `Map` for the file; nothing draws with them yet.
+- The player-room marker settings (style, diameters, colours) are drawn on the
+  2D maps, and give the 3D ring its colour and size. Mudlet's `original` style
+  keeps Mist's gold ring instead of Mudlet's red disc. The terrain and
+  perspective panel keeps its own marker.
 
 ## Pathfinding
 
@@ -171,13 +173,15 @@ using the existing binary or JSON writer.
 - During route preview and walking, a gold marker indicates the destination
   if visible on the local sidebar map.
 - [Custom paths](docs/views.md) are projected from visible rooms. The client
-  lacks Mudlet’s renderer indexes and full-area level-of-detail rendering.
+  lacks Mudlet’s renderer indexes. The area map draws plain rooms below 4 pixels
+  per map unit, Mudlet's limit, and leaves out the exits they cover. It shows at
+  most 8,192 rooms of an area.
   The 2D canvas is a local view with [room editing and map copies](docs/map-tools.md).
 
 [Console logs](docs/console-port.md) support plain text and HTML with
 optional timestamps. Logs record committed game rows before display wrapping.
 With `undoServerWrap`, the client first joins likely wrapped prose, using
-a 250 ms wait and an 8,192-unit paragraph limit. See [rejoining
+a 300 ms wait and an 8,192-unit paragraph limit. See [rejoining
 prose](docs/console-port.md#rejoin-prose-wrapped-by-the-game).
 
 ## OSC 8 link styling (`mud-core::link_style`)
@@ -637,7 +641,7 @@ the next recording can start cleanly.
   `getConnectionInfo` returns the peer, falling back to the configured
   server if either peer field is missing, and the same connection flag
   that `sendGMCP` checks. The host supplies both addresses.
-- `getConfig` and `setConfig` support 127 keys, including inverse aliases.
+- `getConfig` and `setConfig` support more than 120 keys, including inverse aliases.
   The bundled Other.lua wrappers support snapshots, key lists and table updates.
   See `config.rs` for the list. Other keys return the invalid option warning.
   `commandSeparator` updates `getCommandSeparator` and the command splitter.
@@ -653,8 +657,8 @@ the next recording can start cleanly.
   from Qt in precision.
 - `getPackages` returns a snapshot of installed names in host load order.
   `getPackageInfo` and `setPackageInfo` use profile-local metadata for
-  startup packages loaded through the package manager. Replay and runtime
-  installs keep metadata in memory.
+  startup packages loaded through the package manager. `setPackageInfo` also
+  writes the package's `config.lua`. Replays keep metadata in memory.
   `uninstallPackage` raises `sysUninstall` and `sysUninstallPackage` before
   removing the record and queueing the name in `Packages::removed`.
   A package from the package manager is also switched off in the profile's
@@ -665,8 +669,12 @@ the next recording can start cleanly.
   returns a warning immediately. Temporary automation and anonymous handlers created directly by
   package scripts and mounted Lua files are detached during removal,
   including named IDManager registrations. Other indirect
-  registrations and global side effects can survive. Install deferral,
-  config.lua writes and directory deletion remain unimplemented.
+  registrations and global side effects can survive.
+  Uninstalling a package or module deletes
+  [its folder](docs/runtime-packages.md#the-package-folder) if an install made it.
+  Mudlet deletes any folder of that name except its own four.
+  Mudlet puts off an install while it saves the profile in the background.
+  `saveProfile` here ends before the script goes on, so nothing is put off.
 
 The host implements [IRC](docs/irc.md), [Discord presence](docs/discord.md)
 and [child process callbacks](docs/script-io.md#child-processes) with explicit
@@ -762,7 +770,8 @@ Priority is metadata only. Sync follows edits to trusted files without writing b
   compile before scripts execute and register after scripts finish. Their
   names and active folder paths are retained within each package. Empty
   folders are omitted. The host raises `sysInstall` and `sysInstallPackage`
-  synchronously. It skips profile restore events.
+  synchronously. `sysLoadEvent` follows once, after all packages and startup
+  scripts have run.
 - `--package-list PATH` restores local startup archives in order. Explicit
   packages replace entries by name in place or append. The client checks
   every saved digest and parses all archives before saving updates, then
@@ -807,8 +816,9 @@ Priority is metadata only. Sync follows edits to trusted files without writing b
 - Trusted startup packages can call `installPackage`
   with the exact profile path of a bundled .mpackage. The loader uses
   archive bytes from the parent, permits one level and rejects duplicate
-  or recursive requests. Uninstall detaches XML actions and named handlers.
-  Lua-created globals and anonymous handlers can outlive their owner.
+  or recursive requests. Uninstall detaches XML actions, named
+  handlers and anonymous handlers that the package's own scripts registered.
+  Lua-created globals and handlers registered indirectly can outlive their owner.
 - The CLI overlays archive paths under `getMudletHomeDir()/NAME/` for
   `io.exists`, `loadfile`, `dofile` and read-only `io.open` calls. The latter
   uses temporary files. Other paths use the real filesystem. The host
@@ -1000,8 +1010,8 @@ directly using `connect`, `receive`, `input`, `tick`, `take_output`,
   TTYPE response is `MIST`. Further requests support
   [MTTS and NEW-ENVIRON terminal discovery](docs/telnet.md#terminal-discovery).
   NAWS starts at 80 by 24 cells. Hosts can set the dimensions explicitly.
-  Interactive Unix terminals sample the window at connection time and
-  every 500 ms. Piped input or output keeps the default size.
+  Interactive Unix terminals and Windows consoles sample the window at
+  connection time and every 500 ms. Piped input or output keeps the default size.
 - A doubled IAC is text. GA and EOR commit separate prompt markers.
   Wire CR is removed before the buffer sees it. Unfinished lines are
   visible immediately. Triggers run after the buffer commits each line,
@@ -1015,14 +1025,14 @@ directly using `connect`, `receive`, `input`, `tick`, `take_output`,
   payloads above 1 MiB are dropped. A read expanding above 8 MiB or a
   pending line above 1,048,576 UTF-16 units ends the session.
 - While the server requests remote echo, typed input bypasses aliases and
-  Lua. Interactive Unix terminals suppress echo and history while hidden,
-  discarding pending input when the mode changes. Other platforms keep
-  operating-system echo settings. The CLI prints plain text
+  Lua. Interactive Unix terminals and Windows consoles suppress echo and
+  history while hidden, discarding pending input when the mode changes. Piped
+  input keeps the operating system's echo settings. The CLI prints plain text
   and main-console echoes. Styling, links and
   edits to earlier lines stay in the model.
-- Optional `--reconnect` shares three retries across one invocation, waiting
-  1, 2 and 4 seconds. Windows and interactive terminals then go on for about
-  15 minutes. Only established connections can trigger a retry.
+- Optional `--reconnect` retries after 1, 2 and 4 seconds. Windows and
+  interactive terminals then go on for about 15 minutes. The limit resets
+  after five seconds online or a typed `/reconnect`. Only established connections can trigger a retry.
   TCP dial failures consume the budget. Verification and authentication
   errors stop immediately. The host disables new SSH host key acceptance
   after the first connection. Input lines received offline are discarded.
@@ -1098,8 +1108,10 @@ a secure flag and the SSH channel type.
 `yajl.to_value`, `yajl.to_string`, `yajl.null` and `json_to_value` use
 `serde_json` and mlua's Serde bridge. Error texts, mixed tables, numeric
 precision and null representation can differ from lua-yajl. Empty
-payloads and `Char.Login.Token` become empty objects. No login, download
-or media actions are performed. Package names must have nonempty segments,
+payloads and `Char.Login.Token` become empty objects. GMCP messages never log
+you in. A `Client.GUI` or `Client.Map` offer is downloaded only after the player
+agrees, and `Client.Media.Listener` only changes the direction the listener
+faces. Package names must have nonempty segments,
 at most 64 levels and at most 1024 UTF-8 bytes.
 
 A valid `Char.Vitals` update sets `gmcp.Char.Vitals`, then raises
@@ -1204,8 +1216,11 @@ for key dispatch, package import and persistence.
   resize notifications until shown and restore saved layout once per dock.
   Creating a mapper fires `mapOpenEvent` and `sysMapWindowOpened`.
   Hiding a nested command line container returns the input to the footer.
-  Native focus, history, map rendering, Qt layout import and full widget
-  ownership remain incomplete. The terminal provides no graphical surface.
+  `createMapper` draws the map in the main window or in a user window, and
+  `openMapWidget` opens it in a window the player can dock, move and close.
+  Mudlet's `windowLayout.dat` holds Qt's own state for its whole main window
+  and is not imported. `saveWindowLayout` leaves out the map window's place.
+  The terminal provides no graphical surface.
 
 ## Lua API design
 

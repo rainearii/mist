@@ -732,9 +732,9 @@ unchanged.
 
 ## Menu shortcuts
 
-Open **Options → Preferences → Shortcuts**. You can assign keys to 40
+Open **Options → Preferences → Shortcuts**. You can assign keys to 44
 actions, including individual automation tabs, Highlights, command history,
-fullscreen and font size. The 28 additional actions start unassigned so
+fullscreen and font size. The other 32 actions start unassigned so
 existing bindings keep working. To find an assigned combination, type it
 in **Find in settings** and press Enter to focus that action.
 

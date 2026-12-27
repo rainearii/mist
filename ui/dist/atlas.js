@@ -126,6 +126,7 @@ var Atlas;
         view.shade(approved());
         view.pin(current?.overlay, viewed);
         view.emphasise(shownZ);
+        view.wear(current?.map?.marker);
         view.mark(context?.from, selected?.id);
         view.fit();
     }
@@ -703,10 +704,11 @@ var Atlas;
     function repin() {
         if (!dialog.open)
             return;
-        const now = JSON.stringify(current?.overlay ?? null);
+        const now = JSON.stringify([current?.overlay, current?.map?.marker]);
         if (now === pinned)
             return;
         pinned = now;
+        view?.wear(current?.map?.marker);
         if (shownZ !== undefined)
             view?.pin(current?.overlay, viewed);
         draw();
@@ -920,6 +922,7 @@ var Atlas;
             draw();
         if (view) {
             view.emphasise(shownZ);
+            view.wear(current?.map?.marker);
             view.mark(context?.from, r?.id);
             if (fit)
                 view.fit();
@@ -989,6 +992,8 @@ var Atlas;
         ctx.clearRect(0, 0, width, height);
         ctx.scale(ratio, ratio);
         ctx.lineWidth = 1;
+        // Mudlet's limit. An outline would cover the colour of a room this small.
+        const tiny = camera.step < 4;
         const size = Math.max(2, Math.min(23, camera.step * .54));
         // Test in world coordinates before projecting. Keep connections crossing
         // the viewport even when both endpoints are outside it.
@@ -1000,7 +1005,8 @@ var Atlas;
         for (const { from, to, dir } of edges) {
             if ((from.x < left && to.x < left) || (from.x > right && to.x > right) ||
                 (from.y < bottom && to.y < bottom) || (from.y > top && to.y > top) ||
-                (drawing?.source === from && drawing.dir === dir))
+                (drawing?.source === from && drawing.dir === dir) ||
+                (tiny && Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) * camera.step <= size))
                 continue;
             const a = pixel(from), b = pixel(to);
             ctx.moveTo(a.x, a.y);
@@ -1024,10 +1030,17 @@ var Atlas;
         ctx.font = "12px monospace";
         const margin = Math.max(30, camera.step / 2); // include partially visible room IDs
         const xLimit = (centerX + margin) / camera.step, yLimit = (centerY + margin) / camera.step;
+        const blobs = new Map();
         for (const r of shown) {
             if (Math.abs(r.x - camera.x) > xLimit || Math.abs(r.y - camera.y) > yLimit)
                 continue;
             const { x, y } = pixel(r);
+            if (tiny) {
+                const of = blobs.get(r.color) ?? new Path2D();
+                blobs.set(r.color, of);
+                of.rect(x - size / 2, y - size / 2, size, size);
+                continue;
+            }
             ctx.fillStyle = r.color;
             ctx.fillRect(x - size / 2, y - size / 2, size, size);
             ctx.strokeStyle = r.locked ? "#ff9777" : "#91b8c2";
@@ -1036,6 +1049,10 @@ var Atlas;
                 ctx.fillStyle = "#dbebec";
                 ctx.fillText("#" + r.id, x, y + size / 2 + 13, camera.step - 3);
             }
+        }
+        for (const [color, rooms] of blobs) {
+            ctx.fillStyle = color;
+            ctx.fill(rooms);
         }
         function mark(id, offset, color) {
             const room = id === undefined ? undefined : rooms.get(id);
@@ -1048,7 +1065,13 @@ var Atlas;
             ctx.lineWidth = 2;
             ctx.stroke();
         }
-        mark(context?.from, 3, "#fbd695");
+        const look = current?.map?.marker, own = context && rooms.get(context.from);
+        if (look && own && own.z === shownZ) {
+            const { x, y } = pixel(own);
+            MapPins.player(ctx, x, y, size, look);
+        }
+        else
+            mark(context?.from, 3, "#fbd695");
         mark(selected?.id, 7, "#68e2c6");
         paintLabels(ctx, true);
         MapPins.paint(ctx, current?.overlay, MapPins.floor(viewed, shownZ, centerX - camera.x * camera.step, centerY + camera.y * camera.step, camera.step));

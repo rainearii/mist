@@ -43,12 +43,12 @@ Change nothing outside your game's folder.
 | Field | What to write |
 | --- | --- |
 | `name` | The game's name, up to 40 characters |
-| `host` | The domain name players connect to, not an IP address. A name on a shared domain is fine |
+| `host` | The domain name players connect to, in lower case, not an IP address. A name on a shared domain is fine |
 | `port` | The port players connect to |
 | `tls` | `true` if that port uses TLS, otherwise `false`. If you have both, list the TLS port, unless its certificate is self-signed, expired or for another name. Then list the plain port |
-| `website` | The game's website, starting with `https://` or `http://` |
+| `website` | The game's website, starting with `https://` or `http://`, up to 200 characters |
 | `about` | One or two sentences in your own words, up to 200 characters |
-| `language` | The language or languages the game is played in |
+| `language` | The language or languages the game is played in, up to 60 characters |
 
 All fields are required and there are no others. Save the file as UTF-8.
 

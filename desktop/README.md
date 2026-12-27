@@ -47,6 +47,7 @@ passkey sessions show it as soon as sign-in is complete, so it never covers
 a question. Profile tabs appear once the client is ready.
 When the game ends the session, the window stays open with the last text.
 Type `/reconnect` or press **Alt+R** to connect again, or close the window.
+**Theme** at the top right sets the manager to Light or Dark. Auto follows your system.
 The manager prevents a second launch of an open profile from that instance.
 **Save** stores the form in `~/.mud-client/connections.json`. Changing the
 name changes the client profile directory used on the next connection.
@@ -142,12 +143,13 @@ changes to **Release to detach**, then release the mouse while holding Shift.
 Press Escape or release Shift first to cancel. Use an ordinary drag to move
 a profile into another window’s tab strip.
 
-The tab strip marks unread game output with **●**, an offline profile
-with **○**, and a script alert with **!**. Hover over the tab for a
-description. Selecting a tab clears its unread marker. Game text stays
-inside the profile. Hidden input, local command echoes and empty lines
-do not count as unread output. With a tab button focused, use Left,
-Right, Home and End to move focus without switching profiles. Press
+The dot on a tab is green while the profile is connected and grey when it
+is not. The number after the name counts updates with new game text, up to
+99+, and **!** is a script alert. Hover over the tab for a description.
+Selecting a tab clears its number. Game text stays inside the profile.
+Hidden input, local command echoes and empty lines do not count. With a
+tab button focused, use Left, Right, Home and End to move focus without
+switching profiles. Press
 **Enter** or **Space** to switch to the focused game. Hold **Ctrl+Shift**
 with the navigation keys to
 move the focused tab one place or to the start or end. Moving an inactive
@@ -157,7 +159,8 @@ With focus on the tab strip, **Ctrl+1** through **Ctrl+8** select a tab
 by position and **Ctrl+9** selects the last tab. These shortcuts leave
 your game key bindings available when typing commands.
 
-The **●** button counts other profiles in this window with unread output.
+The number at the right end of the tab strip counts other profiles in this
+window with unread output.
 Click it or press **Ctrl+period** with the tab bar focused to jump to the
 next unread profile. **Ctrl+comma** jumps to the previous one. Both follow
 tab order, wrapping around at the ends. Alerts alone do not count.

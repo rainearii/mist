@@ -323,6 +323,11 @@ pub enum Command {
         #[serde(default)]
         keep: bool,
     },
+    /// The player dragged the divider of a dock. An edge left out is automatic.
+    DockSizes {
+        profile: u64,
+        sizes: mud_lua::geyser::own_windows::DockSizes,
+    },
     Window {
         name: String,
         dock: String,
@@ -889,6 +894,9 @@ async fn submit(State(console): State<Arc<Console>>, Json(mut command): Json<Com
                 && toggle.is_none_or(|id| id > 0 && position.is_some() && !*clear)
         }
         Command::RevealWindow { name, .. } => valid_name(name),
+        Command::DockSizes { sizes, .. } => sizes
+            .iter()
+            .all(|(side, size)| mud_lua::geyser::own_windows::valid_dock(side, *size)),
         Command::OwnWindow {
             name,
             view,
@@ -2228,6 +2236,9 @@ mod tests {
             r#"{"type":"ownwindow","profile":0,"view":1,"place":[0,0,9,9],"keep":true}"#,
             r#"{"type":"ownwindow","profile":0,"view":1,"place":[0,0,0,9]}"#,
             r#"{"type":"ownwindow","profile":0,"view":1,"place":[70000,0,9,9]}"#,
+            r#"{"type":"docksizes","profile":0,"sizes":{"floating":300}}"#,
+            r#"{"type":"docksizes","profile":0,"sizes":{"left":0}}"#,
+            r#"{"type":"docksizes","profile":0,"sizes":{"left":300,"right":65536}}"#,
             r#"{"type":"send","text":"one\ntwo","secret":false}"#,
             r#"{"type":"send","text":"one\rtwo","secret":false}"#,
             r#"{"type":"send","text":"one"}"#,

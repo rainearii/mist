@@ -19,6 +19,9 @@ files and loopback services. The Rust source scan and RustSec maintenance
 check below exclude these JavaScript tools. The UI lockfile has no
 runtime dependencies.
 
+The [browser server](../server/README.md) has its own lockfile with one runtime
+dependency, `ws`. This review did not cover it.
+
 ## Policy checks
 
 On the same day, cargo-deny 0.22.3 passed the advisory,
@@ -118,10 +121,10 @@ through callers. Neither column establishes runtime safety.
 | `jiff` 1.1.1 | ACL | MIT or Unlicense | hit | Clear | OS clock, system zone files and Windows time-zone lookup. |
 | `mio` 1.2.6 | L | MIT | hit | Clear | Connects and polls TCP streams for Lua sockets. |
 | `mlua` 0.12.3 | ALT | MIT | hit | Clear | Embeds Lua 5.1. File and socket access depend on exposed libraries and host callbacks. |
-| `mud-core` 0.5.0 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
-| `mud-lua` 0.5.0 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
-| `mud-net` 0.5.0 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
-| `mud-package` 0.5.0 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
+| `mud-core` 0.5.1 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
+| `mud-lua` 0.5.1 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
+| `mud-net` 0.5.1 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
+| `mud-package` 0.5.1 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
 | `pcre2` 0.2.11 | C | Unlicense OR MIT | hit | Clear | Native regular expression matching on supplied text. |
 | `pcre2-sys` 0.2.10 | L | Unlicense OR MIT | hit | Clear | Native PCRE2 bindings for Lua patterns. |
 | `png` 0.18.1 | CDT | MIT or Apache-2.0 | – | Clear | Decodes images and writes map exports to supplied streams. |
@@ -171,6 +174,7 @@ do
     cargo tree --manifest-path "$root/Cargo.toml" --locked --target all --duplicates
 done
 npm audit --prefix ui
+npm audit --prefix server
 ```
 
 The tree command shows resolved edges for enabled features. To reproduce

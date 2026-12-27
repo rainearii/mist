@@ -346,6 +346,8 @@ Local `feedTriggers` input stays literal.
   and 7 make open, secure or literal text the default respectively.
   Secure formatting can carry across physical lines. Clickable targets and
   suggestions end at the physical boundary, including a joined newline.
+- In secure mode `<FRAME>` opens a panel in the game window and `<DEST>` sends
+  text to it, for up to 20 panels. See [MXP frame input](security-differences.md#mxp-frame-input).
 - This subset does not execute commands, request credentials,
   download media or open URLs automatically. Unknown tags and unfinished tokens are kept
   as text. The parser bounds unfinished tags to 1,024 UTF-16 units and

@@ -25,7 +25,13 @@ pub enum Pane {
 pub struct Places {
     windows: BTreeMap<String, Place>,
     views: BTreeMap<i32, Place>,
+    /// Width of the left and right docks and height of the top and bottom
+    /// ones, for the edges the player resized.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    docks: DockSizes,
 }
+
+pub type DockSizes = BTreeMap<String, i32>;
 
 #[derive(Default)]
 pub(crate) struct OwnWindows {
@@ -52,12 +58,17 @@ pub fn valid_place(place: &Place) -> bool {
     [x, y].iter().all(|n| (-65535..=65535).contains(*n)) && [width, height].iter().all(|n| (1..=65535).contains(*n))
 }
 
+pub fn valid_dock(side: &str, size: i32) -> bool {
+    matches!(side, "left" | "right" | "top" | "bottom") && (1..=65535).contains(&size)
+}
+
 fn read(path: &Path) -> Option<Places> {
     let mut places: Places = serde_json::from_slice(&layout::contents(path)?).ok()?;
     places
         .windows
         .retain(|name, place| !name.is_empty() && name.len() <= 512 && valid_place(place));
     places.views.retain(|id, place| *id > 0 && valid_place(place));
+    places.docks.retain(|side, size| valid_dock(side, *size));
     while places.windows.len() > MOST {
         places.windows.pop_last();
     }
@@ -71,6 +82,12 @@ impl OwnWindows {
     fn places(&self) -> &Places {
         self.places
             .get_or_init(|| self.path.as_deref().and_then(read).unwrap_or_default())
+    }
+
+    fn save(&self) -> std::io::Result<()> {
+        let bytes = serde_json::to_vec(self.places())?;
+        let path = self.path.as_deref().ok_or(std::io::ErrorKind::NotFound)?;
+        layout::replace(path, &bytes)
     }
 }
 
@@ -89,7 +106,7 @@ impl Windows {
         let own = &mut widgets.own;
         let mut home = None;
         if let Pane::Window(name) = &pane {
-            let item = widgets.items.get_mut(name).filter(|w| w.kind == "userwindow");
+            let item = super::dockable(&mut widgets.items, &mut widgets.mapper, name);
             match (&change, item) {
                 (Change::Out(_), None) => return Ok(None),
                 (Change::Out(_), Some(item)) => {
@@ -99,7 +116,9 @@ impl Windows {
                     home = own.homes.remove(name);
                     if let (Some(size), Some(item)) = (home, item) {
                         item.size = size;
-                        self.user_window_sizes.insert(name.clone(), size);
+                        if item.kind == "userwindow" {
+                            self.user_window_sizes.insert(name.clone(), size);
+                        }
                     }
                 }
             }
@@ -118,11 +137,23 @@ impl Windows {
             Pane::View(id) => remember(&mut places.views, id, place),
         };
         if changed {
-            let bytes = serde_json::to_vec(places)?;
-            let path = own.path.as_deref().ok_or(std::io::ErrorKind::NotFound)?;
-            layout::replace(path, &bytes)?;
+            own.save()?;
         }
         Ok(home)
+    }
+
+    /// Remember the docks the player resized. An edge left out sizes itself.
+    pub fn set_dock_sizes(&mut self, sizes: DockSizes) -> std::io::Result<()> {
+        if !sizes.iter().all(|(side, size)| valid_dock(side, *size)) {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        }
+        let own = &mut self.widgets.own;
+        own.places();
+        match own.places.get_mut() {
+            Some(places) if places.docks != sizes => places.docks = sizes,
+            _ => return Ok(()),
+        }
+        own.save()
     }
 }
 

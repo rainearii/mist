@@ -1573,7 +1573,7 @@ dependencies = [
 
 [[package]]
 name = "mud-client"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "base64",
@@ -1616,7 +1616,7 @@ dependencies = [
 
 [[package]]
 name = "mud-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bitflags",
  "encoding_rs",
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [[package]]
 name = "mud-lua"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "gif",
  "icu_casemap",
@@ -1660,14 +1660,14 @@ dependencies = [
 
 [[package]]
 name = "mud-net"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "flate2",
 ]
 
 [[package]]
 name = "mud-package"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "flate2",
  "mud-core",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "mud-portable"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "ed25519-dalek",
  "embed-resource",

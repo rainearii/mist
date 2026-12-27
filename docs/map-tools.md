@@ -9,7 +9,7 @@ The editor changes room name, symbol, environment, travel weight, route lock and
 ## Load a map and walk a route
 
 In the launcher, enter the file under **Options → Map → Map file** and, if needed,
-your **Room ID**. In a [terminal](terminal.md), use `--map PATH` to open a Mudlet binary map, a JSON map or an IRE-style
+your **Room ID**. A new game shows the **Map** tab after you have opened it once. In a [terminal](terminal.md), use `--map PATH` to open a Mudlet binary map, a JSON map or an IRE-style
 XML map before loading packages and scripts. The client leaves the
 original file unchanged. Use `--room ID` to override the starting position.
 XML maps need this option or a mapper script to set the location.

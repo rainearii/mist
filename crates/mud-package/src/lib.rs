@@ -446,9 +446,28 @@ impl Package {
     }
 }
 
+/// The key and what follows the equals sign. Mist and Mudlet write a key that
+/// is not a Lua name as `_G["two words"]`.
+fn assignment(line: &str) -> Option<(String, &str)> {
+    let Some(text) = line.trim_start().strip_prefix("_G[\"") else {
+        let (key, value) = line.split_once('=')?;
+        let key = key.trim();
+        let plain = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        return plain.then(|| (key.to_owned(), value));
+    };
+    let mut escaped = false;
+    let end = text.find(|c| {
+        let found = c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+        found
+    })?;
+    let value = text[end + 1..].strip_prefix(']')?.trim_start().strip_prefix('=')?;
+    Some((quoted(&format!("\"{}\"", &text[..end]))?, value))
+}
+
 // The literal string forms used by package exporters, nothing computed. Only
 // a long bracket value can continue over several lines.
-fn metadata(source: &str) -> BTreeMap<String, String> {
+pub fn metadata(source: &str) -> BTreeMap<String, String> {
     let mut info = BTreeMap::new();
     let mut rest = source;
     // The next closing bracket, and where the text after it goes on if it
@@ -457,33 +476,30 @@ fn metadata(source: &str) -> BTreeMap<String, String> {
     while !rest.is_empty() {
         let base = source.len() - rest.len();
         let (line, mut next) = rest.split_once('\n').unwrap_or((rest, ""));
-        if let Some((key, value)) = line.split_once('=') {
-            let key = key.trim();
-            let value = value.trim();
-            if !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-                let text = if value.starts_with("[[") {
-                    let start = base + line.len() - line.split_once('=').unwrap().1.trim_start().len() + 2;
-                    let (end, after) = match close {
-                        Some(known) if known.0 >= start => known,
-                        _ => source[start..].find("]]").map_or((usize::MAX, None), |at| {
-                            let tail = &source[start + at + 2..];
-                            let (rest, after) = tail.split_once('\n').unwrap_or((tail, ""));
-                            (start + at, rest.trim().is_empty().then_some(source.len() - after.len()))
-                        }),
-                    };
-                    close = Some((end, after));
-                    after.map(|after| {
-                        next = &source[after..];
-                        let text = source[start..end].replace("\r\n", "\n");
-                        // Lua drops a line break right after the opening bracket.
-                        text.strip_prefix('\n').map(str::to_owned).unwrap_or(text)
-                    })
-                } else {
-                    quoted(value)
+        if let Some((key, raw)) = assignment(line) {
+            let value = raw.trim();
+            let text = if value.starts_with("[[") {
+                let start = base + line.len() - raw.trim_start().len() + 2;
+                let (end, after) = match close {
+                    Some(known) if known.0 >= start => known,
+                    _ => source[start..].find("]]").map_or((usize::MAX, None), |at| {
+                        let tail = &source[start + at + 2..];
+                        let (rest, after) = tail.split_once('\n').unwrap_or((tail, ""));
+                        (start + at, rest.trim().is_empty().then_some(source.len() - after.len()))
+                    }),
                 };
-                if let Some(text) = text {
-                    info.insert(key.to_owned(), text);
-                }
+                close = Some((end, after));
+                after.map(|after| {
+                    next = &source[after..];
+                    let text = source[start..end].replace("\r\n", "\n");
+                    // Lua drops a line break right after the opening bracket.
+                    text.strip_prefix('\n').map(str::to_owned).unwrap_or(text)
+                })
+            } else {
+                quoted(value)
+            };
+            if let Some(text) = text {
+                info.insert(key, text);
             }
         }
         rest = next;
@@ -504,6 +520,14 @@ fn quoted(value: &str) -> Option<String> {
                 't' => out.push('\t'),
                 'r' => out.push('\r'),
                 c @ ('\\' | '"' | '\'') => out.push(c),
+                // Three digits, as Mudlet writes control characters.
+                c if c.is_ascii_digit() => {
+                    let digits: String = std::iter::once(c).chain(chars.by_ref().take(2)).collect();
+                    match digits.parse::<u8>() {
+                        Ok(code) if digits.len() == 3 && code.is_ascii() => out.push(code.into()),
+                        _ => out.extend(["\\", digits.as_str()]),
+                    }
+                }
                 c => out.extend(['\\', c]),
             },
             c => out.push(c),

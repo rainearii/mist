@@ -212,7 +212,7 @@ def check_tabs(binary, home):
                     assert own() == [window], "switching tabs"
                     bob.sendall(b"Retitle\r\n")
                     wait_for(lambda: windows("^Pier - M[*]st$") == [window], "a title from a tab in the background")
-                    click(260, 139)  # Bob's menu
+                    click(256, 139)  # Bob's menu, right of the unread number
                     keyboard("key", "--delay", "120", "End", "Up", "Up", "Return")  # Detach, above Move and Close
                     wait_for(lambda: len(games()) == 2, "the detached tab")
                     other, = set(games()) - {original}

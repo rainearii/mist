@@ -451,6 +451,8 @@ diffuseColor.rgb=mix(clamp(diffuseColor.rgb,0.,1.),vFade.rgb,vFade.a);`)
         selected = new MistThree.Mesh(this.ring, new MistThree.MeshBasicMaterial({ color: 0x68e2c6 }));
         // Custom lines and their arrows.
         strokes = [MistThree.LineBasicMaterial, MistThree.MeshBasicMaterial].map(Material => new Material({ vertexColors: true, transparent: true, depthWrite: false, side: MistThree.DoubleSide }));
+        worn = "null";
+        girth = 1;
         signs = []; // set with hang()
         hung = []; // one mesh per sign that fits
         drawn = [];
@@ -619,9 +621,19 @@ diffuseColor.rgb=mix(clamp(diffuseColor.rgb,0.,1.),vFade.rgb,vFade.a);`)
                 this.kits.delete(path);
             }
         }
+        // The player's ring takes the marker's colour and size.
+        wear(look) {
+            const now = JSON.stringify(look ?? null);
+            if (now === this.worn)
+                return;
+            this.worn = now;
+            this.girth = look ? Math.max(50, look[1]) / 120 : 1;
+            this.player.material.color.set(look ? MapPins.shades(look)[look[0] === 2 ? 1 : 0].slice(0, 7) : 0xfbd695);
+            this.mark(this.marks.player, this.marks.selected);
+        }
         mark(player, selected) {
             this.marks = { player, selected };
-            for (const [marker, id, size] of [[this.player, player, .85], [this.selected, selected, 1.15]]) {
+            for (const [marker, id, size] of [[this.player, player, .85 * this.girth], [this.selected, selected, 1.15]]) {
                 const i = id === undefined ? -1 : this.data.ids.indexOf(id);
                 marker.visible = i >= 0;
                 if (i < 0)

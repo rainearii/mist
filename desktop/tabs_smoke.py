@@ -109,7 +109,7 @@ def smoke(binary, home):
                     time.sleep(1)
                     enter_draft(original, bob, "bobDraft")
                     click(89, 141)  # Alice
-                    click(260, 139)  # Bob's menu
+                    click(230, 139)  # Bob's menu
                     keyboard("key", "--delay", "120", "End", "Up", "Up", "Return")  # Detach, above Move and Close
                     wait_for(lambda: len(windows()) == 2)
                     other, = set(windows()) - {original}

@@ -3,8 +3,8 @@
 Mist `17da28b` ran 140 Mudlet `e78d575` files. The counts below come
 from the per-file results and the behavior report at `8c61091`. They
 describe the same client with different test settings. These are historical
-counts. The current [per-file results](../results/spec-files.tsv) and
-[behavior report](api-behaviour.md) are from a later run with fewer failures.
+counts. The [per-file results](../results/spec-files.tsv) are from a later run, and the
+[latest results](api-behaviour.md#latest-results) are newer still.
 
 | Run | Pass | Fail | Skip | Total entries |
 | --- | ---: | ---: | ---: | ---: |

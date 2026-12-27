@@ -32,7 +32,17 @@ struct Tab {
     name: String,
     connected: bool,
     unread: bool,
+    /// Updates with new text since the tab was last on screen.
+    count: u32,
     alert: bool,
+}
+
+impl Tab {
+    fn read(&mut self) {
+        self.unread = false;
+        self.count = 0;
+        self.alert = false;
+    }
 }
 
 impl Group {
@@ -55,8 +65,7 @@ impl Group {
     fn see(&mut self) {
         let shown = self.shown();
         for tab in self.tabs.iter_mut().filter(|t| shown.contains(&t.id)) {
-            tab.unread = false;
-            tab.alert = false;
+            tab.read();
         }
     }
 }
@@ -97,6 +106,7 @@ impl Model {
                 name: name.into(),
                 connected: true,
                 unread: false,
+                count: 0,
                 alert: false,
             },
             "",
@@ -106,8 +116,7 @@ impl Model {
 
     // New arrivals become active. The caller has already checked the anchor.
     fn insert(&mut self, group: &str, mut tab: Tab, before: &str) {
-        tab.unread = false;
-        tab.alert = false;
+        tab.read();
         if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
             let index = g.tabs.iter().position(|t| t.id == before).unwrap_or(g.tabs.len());
             g.active = tab.id.clone();
@@ -242,7 +251,8 @@ impl Model {
             .collect()
     }
 
-    /// Bits: 1 connected, 2 unread, 4 alert. A tab on screen never counts as unread.
+    /// Bits: 1 connected, 2 new text, 4 alert. The client sends bit 2 once for each update
+    /// with new text, however many lines it has. A tab on screen never counts as unread.
     pub fn status(&mut self, id: &str, flags: u8) {
         let Some((i, j)) = self.locate(id) else {
             return;
@@ -250,8 +260,15 @@ impl Model {
         let background = !self.groups[i].shown().iter().any(|entry| entry == id);
         let tab = &mut self.groups[i].tabs[j];
         tab.connected = flags & 1 != 0;
-        tab.unread = background && (tab.unread || flags & 2 != 0);
-        tab.alert = background && flags & 4 != 0;
+        if !background {
+            tab.read();
+            return;
+        }
+        if flags & 2 != 0 {
+            tab.unread = true;
+            tab.count = tab.count.saturating_add(1);
+        }
+        tab.alert = flags & 4 != 0;
     }
 
     /// What the strip page draws. It holds IDs and names only.
@@ -264,7 +281,7 @@ impl Model {
             if g.id == group {
                 active = &g.active;
                 split = &g.split;
-                tabs.extend(g.tabs.iter().map(|t| json!({"id": t.id, "name": t.name, "connected":t.connected, "unread":t.unread, "alert":t.alert})));
+                tabs.extend(g.tabs.iter().map(|t| json!({"id": t.id, "name": t.name, "connected":t.connected, "unread":t.unread, "count":t.count, "alert":t.alert})));
             } else if let Some(tab) = g.tabs.iter().find(|t| t.id == g.active) {
                 windows.push(json!({"id": g.id, "name": tab.name}));
             }
@@ -294,13 +311,20 @@ mod tests {
         let tabs = m.view("left")["tabs"].clone();
         assert_eq!(tabs[0]["unread"], true);
         assert_eq!(tabs[0]["alert"], true);
+        assert_eq!(tabs[0]["count"], 1);
         assert_eq!(tabs[2]["unread"], false);
+        assert_eq!(tabs[2]["count"], 0);
         assert_eq!(m.active("left").unwrap(), "c");
+        // Only new text counts, not a lost connection or an alert.
+        m.status("a", 3);
+        m.status("a", 5);
         m.status("a", 0);
+        assert_eq!(m.view("left")["tabs"][0]["count"], 2);
         assert_eq!(m.view("left")["tabs"][0]["connected"], false);
         assert_eq!(m.view("left")["tabs"][0]["unread"], true);
         m.move_to("a", "right", "").unwrap();
         assert_eq!(m.view("right")["tabs"][1]["unread"], false);
+        assert_eq!(m.view("right")["tabs"][1]["count"], 0);
         m.status("d", 3);
         m.remove("a").unwrap();
         assert_eq!(m.view("right")["tabs"][0]["unread"], false);
@@ -312,7 +336,7 @@ mod tests {
         assert_eq!(
             m.view("right"),
             json!({
-                "active":"d", "tabs":[{"id":"d","name":"Alpha","connected":true,"unread":false,"alert":false}],
+                "active":"d", "tabs":[{"id":"d","name":"Alpha","connected":true,"unread":false,"count":0,"alert":false}],
                 "windows":[{"id":"left","name":"Gamma"}], "split":[]
             })
         );
@@ -381,8 +405,10 @@ mod tests {
         m.select("c").unwrap();
         m.status("a", 7);
         assert_eq!(m.view("left")["tabs"][0]["unread"], true);
+        assert_eq!(m.view("left")["tabs"][0]["count"], 1);
         m.select("b").unwrap();
         assert_eq!(m.view("left")["tabs"][0]["unread"], false);
+        assert_eq!(m.view("left")["tabs"][0]["count"], 0);
     }
 
     #[test]

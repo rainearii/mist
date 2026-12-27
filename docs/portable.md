@@ -62,6 +62,8 @@ target/Portable/mist
 
 `SOURCE_COMMIT` goes into the program, `SOURCE.txt` and the MCP diagnostics, so that
 a report can name the exact source. Without it they say `unknown`.
+Builds from the releases page name a commit of the development repository, which
+is not on GitHub. Their source is the tag of that release, such as `build-147`.
 
 Windows packaging and feed signing reject common build paths under user
 home directories in the EXEs and WebView2 loader. Rust can retain these
@@ -105,6 +107,9 @@ source. The same public update options as `pack` are available.
 
 The installer is made from the finished Windows ZIP. It needs
 [NSIS 3](https://nsis.sourceforge.io/) (`makensis`), on Linux or Windows.
+Make the ZIP with `--feed` and `--public-key`: without them it has no
+`updates.json`, and this command stops. The build number (`--sequence`) must be
+below 65536.
 
 ```sh
 python3 tools/windows_installer.py target/dist-129/mist-windows-x86_64-129.zip target/setup-129

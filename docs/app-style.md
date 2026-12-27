@@ -54,6 +54,8 @@ The widget renderer accepts foreground `color`, solid or gradient `background` o
 Use px or pt for sizes, and a pixel width, solid/dashed/dotted style and
 color for borders. Integer alpha in `rgba` runs from 0 to 255. Explicit
 console text colors and individual font settings can override defaults.
+It also applies `padding`, `margin` and minimum or maximum `width` and `height`.
+Use px for these.
 
 A border may also target a single edge, such as `border-bottom`. Use
 `none` or `0` to remove it. Set individual corners with properties such
@@ -124,6 +126,5 @@ gauge:setStyleSheet([[
 Only the first 256 selectors are considered. Sheets over 64 KiB return
 nil and a diagnostic, leaving the previous theme intact. The renderer
 ignores unsupported selectors and properties, including non-label pseudo-states,
-position and size (`left`, `top`, `width`, `height`) and image URLs. It applies
-padding, margin and minimum or maximum width and height. Styles never target the launcher, host
+position and size (`left`, `top`, `width`, `height`) and image URLs. Styles never target the launcher, host
 controls, password field or confirmation dialogs.

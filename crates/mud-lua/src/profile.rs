@@ -11,7 +11,7 @@
 mod diagnostics;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
 
@@ -78,12 +78,25 @@ pub struct Module {
 }
 
 type InfoWriter = Box<dyn FnMut(&str, &str) -> Result<(), String>>;
+
+/// The host's side of `getMudletHomeDir()/<package>`, where Mudlet unpacks.
+pub trait Folders {
+    /// Something was installed from `source`. `new` if that made the folder, or found it empty.
+    fn installed(&self, name: &str, source: &Path, new: bool);
+    /// Writes the details to the package's config.lua.
+    fn describe(&self, lua: &Lua, name: &str, info: &BTreeMap<String, String>) -> Result<(), String>;
+    /// A script removed the package or module. `others` are still installed.
+    fn remove(&self, lua: &Lua, name: &str, others: &[String]);
+}
+
 type Forget = Rc<dyn Fn(&Lua, &str) -> Result<(), String>>;
 
 #[derive(Default)]
 pub struct Packages {
     info_writers: BTreeMap<String, InfoWriter>,
     forget: Option<Forget>,
+    /// None in a replay, which leaves the profile's files alone.
+    pub folders: Option<Rc<dyn Folders>>,
     pub modules: BTreeMap<String, Module>,
     pub installed: Vec<Package>,
     pub saving: bool,
@@ -98,6 +111,10 @@ impl Packages {
     /// Bind host storage only for the lifetime of this installation.
     pub fn on_info_change(&mut self, name: String, write: impl FnMut(&str, &str) -> Result<(), String> + 'static) {
         self.info_writers.insert(name, Box::new(write));
+    }
+
+    pub fn keeps_info(&self, name: &str) -> bool {
+        self.info_writers.contains_key(name)
     }
 
     /// Called before a script removes a package, so that it stays removed at the
@@ -125,8 +142,14 @@ impl Packages {
         result
     }
 
-    /// Remove a package and just its mounted virtual files. Host-generated
-    /// files and the trusted source archive always stay on disk.
+    /// Every installed package and module.
+    pub fn names(&self) -> Vec<String> {
+        let packages = self.installed.iter().map(|p| &p.name);
+        packages.chain(self.modules.keys()).cloned().collect()
+    }
+
+    /// Remove a package and just its mounted virtual files. Its folder is
+    /// left to `folders`, and the trusted source archive stays on disk.
     pub fn detach(&mut self, lua: &Lua, name: &str) -> mlua::Result<()> {
         let Some(index) = self.installed.iter().position(|p| p.name == name) else {
             return Ok(());
@@ -271,15 +294,31 @@ fn set_package_info(lua: &Lua, packages: &mut Packages, a: &Args) -> Ret {
             format!("'mpackage' is the name package '{name}' is installed under and cannot be changed"),
         );
     }
+    if package.info.get(&key) == Some(&value) {
+        return ret(lua, true);
+    }
+    let mut info = package.info.clone();
+    info.entry("mpackage".into()).or_insert_with(|| name.clone());
+    info.insert(key.clone(), value.clone());
+    if let Some(folders) = &packages.folders {
+        if let Err(reason) = folders.describe(lua, &name, &info) {
+            return warn(
+                lua,
+                format!("could not save the details of package '{name}', so nothing was changed: {reason}"),
+            );
+        }
+    }
     if key != "mpackage" {
         if let Some(write) = packages.info_writers.get_mut(&name) {
             if let Err(reason) = write(&key, &value) {
+                if let Some(folders) = &packages.folders {
+                    let _ = folders.describe(lua, &name, &package.info);
+                }
                 return warn(lua, reason);
             }
         }
     }
-    package.info.entry("mpackage".into()).or_insert(name);
-    package.info.insert(key, value);
+    package.info = info;
     ret(lua, true)
 }
 
@@ -348,12 +387,18 @@ fn remove_package(
         automation::raise_event(lua, automation, "sysUninstall", &args);
         automation::raise_event(lua, automation, "sysUninstallPackage", &args);
     }
-    let mut packages = packages.borrow_mut();
-    automation.borrow_mut().remove_package_scripts(lua, &name);
-    packages.removing.remove(&name);
-    packages.detach(lua, &name)?;
-    if !name.is_empty() {
-        packages.removed.push(name);
+    let (folders, others) = {
+        let mut packages = packages.borrow_mut();
+        automation.borrow_mut().remove_package_scripts(lua, &name);
+        packages.removing.remove(&name);
+        packages.detach(lua, &name)?;
+        if !name.is_empty() {
+            packages.removed.push(name.clone());
+        }
+        (packages.folders.clone(), packages.names())
+    };
+    if let Some(folders) = folders {
+        folders.remove(lua, &name, &others);
     }
     Ok(())
 }

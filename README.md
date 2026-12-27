@@ -1,23 +1,16 @@
 # M\*st
 
-A modern MU\* client written in Rust. Pronounced **Mist**, the name
-combines M\* with the last two letters of Rust.
+Run `mist`, enter a game's address and port, and play over Telnet, TLS or SSH in
+a desktop window or a terminal. M\*st loads Mudlet packages, scripts and map
+files, runs their triggers, aliases and timers on the game's text, and draws
+their maps, gauges and chat panels in the desktop window. This is a preview:
+the [porting notes](PORTING.md) list what is missing and what differs from Mudlet
+on purpose.
 
-It is based on [Mudlet](https://github.com/Mudlet/Mudlet) and runs Mudlet
-scripts and packages. It includes a desktop window, a terminal client, a
-Lua 5.1 scripting engine and a renderer for a subset of Geyser. M\*st is a
-separate project, not affiliated with or endorsed by Mudlet.
+![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
 
-It also runs [inside a web browser](docs/browser.md) and
-[on Android](mobile/android/README.md). Both are new and less tested.
-
-**Do you run a game?** You can [host M\*st for your players](server/README.md) and
-[allow only your game](server/README.md#allow-only-your-game).
-You can also [ask to have your game listed](games/README.md).
-
-This is a preview. Version 1.0 waits for a checked list of games to choose from.
-The port is unfinished too: [Porting notes](PORTING.md) list what works, what is
-missing and where M\*st differs from Mudlet on purpose.
+M\*st is based on [Mudlet](https://github.com/Mudlet/Mudlet). The name is
+pronounced **Mist** and combines M\* with the last two letters of Rust.
 
 ## Download
 
@@ -39,11 +32,14 @@ Your games and settings stay in the `data` folder beside the program.
   8-bit library.
 - **macOS** and iPhone have no build yet.
 
-Compare the file's SHA-256 checksum with the one on the release page. The
-launcher can install later versions itself. It checks their signature first.
-See [updates](docs/portable.md#updates-from-github).
+It also runs [inside a web browser](docs/browser.md) and
+[on Android](mobile/android/README.md). Both are new and less tested. The releases
+have no Android app yet, so you have to build it yourself.
 
-To report a security problem, see [SECURITY.md](SECURITY.md).
+Compare the file's SHA-256 checksum with the one on the release page. The
+connection manager looks for a newer version when it opens, checks its signature
+and uses it at the next start.
+[Updates](docs/portable.md#updates-from-github) explains how to turn this off.
 
 ## Start playing
 
@@ -52,24 +48,28 @@ Run `mist`, enter the game's address and port, choose TLS, SSH or Telnet, and ch
 
 ![Connection manager with a new game filled in](docs/launcher.png)
 
-![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
+## Getting help
+
+[When something goes wrong](docs/troubleshooting.md) covers common problems. For
+anything else, [open an issue](https://github.com/rainearii/mist/issues).
+Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Guides for players
 
 - [Playing in the desktop window](docs/getting-started.md)
-- [When something goes wrong](docs/troubleshooting.md)
 - [Back up, move or restore your games](docs/backup.md)
 - [Settings, fonts and command history](docs/preferences.md)
 - [Maps](docs/map-tools.md) and [exploring areas](docs/atlas.md)
 - [Aliases, triggers, timers and keys](docs/automation-editor.md)
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
 - [Recordings and replay](docs/replay.md)
-- [Connection manager: SSH keys, saved passwords, tabs](desktop/README.md)
+- [Connection manager: SSH keys, tabs and, on Windows, saved passwords](desktop/README.md)
 - [The portable folder and updates](docs/portable.md)
 - [Windows](docs/windows.md)
 - [Playing in a terminal](docs/terminal.md) or in
   [a browser on your own computer](docs/local-browser.md)
 - [Coming from MUSHclient](docs/mushclient-world.md)
+- [Sign in to Tsunami with a passkey](docs/passkey.md)
 - [Let an AI assistant read or test a live profile (MCP)](docs/mcp.md), off by default
 
 ## Packages and scripts
@@ -79,7 +79,14 @@ Run `mist`, enter the game's address and port, choose TLS, SSH or Telnet, and ch
 - [Script functions](docs/api.md)
 - [Named scripts and events](docs/scripts.md)
 - [Differences from Mudlet for scripts](docs/script-conversion.md)
-- [Which community packages work](docs/catalogue-results.md)
+- [Which community packages work](docs/catalogue-results.md), tested with build 115,
+  most of them only at startup
+
+## For game owners
+
+You can [host M\*st for your players](server/README.md) and
+[allow only your game](server/README.md#allow-only-your-game).
+You can also [ask to have your game listed](games/README.md).
 
 ## For developers
 
@@ -89,6 +96,8 @@ Run `mist`, enter the game's address and port, choose TLS, SSH or Telnet, and ch
 - [Porting notes](PORTING.md)
 - [Security review](docs/security-audit.md)
 - [Changes](CHANGELOG.md)
+
+Version 1.0 waits for a checked list of games to choose from.
 
 Two plans are not finished: [sign-in through a game's website](docs/oidc.md) and
 [Steam](docs/steam.md).
@@ -101,10 +110,11 @@ The M\*st icon is not covered by the GPL. You may copy and share it unchanged as
 part of Mist, or to refer to it. A changed version of Mist must use its own icon.
 [brand/README.md](brand/README.md) lists the files.
 
-This is a derived work of Mudlet, copyright by Heiko Koehn, Vadim Peretokin,
-Stephen Lyons, Ahmed Charles and the other Mudlet authors, used under the GNU
-GPL version 2 or later. Ported from Mudlet commit `e78d575`. The original Lua
-library is under `crates/mud-lua/vendor/mudlet-lua/lua`.
+This is a derived work of [Mudlet](https://www.mudlet.org), copyright by Heiko
+Koehn, Vadim Peretokin, Stephen Lyons, Ahmed Charles and the other Mudlet authors,
+used under the GNU GPL version 2 or later. Ported from Mudlet commit
+[`e78d575`](https://github.com/Mudlet/Mudlet/tree/e78d575159428c54c6b283ccdb7ce25d8a5ecd93). The original Lua library is under `crates/mud-lua/vendor/mudlet-lua/lua`. M\*st is a separate
+project, not affiliated with or endorsed by Mudlet.
 
 The [bundled Hack fonts](crates/mud-client/fonts/Hack.zip) are unmodified
 [Hack v3.003](https://github.com/source-foundry/Hack/tree/v3.003) typefaces.

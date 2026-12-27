@@ -97,7 +97,13 @@ end)
 
 To highlight a captured word and start a repeating timer, add these
 definitions to the startup script. Disable the reminder with
-`disableTimer("Reminder")`. Named definitions live for the current session by default.
+`disableTimer("Reminder")`.
+
+In the terminal, named definitions last for the session unless you pass
+`--automation`. The desktop and browser client also save them once you have saved
+rules for this profile in the [Script editor](automation-editor.md). A startup script
+runs every time, so check first or each start adds a duplicate, for example with
+`if exists("Loot", "trigger") == 0 then`.
 
 ```lua
 permRegexTrigger("Loot", "", {"^You find (.+)[.]$"}, [[

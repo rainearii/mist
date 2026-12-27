@@ -182,6 +182,8 @@ def source_note(sequence, client):
     made = f"build {sequence}, source commit {commit[1].decode() if commit else 'unknown'}"
     return (f"Source code of Mist: {SOURCE_URL}\n"
             f"This folder was made with {made}.\n"
+            "A build from the releases page has its source under the tag of that release.\n"
+            "Its commit is one of the development repository and is not on GitHub.\n"
             "After an update, `mist --portable-status` prints the build in use and\n"
             "`mist --terminal --version` its source commit.\n")
 

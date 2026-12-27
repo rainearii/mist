@@ -33,7 +33,7 @@ rewrite Lua scripts.
 | Oversized offline feeds (1 / 1) | A feed accepts up to 1 MiB. `feedTelnet` is offline only. | Split oversized input into bounded chunks and keep each symbolic Telnet code intact. Keep local text feeds self-contained and check each result. |
 | Runaway aliases (2 / 2) | Mist drops the unfinished expansion and suppresses further expansion sends in that runaway branch. | Give recursive aliases a terminating condition and a depth bound. Send only the intended final command. Do not fall back to forwarding the original arguments. |
 | Send warnings used as delivery receipts (9 / 9) | Warnings omit private command arguments. A send request can still be denied. | Test delivery with synthetic input and a loopback peer that checks outgoing bytes. Never scrape warnings or log real commands. |
-| Eager captures and missing lazy-global behavior (16 / 16) | Mist supplies eager `matches` and `multimatches` tables. It lacks Mudlet's lazy global hooks. | Read captures during the callback. Copy the needed values before a nested call or deferred task. Remove dependencies on global metatables, raw absence and table reuse. |
+| Eager captures and missing lazy-global behavior (16 / 16) | Mist fills `matches`, `multimatches` and `line` when a script first reads them, as Mudlet does. A script that installs its own `__index` or `__newindex` on `_G` gets ordinary tables instead. | Read captures during the callback. Copy the needed values before a nested call or deferred task. Remove dependencies on global metatables, raw absence and table reuse. |
 
 A proposed read-only link API would let scripts inspect copies of the
 action kind, label, text or URL, and prompt flag. Activation would still
@@ -44,7 +44,7 @@ require a user gesture and the existing review flow.
 | Historical failure group (default / test mode) | Available today | How to convert the script |
 | --- | --- | --- |
 | Local packages and server offers (9 / 327) | The launcher supports [reviewed local archives](runtime-packages.md). `--package PATH` loads a selected package at startup. `--allow-package-install PATH` authorizes a specific local file for installation during play. The player answers each [package the game offers](game-packages.md). | Separate installation from initialization. Have the player review the dependency first. Detect missing packages and explain which one is required. |
-| Unattended installation from URLs (0 / 18) | A URL or game message cannot approve an installation. | Replace the automatic install with instructions to obtain, verify and review a local archive. |
+| Unattended installation from URLs (0 / 18) | A URL cannot approve an installation. A [package the game offers](game-packages.md) is installed only if the player agrees, or chose to always install it. | Replace the automatic install with instructions to obtain, verify and review a local archive. |
 | Partial import of malformed XML (0 / 4) | The importer rejects malformed packages. | Repair and validate the entire export before retrying. Do not rely on objects that precede the parse error. |
 | Broken module scripts (0 / 4) | An invalid script can prevent the module from being installed. | Fix the failing script and verify initialization before distributing the module. |
 | Package and module name collisions (0 / 3) | Installed components require distinct names. | Assign unique names and update references, lookups and uninstall actions together. |

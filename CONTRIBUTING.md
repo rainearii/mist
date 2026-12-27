@@ -20,8 +20,18 @@ The [desktop guide](desktop/README.md) has the commands.
 
 ## Before a pull request
 
+    cargo fmt --check
+    cargo clippy --locked --workspace --all-targets -- -D warnings
     cargo test --locked --workspace
-    cargo clippy --locked --workspace --all-targets
+
+For a change in `desktop/`, also run
+
+    cargo fmt --check --manifest-path desktop/Cargo.toml
+    cargo test --locked --manifest-path desktop/Cargo.toml
+
+and for one in `server/`
+
+    npm ci --prefix server && npm test --prefix server
 
 For a change in `ui/`, also run the browser tests that cover it. The
 [testing guide](docs/testing.md#frontend-development) shows how.

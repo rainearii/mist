@@ -114,7 +114,7 @@ def smoke(binary, home):
                     enter_draft(original, bob, "stillBob")
                     keyboard("key", "Return")
                     receive(bob, b"stillBob")
-                    click(260, 139)  # Bob's menu
+                    click(230, 139)  # Bob's menu
                     # Show beside > Alice, above Detach, Move and Close.
                     keyboard("key", "--delay", "120", "End", "Up", "Up", "Up", "Right", "Return")
                     time.sleep(2)

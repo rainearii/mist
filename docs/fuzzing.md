@@ -106,8 +106,9 @@ on all possible input sizes or covers every Lua trigger interaction.
 
 ## Generated input and seed inventory
 
-The standalone `tools/properties/src/main.rs` runner selects one of seven
-checks by name. It uses proptest with two input families. One generates
+The standalone `tools/properties/src/main.rs` runner selects one of 15
+checks by name. The table covers the first seven. The eight parser targets
+are described [at the top](#offline-decoder-property-tests). It uses proptest with two input families. One generates
 0–511 arbitrary bytes. The other generates 0–127 bytes from a smaller
 alphabet containing protocol delimiters, terminal controls, markup,
 letters and digits. The harness has no checked-in byte corpus or
@@ -135,9 +136,8 @@ paths.
 | Area | Separate entry points or modes |
 | --- | --- |
 | Wire and game text | Lua Telnet notation in `mud-net/src/codes.rs`, ATCP in `mud-lua/src/json.rs`, MSP in `mud-lua/src/automation/media.rs`, and non-default codecs in `mud-core/src/encoding.rs`. The text check exercises SGR and OSC within the default terminal parser. |
-| Maps and modules | IRE XML in `mud-core/src/map/xml.rs`, standalone XML modules and file-backed archives in `mud-package/src/lib.rs` via `Package::from_xml` and `Package::from_large`. The ZIP target shares the inner XML parser. |
-| Recording and profile formats | Normal and wide intervals in `mud-client/src/replay.rs`, desktop profile frames in `mud-client/src/profile_protocol.rs`, asset manifests in `mud-client/src/assets.rs` and saved automation in `mud-lua/src/automation/persistence.rs`. |
-| Display data | GIF frames in `mud-lua/src/geyser/movies.rs` and PNG labels in `mud-core/src/map/label_png.rs`. |
+| Recording and profile formats | Normal and wide intervals in `mud-client/src/replay.rs`, desktop profile frames in `mud-client/src/profile_protocol.rs` and asset manifests in `mud-client/src/assets.rs`. |
+| Display data | GIF frames in `mud-lua/src/geyser/movies.rs`. |
 
 Examples of complementary checks include `mud-client/tests/replay.rs`,
 `mud-client/tests/encodings.rs`, `mud-lua/tests/mapper.rs`, and

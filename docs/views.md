@@ -39,11 +39,27 @@ The 2D renderer limits the radius to ten grid steps and ignores
 non-positive or non-finite radii. Use `unHighlightRoom` to clear it.
 The atlas and perspective view do not show these overlays.
 
+## Player marker
+
+Your room has a gold ring. A script can choose another marker, and so can a map
+in JSON format:
+
+```lua
+setConfig("mapPlayerRoomStyle", "customRing")     -- or "redRing", "blueYellowRing", "original"
+setConfig("mapPlayerRoomOuterColor", "#00ff00")   -- the two colours of customRing
+setConfig("mapPlayerRoomInnerColor", "#ff00ff")
+setConfig("mapPlayerRoomOuterDiameter", 120)      -- 50 to 200, percent of the room
+setConfig("mapPlayerRoomInnerDiameter", 70)       -- 0 to 96, percent of the ring; 0 fills it
+```
+
+`original` brings the gold ring back. The 3D area map uses the marker's main colour
+and its size. Set these each time the profile loads: only a map saved as JSON keeps them.
+
 ## Secondary map views
 
 Open a second view to keep a destination in sight while the player moves.
 In the graphical console each view floats over the game. The circle marks the
-centre room of that view, and a red dot marks the room you are in. Route planning, editing and movement stay on the primary map.
+centre room of that view. A red dot, or the [marker you chose](#player-marker), marks the room you are in. Route planning, editing and movement stay on the primary map.
 
 - Drag the heading to move a view, and the lower right corner to resize it.
   With the keyboard, focus **✥** or the corner and use the arrow keys.

@@ -12,6 +12,26 @@ var MapPins;
             } };
     }
     MapPins.floor = floor;
+    MapPins.shades = ([style, , , outer, inner]) => style === 1 ? ["#ff0000ff", "#ff0000ff"] : style === 2 ? ["#0000ffff", "#ffff00ff"] : [outer, inner];
+    function player(ctx, x, y, room, look) {
+        const [outer, inner] = MapPins.shades(look), none = (color) => color.slice(0, 7) + "00";
+        // 100% goes around the corners of a room and its border. Never too small to find.
+        const radius = Math.max(5, look[1] / 200 * (room + 2) * Math.SQRT2);
+        const hole = Math.min(96, look[2]) / 100; // a map file can hold more than a script may set
+        const ring = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        const stops = hole
+            ? [[0, none(inner)], [hole * .98, none(inner)], [hole * 1.02, inner], [.98, outer], [1, none(outer)]]
+            : [[0, inner], [.99, outer], [1, none(outer)]];
+        for (const [at, color] of stops)
+            ring.addColorStop(at, color);
+        ctx.save();
+        ctx.fillStyle = ring;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+    MapPins.player = player;
     function paint(ctx, overlay, lens) {
         if (!overlay)
             return;

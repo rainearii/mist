@@ -204,7 +204,8 @@ try {
     ctx.lineTo=original;
     return {focused,overview:lines,resized,fits:minY>=0};
   });
-  assert.deepEqual(counts,{focused:3,overview:8192,resized:0,fits:true});
+  // Zoomed out, the rooms cover all exits but the long one and the two bent paths.
+  assert.deepEqual(counts,{focused:3,overview:5,resized:0,fits:true});
   socket.write(Buffer.from([255,251,1]));
   await area.waitFor({state:"hidden"});
   assert.ok(await page.isDisabled("#atlas-open"));

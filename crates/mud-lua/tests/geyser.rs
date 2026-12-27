@@ -479,11 +479,48 @@ fn user_window_layout_is_profile_local_and_restores_child_geometry() {
         )
         .exec()
         .unwrap();
+    // Something else in the file's place: the save says so, and works again once it is gone.
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    other.load("assert(saveWindowLayout() == false)").exec().unwrap();
+    assert!(path.is_dir());
+    std::fs::remove_dir(&path).unwrap();
+    other.load("assert(saveWindowLayout())").exec().unwrap();
+    assert!(path.is_file());
     std::fs::write(path, b"broken").unwrap();
     other
         .load("assert(not loadWindowLayout()); assert(getUserWindowSize('deck')==300)")
         .exec()
         .unwrap();
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn dock_sizes_are_remembered() {
+    let home = std::env::temp_dir().join(format!("mud-dock-sizes-{}", std::process::id()));
+    std::fs::create_dir(&home).unwrap();
+    let open = || Profile::new("panel", &home);
+    let kept = |p: &Profile| serde_json::to_string(p.windows.borrow().own_windows()).unwrap();
+    let set = |p: &Profile, sizes: &[(&str, i32)]| {
+        let sizes = sizes.iter().map(|(side, size)| (side.to_string(), *size)).collect();
+        p.windows.borrow_mut().set_dock_sizes(sizes)
+    };
+    let p = open();
+    set(&p, &[("right", 510), ("top", 120)]).unwrap();
+    // A separate window changed later keeps them.
+    let place = Change::Out([5, 6, 320, 240]);
+    p.windows.borrow_mut().set_own_window(Pane::View(3), place).unwrap();
+    let all = r#"{"windows":{},"views":{"3":[5,6,320,240]},"docks":{"right":510,"top":120}}"#;
+    assert_eq!(kept(&open()), all);
+    assert!(set(&p, &[("middle", 510)]).is_err());
+    assert!(set(&p, &[("left", 0)]).is_err());
+    assert_eq!(kept(&open()), all);
+    // Automatic again.
+    set(&p, &[("top", 120)]).unwrap();
+    assert!(kept(&open()).ends_with(r#""docks":{"top":120}}"#));
+    // A damaged entry does not cost the others.
+    std::fs::write(home.join("own-windows.json"), r#"{"docks":{"left":-5,"right":400}}"#).unwrap();
+    assert_eq!(kept(&open()), r#"{"windows":{},"views":{},"docks":{"right":400}}"#);
     std::fs::remove_dir_all(home).unwrap();
 }
 

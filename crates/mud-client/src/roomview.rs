@@ -43,6 +43,21 @@ fn map(session: &Session) -> Value {
     snapshot(session, &mut crate::map_images::Images::default().frame())
 }
 
+/// How a map or script wants the player's room marked. None for Mudlet's
+/// original style, which every map starts with: the page has its own look for it.
+fn marker(map: &Map) -> Option<Value> {
+    let color = |c: mud_core::Color| format!("{}{:02x}", c.hex_rgb(), c.a);
+    matches!(map.player_room_style, 1..=3).then(|| {
+        json!([
+            map.player_room_style,
+            map.player_room_outer_diameter,
+            map.player_room_inner_diameter,
+            color(map.player_room_outer_color),
+            color(map.player_room_inner_color)
+        ])
+    })
+}
+
 /// Use absolute coordinates (north is positive Y). At most one room is
 /// displayed per cell. Prefer the player, then the lowest visible room ID.
 pub fn snapshot(session: &Session, frame: &mut crate::map_images::Frame<'_>) -> Value {
@@ -144,7 +159,7 @@ pub fn snapshot(session: &Session, frame: &mut crate::map_images::Frame<'_>) -> 
         "title":title,"zoom":percent(units),
         "embeddedZoom":percent(map.embedded_zoom.filter(|(area,_)|*area==player.area()).map_or(units,|(_,z)|z)),
         "background":windows.map_background.map(|c|format!("{}{:02x}",c.hex_rgb(),c.a)),
-        "exitColor":windows.map_exits.map(|c|c.hex_rgb()),
+        "exitColor":windows.map_exits.map(|c|c.hex_rgb()),"marker":marker(&map),
         "rooms":rooms, "edges":edges, "customLines":lines, "labels":labels
     })
 }
@@ -619,7 +634,7 @@ pub fn secondary(session: &Session, frame: &mut crate::map_images::Frame<'_>) ->
                     "above":beyond(&map.rooms, room, true).is_some(),
                     "below":beyond(&map.rooms, room, false).is_some(),
                     "background":windows.map_background.map(|c|format!("{}{:02x}",c.hex_rgb(),c.a)),
-                    "exitColor":windows.map_exits.map(|c|c.hex_rgb()),
+                    "exitColor":windows.map_exits.map(|c|c.hex_rgb()),"marker":marker(&map),
                     "rooms":rooms,"edges":edges,"customLines":lines,"labels":labels,"info":[],"selected":[]
                 })
             });

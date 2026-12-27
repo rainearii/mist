@@ -143,12 +143,9 @@ The UI npm audit reported no advisories. A local comparison of both Cargo
 lockfiles with published RustSec version ranges found no outstanding
 matches after the SQLite update. These are point-in-time checks.
 
-The repository stayed private. Branch protection covers main and admins,
-with direct pushes still enabled for writers. Unused Actions were disabled.
-Before publication, review author email addresses in history and previous
-release assets, which may still include builder paths. Decide whether to
-publish a clean snapshot. Confirm anonymous distribution separately as the
-current Forgejo API requires authentication.
+This describes the private repository before the first public release. The
+source and the releases are now on [GitHub](https://github.com/rainearii/mist),
+which started from a clean copy without the earlier history.
 
 ## Windows 92 regression checks
 

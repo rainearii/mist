@@ -136,6 +136,9 @@ pub fn forget(automation: &SharedAutomation, protocol: &str) {
 }
 
 pub fn register(lua: &Lua) -> mlua::Result<()> {
+    // mlua marks decoded lists with a protected metatable, so an empty one stays a list.
+    // Unprotected, scripts can copy such a list or give it another metatable, as in Mudlet.
+    lua.array_metatable().raw_set("__metatable", Value::Nil)?;
     let yajl = lua.create_table()?;
     let decode = lua.create_function(|lua, input: mlua::LuaString| {
         let parsed = serde_json::from_slice::<serde_json::Value>(&input.as_bytes()).map_err(mlua::Error::external)?;

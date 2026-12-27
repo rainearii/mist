@@ -122,7 +122,9 @@ The website at `api` takes two form posts (`multipart/form-data`) and answers in
 | Post | Answer |
 |---|---|
 | `action=options`, `purpose=client` | `options.publicKey`, the WebAuthn request with a base64url `challenge` |
-| `action=verify` and base64url `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle` | `ticket`, 64 characters of 0-9 and a-f; `account`; `character`, which may be empty |
+| `action=verify` and base64url `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle` | `ticket`, 64 characters of 0-9 and a-f; `account`, 1 to 32 letters a-z or digits; `character`, 1 to 32 letters a-z, or empty |
+
+The server sends the game these names in lower case. It ends the connection if a value has any other form.
 
 - It must allow the page's origin with credentials in its CORS headers, because
   its session cookie ties the two posts together.

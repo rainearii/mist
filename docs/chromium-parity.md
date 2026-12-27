@@ -27,7 +27,7 @@ Lua result in [the per-file table](../results/spec-files.tsv).
 | MapSymbolVariationSelector | 2 | Use a known font and compare glyphs with and without selectors in exported images. |
 | MapViewportLimits | 2 | Check exported label bounds above and below rooms in the output image. |
 | zz_MapperAreaGraph | 2 | Compare graph positions after growth and deletion with ID reuse. Check the Lua graph data as well. |
-| MXP | 1 | Measure a character-sized frame using a proportional font once frame support is available. |
+| MXP | 1 | Measure a character-sized frame using a proportional font. |
 
 ## Tideglass settings
 

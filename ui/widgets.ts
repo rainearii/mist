@@ -32,6 +32,8 @@ namespace Widgets {
     command?: boolean;
     dock?: Dock;
     autoDock?: boolean;
+    /** The map window, which has the map in place of a console. */
+    holdsMap?: boolean;
     placeholder?: string;
     editor?: Editor;
     position: [number, number];
@@ -78,7 +80,8 @@ namespace Widgets {
     items: Item[];
     main: Editor | null;
     geometry: { x: number; y: number; width: number; height: number } | null;
-    mapBox: { layer: number; x: number; y: number; width: number; height: number } | null;
+    /** `parent` is "main" or a user window, whose whole content the map takes with `fill`. */
+    mapBox: { parent: string; fill?: boolean; layer: number; x: number; y: number; width: number; height: number } | null;
     borders: [number, number, number, number];
     borderColor: [number,number,number] | null;
     family: string;
@@ -1302,6 +1305,7 @@ namespace Widgets {
     dock.value = out ? "apart" : item.dock!;
     for (const option of dock.options)
       if (option.value === "own") option.text = MenuLanguage.text(out ? "Bring back" : "Move to its own window");
+      else if (option.value === "find") option.hidden = option.disabled = !!item.holdsMap;
       else option.disabled = out && option.value !== "find";
   }
   OwnWindow.onChange(() => {
@@ -1503,7 +1507,7 @@ namespace Widgets {
     const host = OwnWindow.element(event.target)?.closest<HTMLElement>(".widget") ??
       (event.view === window ? null : event.view?.document.querySelector<HTMLElement>(".userwindow"));
     if (!host || !host.closest("#widgets,#panels")) return;
-    const output = host.querySelector<HTMLElement>(":scope > .miniconsole") ??
+    const output = host.querySelector<HTMLElement>(":scope > .miniconsole:not([hidden])") ??
       (host.classList.contains("miniconsole") ? host : null);
     if (!output) return;
     event.preventDefault();
@@ -1626,6 +1630,7 @@ namespace Widgets {
     panel.output.removeAttribute("style");
     panel.output.style.backgroundColor = a ? "rgba(" + [r, g, b, a / 255].join(",") + ")" : "";
     const output = panel.output;
+    output.hidden = !!item.holdsMap;
     consoleFont(output, item);
     applyApp(output, "miniconsole", item.name);
     consoleRows(output, item);
@@ -1745,7 +1750,7 @@ namespace Widgets {
   // Drag just the guide, so Lua receives one resize at release per window.
   class DockDivider {
     private readonly grip = document.createElement("div");
-    private preferred?: number;
+    preferred?: number;
     private current = 0;
     private min = 0;
     private max = 0;
@@ -1763,6 +1768,7 @@ namespace Widgets {
       const applySize = (size?: number) => {
         this.preferred = size;
         layoutPanels();
+        saveDocks();
       };
       grip.ondblclick = () => applySize();
       grip.onkeydown = event => {
@@ -1824,6 +1830,45 @@ namespace Widgets {
     }
   }
   const dividers = new Map<Edge,DockDivider>();
+  function dividerOf(side: Edge) {
+    const divider = dividers.get(side) ?? new DockDivider(side);
+    dividers.set(side, divider);
+    return divider;
+  }
+  // The client keeps the sizes with the profile, for the next page and the next start.
+  export type DockSizes = Partial<Record<Edge,number>>;
+  let dockSave: "none" | "waiting" | "due" | "sending" = "none";
+  let dockTimer = 0, dockProfile: number | undefined, docksKnown = "";
+  function saveDocks() {
+    dockSave = "waiting";
+    clearTimeout(dockTimer);
+    dockTimer = setTimeout(sendDocks, 250); // Held arrow keys are one change.
+  }
+  function sendDocks() {
+    dockSave = "due";
+    if (!commandsEnabled || dockProfile === undefined) return; // recallDocks sends it once the game is back.
+    dockSave = "sending";
+    const sizes: DockSizes = {};
+    for (const [side, {preferred}] of dividers) if (preferred) sizes[side] = preferred;
+    const done = () => { if (dockSave === "sending") dockSave = "none"; };
+    post({type:"docksizes", profile:dockProfile, sizes}).then(done, () => {
+      done();
+      notice("Window placement could not be saved.");
+    });
+  }
+  export function recallDocks(sizes: DockSizes, profile: number) {
+    if (dockProfile !== undefined && profile !== dockProfile) {
+      clearTimeout(dockTimer);
+      dockSave = "none";
+    }
+    dockProfile = profile;
+    if (dockSave === "due") sendDocks();
+    const key = JSON.stringify(sizes);
+    if (dockSave !== "none" || key === docksKnown) return;
+    docksKnown = key;
+    for (const side of ["left","right","top","bottom"] as const) dividerOf(side).preferred = sizes[side];
+    layoutPanels();
+  }
 
   function layoutPanels() {
     const width = workspace.clientWidth, height = workspace.clientHeight;
@@ -1835,9 +1880,7 @@ namespace Widgets {
         dividers.get(side)?.hide();
         return 0;
       }
-      const divider = dividers.get(side) ?? new DockDivider(side);
-      dividers.set(side, divider);
-      return divider.layout(axis, edge(opposite).length > 0, top, bottom);
+      return dividerOf(side).layout(axis, edge(opposite).length > 0, top, bottom);
     }
     const top = extent("top","bottom",height), bottom = extent("bottom","top",height);
     const left = extent("left","right",width,top,bottom), right = extent("right","left",width,top,bottom);
@@ -2215,6 +2258,8 @@ namespace Widgets {
     }
   }
 
+  // Kept here, as it can be in the document of a window of its own.
+  const mapper = document.getElementById("embedded-map")!;
   let nextSubtreeRevision = 0;
   let latest: Snapshot | undefined;
   export function render(data: Snapshot) {
@@ -2222,8 +2267,8 @@ namespace Widgets {
     const root = document.getElementById("widgets")!;
     const live = new Set<string>();
     const last = new Map<HTMLElement, HTMLElement>();
-    const mapper = document.getElementById("embedded-map")!;
-    let rootCount = 0;
+    const mapParent = data.mapBox?.parent ?? "main";
+    let siblings = 0;
     let aboveMap: HTMLElement | null = null;
     for (const item of data.items) {
       const ancestor = views.get(item.parent);
@@ -2250,7 +2295,8 @@ namespace Widgets {
       // Skip the existing canvas during reconciliation so a stationary map
       // never forces the widgets above it to lose focus on every frame.
       if (before === mapper) before = mapper.nextElementSibling;
-      if (parent === root && rootCount++ === data.mapBox?.layer) aboveMap = view.node;
+      if (item.kind !== "userwindow" && item.parent === mapParent && siblings++ === data.mapBox?.layer)
+        aboveMap = view.node;
       if (!own) {
         if (view.node !== before) placeWidget(parent, view.node, before);
         last.set(parent, view.node);
@@ -2272,8 +2318,9 @@ namespace Widgets {
         OwnWindow.drop("w:" + name);
         view.node.remove();
       }
-    if (mapper.parentElement !== root || mapper.nextElementSibling !== aboveMap)
-      root.insertBefore(mapper, aboveMap);
+    const mapHome = views.get(mapParent)?.panel?.content ?? root;
+    if (mapper.parentElement !== mapHome || mapper.nextElementSibling !== aboveMap)
+      mapHome.insertBefore(mapper, aboveMap);
     layoutPanels();
   }
 }

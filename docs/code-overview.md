@@ -40,6 +40,8 @@ commands run elsewhere and send their results to it.
 | `mobile/android/` | the [Android app](../mobile/android/README.md) |
 | `tools/` | packaging, licence notices, coverage reports and test runners |
 | `results/` | recorded results of Mudlet's own tests |
+| `games/` | [listings](../games/README.md) sent in by game owners |
+| `examples/` | a sample package, `arithmetic.xml` |
 | `brand/` | icon |
 
 `ui/dist` is generated from `ui/*.ts` and checked in, so building the client does

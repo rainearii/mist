@@ -224,6 +224,11 @@ fn bind_info(session: &Session, root: &Path, sha: &str, package: &mut Package) {
     let mut state = read();
     if let Some((_, fields)) = &state {
         package.info.extend(fields.clone());
+        // An XML file has no name of its own in the details.
+        if !fields.is_empty() {
+            let name = package.name.clone();
+            package.info.entry("mpackage".into()).or_insert(name);
+        }
     }
     let root = root.to_owned();
     session
@@ -465,6 +470,8 @@ pub fn load(
     }
     directory(&root)?;
     clear_incoming(&root);
+    let folders = packages::folders::Home::new(&options.home, &session.profile.windows)?;
+    session.profile.packages.borrow_mut().folders = Some(std::rc::Rc::new(folders));
     let path = root.join("manifest.json");
     let mut file = Storage::open(&path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
     let mut damage = None;

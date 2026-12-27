@@ -44,16 +44,20 @@ destination appears, adds the return exit and moves the player marker.
 ## Frontend development
 
 The compiled script in `ui/dist` is checked in and embedded by Cargo.
-After changing `ui/app.ts` or `ui/widgets.ts`, rebuild the scripts before rebuilding the client.
+After changing any `ui/*.ts` file, rebuild the scripts before rebuilding the client.
 Each browser test uses a disposable local server and profile.
 
     npm ci --prefix ui
     npm run build --prefix ui
     cargo build --locked -p mud-client
     export CHROMIUM=/path/to/chromium
-    for suite in browser multiline highlights attention window own-window walk editor key graph toolbar svg mapinfo format speech history scroll scroll-rows views anchors buttons button-editor media replay reset server sharing style package-offer map-offer launcher-updates silence variables health last-location emergency-stop retry stuck; do
+    for suite in browser multiline highlights attention window own-window dock-size walk editor key graph toolbar svg mapinfo format speech history scroll scroll-rows views anchors buttons button-editor media replay reset server sharing style package-offer map-offer launcher-updates silence variables health last-location emergency-stop retry stuck; do
         node "ui/$suite-test.mjs" || break
     done
+
+Every pull request runs all of `ui/*-test.mjs`. Name a new test that way and it is
+included. A test that needs a file the repository does not have, such as a
+package, prints what is missing and skips.
 
 The tests use Node 22+ and a local Chromium executable. Set `MUD_CLIENT`
 to override the default debug binary path.

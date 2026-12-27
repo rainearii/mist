@@ -118,6 +118,17 @@ fn in_use(error: &io::Error) -> bool {
     cfg!(any(windows, test)) && matches!(error.raw_os_error(), Some(5 | 32 | 33))
 }
 
+/// Tries again for 0.4 seconds while another program has the file open.
+pub(crate) fn while_in_use<T>(mut change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for wait in [100, 300] {
+        match change() {
+            Err(error) if in_use(&error) => std::thread::sleep(Duration::from_millis(wait)),
+            result => return result,
+        }
+    }
+    change()
+}
+
 /// A finished copy of the new bytes beside the file it replaces.
 struct Next {
     file: tempfile::NamedTempFile,

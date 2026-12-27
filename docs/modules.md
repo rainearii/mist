@@ -4,7 +4,11 @@ Use a module to edit a local script or automation set and reload it without
 disconnecting. Only load files you trust. Module scripts run with the same
 file, network and command access as other profile scripts.
 
-    mist-client game.example 443 --tls --module ./Travel.xml --module ./Chat.mpackage
+In these examples `mist` is the program from the [download](../README.md#download):
+`./mist` on Linux, `.\mist.exe` on Windows. Relative paths start in its `data` folder.
+In a source build use `target/debug/mist-client` instead of `mist --terminal`.
+
+    mist --terminal game.example 443 --tls --module ./Travel.xml --module ./Chat.mpackage
 
 The terminal, browser and desktop executable accept repeated `--module`
 arguments. Modules start in command-line order after packages and before
@@ -15,9 +19,9 @@ If a package needs a library during startup, load that module first with
 modules run before packages even when their flags follow a package flag.
 They remain ordinary modules for inspection, reloading and removal.
 
-    mist-client game.example 443 --tls --preload-module ./Library.xml --package ./Panel.mpackage
+    mist --terminal game.example 443 --tls --preload-module ./Library.xml --package ./Panel.mpackage
 
-Use `mist-client --inspect-module ./Library.xml` to list active definitions
+Use `mist --terminal --inspect-module ./Library.xml` to list active definitions
 and skipped rules without running the scripts. This accepts both module
 formats. For standalone XML with active automation, `--inspect-package`
 and `--package` also work. Choose `--module` to enable live reloads.
@@ -34,14 +38,14 @@ command saves a library, a regular module and their SHA-256 digests. The
 second restores both. Packages have a separate list, so this example
 continues to supply the package on each launch.
 
-    mist-client game.example 443 --tls --module-list modules.json --preload-module Library.xml --package Panel.mpackage --module Travel.xml
-    mist-client game.example 443 --tls --module-list modules.json --package Panel.mpackage
+    mist --terminal game.example 443 --tls --module-list modules.json --preload-module Library.xml --package Panel.mpackage --module Travel.xml
+    mist --terminal game.example 443 --tls --module-list modules.json --package Panel.mpackage
 
 Check the file digests and print startup order offline without running Lua.
 This checks the module files and list format. It cannot detect script errors
 or dependencies on a particular package.
 
-    mist-client --module-list modules.json --verify-modules
+    mist --terminal --module-list modules.json --verify-modules
 
 All saved modules are verified before the first preload runs. The client
 runs the verified copies even if a script edits another file during startup.
@@ -52,8 +56,8 @@ Within each phase the client follows list order. The list is saved after
 file verification and parsing, before Lua activation. A Lua error can leave
 a saved module that needs fixing.
 
-    mist-client game.example 443 --tls --module-list modules.json --module new/Travel.xml --package Panel.mpackage
-    mist-client --module-list modules.json --forget-module Travel
+    mist --terminal game.example 443 --tls --module-list modules.json --module new/Travel.xml --package Panel.mpackage
+    mist --terminal --module-list modules.json --forget-module Travel
 
 Forgetting a name works offline, even if its source file disappeared.
 It leaves the source untouched. Lists support 128 modules and a combined
@@ -94,7 +98,9 @@ end)
   back to the source file is unavailable.
 - `uninstallModule(name)` returns false for an unknown module. Uninstall
   removes XML actions, buttons, scripts, named handlers and the module's
-  mounted resources. The source file and generated files remain on disk.
+  mounted resources. The source file stays. M\*st deletes the module's folder in the
+  profile, `getMudletHomeDir()/<module name>`, with the files scripts saved there, if an
+  install made that folder. See [the package folder](runtime-packages.md#the-package-folder).
 - Installation raises `sysInstall` with the name, then `sysLuaInstallModule`
   with the name and path. Removal raises `sysUninstall` and
   `sysLuaUninstallModule` with the name before detaching the module.

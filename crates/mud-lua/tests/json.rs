@@ -313,3 +313,31 @@ fn every_event_of_the_client_is_kept_from_atcp() {
         .collect();
     assert!(missing.is_empty(), "add these to own_event(): {missing:?}");
 }
+
+#[test]
+fn lists_from_the_game_can_be_copied_and_keep_their_kind() {
+    let lua = Lua::new();
+    let profile = Profile::new("test", ".");
+    profile.register(&lua).unwrap();
+    receive_gmcp(
+        &lua,
+        &profile.automation,
+        br#"Char.Items {"list":[{"id":1},{"id":2}],"none":[]}"#,
+    )
+    .unwrap();
+    lua.load(
+        r#"
+        local items = gmcp.Char.Items
+        local copy = table.deepcopy(items)
+        assert(copy.list ~= items.list and copy.list[1] ~= items.list[1])
+        assert(#copy.list == 2 and copy.list[2].id == 2)
+        assert(yajl.to_string(copy.none) == "[]")
+        assert(#table.deepcopy(items.list) == 2 and #table.deepcopy(items.none) == 0)
+        -- a script may give a list its own metatable without changing other lists
+        setmetatable(copy.list, {__index = {extra = 1}})
+        assert(copy.list.extra == 1 and items.list.extra == nil)
+    "#,
+    )
+    .exec()
+    .unwrap();
+}

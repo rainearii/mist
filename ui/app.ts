@@ -130,6 +130,8 @@ interface Chart {
   z: number;
   background?: string;
   exitColor?: string;
+  /** Left out for Mudlet's original style, which keeps Mist's own gold ring. */
+  marker?: MapPins.Player | null;
   zoom?: number;
   embeddedZoom?: number;
   /** Secondary views: cells drawn each way, and whether other floors have rooms. */
@@ -154,7 +156,7 @@ interface Chart {
   edges: [number, number][];
 }
 interface State {
-  ownWindows?:{windows:Record<string,OwnWindow.Place>;views:Record<string,OwnWindow.Place>};
+  ownWindows?:{windows:Record<string,OwnWindow.Place>;views:Record<string,OwnWindow.Place>;docks?:Widgets.DockSizes};
   overlay?: MapPins.Overlay | null;
   roomData?: RoomInspector.Data | null;
   health?: ConnectionHealth.Report | null;
@@ -3503,6 +3505,7 @@ function drawViewSolid(view: MapWindow, chart: Chart | null) {
   solid.canvas.style.background = chart.background || "#101e28";
   solid.ink(chart.exitColor || "#64838c");
   solid.emphasise(chart.z);
+  solid.wear(chart.marker);
   solid.mark(current?.map?.rooms.find(room => room.current)?.id, centre.id);
   solid.pin(current?.overlay, chart.areaId);
   // Follow the view, but leave the camera alone while the view stays put.
@@ -3726,12 +3729,15 @@ function layoutConsole(state:State) {
     }
   }
   const request=state.widgets.mapBox;
-  const map=request && !hidePackageMap && state.map && request.width>0 && request.height>0 &&
-    !workspace.classList.contains("console-only") ? {
-      x:request.x, y:request.y, width:Math.min(request.width,width), height:Math.min(request.height,height)
+  // A map in a user window is clipped by it and takes no room from the log.
+  const inWindow=!!request && request.parent!=="main";
+  const room=inWindow ? embedded.parentElement! : surface;
+  const map=request && (request.fill || !hidePackageMap) && state.map && request.width>0 && request.height>0 &&
+    (room.ownerDocument!==document || !workspace.classList.contains("console-only")) ? {
+      x:request.x, y:request.y, width:Math.min(request.width,room.clientWidth), height:Math.min(request.height,room.clientHeight)
     } : null;
   const padded=borders.some(n=>n>0);
-  if (map && state.display?.interface.avoidMap) {
+  if (map && !inWindow && state.display?.interface.avoidMap) {
     const [top,right,bottom,left]=borders;
     const w=width-left-right, h=height-top-bottom;
     const x=Math.max(left,map.x), y=Math.max(top,map.y);
@@ -3844,7 +3850,8 @@ function drawMap() {
     embeddedZoom = chart?.embeddedZoom ?? zoom;
     embeddedCamera.reset();
   }
-  hideMapButton.hidden = !current?.widgets.mapBox || !chart;
+  const fill = current?.widgets.mapBox?.fill; // The map window has a close button instead.
+  hideMapButton.hidden = !current?.widgets.mapBox || fill || !chart;
   embedded.hidden = !box || !chart;
   secondMap.hidden = embedded.hidden;
   secondMap.textContent = showSecondMap ? "Hide second map" : "Show second map";
@@ -3857,8 +3864,8 @@ function drawMap() {
       background: chart.background ? "transparent" : "",
       left: box.x + "px",
       top: box.y + "px",
-      width: box.width + "px",
-      height: box.height + "px",
+      width: fill ? "100%" : box.width + "px",
+      height: fill ? "100%" : box.height + "px",
     });
     paintMap(embedded, chart, embeddedZoom);
   }
@@ -4082,19 +4089,23 @@ function paintMap(canvas: HTMLCanvasElement, chart: Chart | null | undefined, zo
     ctx.stroke();
   }
   ctx.lineWidth = 2;
+  const marker = chart.marker;
+  let marked: [number, number] | undefined;
   for (const r of chart.rooms) {
     const [x, y] = points.get(r.id)!;
     const onRoute = route.includes(r.id);
+    if (marker && (secondary ? r.player : r.current)) marked = [x, y];
+    const ringed = r.current && (secondary || !marker);
     ctx.beginPath();
     if (appearance?.round) ctx.arc(x,y,d/2,0,Math.PI*2);
     else ctx.roundRect(x - d / 2, y - d / 2, d, d, Math.min(3,d/4));
-    ctx.strokeStyle = r.current ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd";
+    ctx.strokeStyle = ringed ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd";
     ctx.fillStyle = r.color;
     ctx.globalAlpha = r.alpha / 255;
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.lineWidth = r.current || onRoute ? 2 : (appearance?.stroke ?? 10)/10;
-    if (r.current || onRoute || appearance?.borders !== false) ctx.stroke();
+    ctx.lineWidth = ringed || onRoute ? 2 : (appearance?.stroke ?? 10)/10;
+    if (ringed || onRoute || appearance?.borders !== false) ctx.stroke();
     const symbol = appearance?.ids ? String(r.id) : r.symbol;
     if (symbol && d >= 7) {
       ctx.font = "bold " + Math.floor(d * 0.8) + "px sans-serif";
@@ -4134,7 +4145,7 @@ function paintMap(canvas: HTMLCanvasElement, chart: Chart | null | undefined, zo
       ctx.restore();
     }
     // In another view the ring marks its centre, so the player gets a dot.
-    if (r.player) {
+    if (r.player && !marker) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, Math.max(2.5, d * 0.28), 0, Math.PI * 2);
@@ -4145,12 +4156,13 @@ function paintMap(canvas: HTMLCanvasElement, chart: Chart | null | undefined, zo
       ctx.stroke();
       ctx.restore();
     }
-    if (r.current) {
+    if (ringed) {
       ctx.beginPath();
       ctx.arc(x, y, Math.min(step * 0.49,d * 0.84), 0, Math.PI * 2);
       ctx.stroke();
     }
   }
+  if (marker && marked) MapPins.player(ctx, ...marked, d, marker);
   // Draw on the source side. Two directions of a link may have different doors.
   ctx.save();
   ctx.lineCap = "round";
@@ -5137,6 +5149,7 @@ function sendUnsentWindows(s: State) {
   unsentWindows.clear();
 }
 function recallOwnWindows(s: State) {
+  if (s.ownWindows && !s.replay) Widgets.recallDocks(s.ownWindows.docks ?? {}, s.profileGeneration);
   if (!s.ownWindows || !s.connected || s.secret || s.replay) return;
   sendUnsentWindows(s);
   const {windows, views} = s.ownWindows;
@@ -5628,6 +5641,7 @@ new ResizeObserver(() => {
   resize();
 }).observe(surface);
 new ResizeObserver(drawMap).observe(el("chart"));
+new ResizeObserver(() => { if (current?.widgets.mapBox?.fill) drawMap(); }).observe(embedded);
 if (/^[0-9a-f]{64}$/.test(token)) void poll();
 else {
   setStatus(false, "Offline");

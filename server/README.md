@@ -19,7 +19,8 @@ Set `MIST_ONLY_GAME` when you start it ([with Docker](#run-it-with-docker) or
 - Write `tls://` for a TLS port, or `telnet://` for a plain one. The port is
   required. With `tls://` the game needs a valid certificate for that name;
   a self-signed one is refused.
-- The page's title uses the address if you leave `MIST_ONLY_GAME_NAME` out.
+- If you leave `MIST_ONLY_GAME_NAME` out, the page's title uses the game's name in
+  `games.json`, or the address if it is not listed there.
 
 The server says what it allows each time it starts:
 

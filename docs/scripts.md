@@ -2,7 +2,8 @@
 
 Use a trusted Lua startup file to create a script. Start the client with
 `--automation PATH` to save its source, name, parent and enabled state
-between runs. The file can execute Lua on startup. Use a file you control.
+between runs. The desktop and browser client also save it without that option once
+you have saved rules for the profile in the [Script editor](automation-editor.md). The file can execute Lua on startup. Use a file you control.
 
 ```lua
 if exists("Travel", "script") == 0 then

@@ -1,5 +1,8 @@
 # What the offline runner can measure
 
+The figures below are from an older run and are kept for their reasons. The current
+ones are in the [latest results](api-behaviour.md#latest-results).
+
 Mist `5974475` with Mudlet `e78d575`. The saved default run has 6,334 passes, 1,431 failures and 691 skips across 140 files. The failures include 857 A, 334 B, 121 C and 119 D. The review reconciled the class C and skip counts against every file in the saved classification and matched their titles privately to the optional run. This is a review of recorded results. No tests ran.
 
 ## Room symbols in exported maps

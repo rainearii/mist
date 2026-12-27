@@ -57,8 +57,8 @@ The panel closes while the game asks for a password.
   name and password. M\*st does not connect around it.
 - **Letters show up wrong.** Choose the game's
   [character set](encodings.md) under **Options → Session → Server encoding**.
-- **The connection dropped.** Press **Alt+R** or type `/reconnect`. F5 and Ctrl+R do
-  nothing in the desktop window.
+- **The connection dropped.** Press **Alt+R** or type `/reconnect`. In the desktop
+  window F5 does nothing and Ctrl+R opens the command history.
 
 ## SSH
 

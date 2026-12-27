@@ -23,6 +23,30 @@ namespace MapPins {
     }};
   }
 
+  // The player's room as a map or script asks for it: Mudlet's style number (1 red,
+  // 2 yellow to blue, 3 own colours), its size in percent of the room, the hole in
+  // percent of that, and the outer and inner colour as #rrggbbaa.
+  export type Player=[style:number,size:number,hole:number,outer:string,inner:string];
+  export const shades=([style,,,outer,inner]:Player)=>
+    style===1 ? ["#ff0000ff","#ff0000ff"] : style===2 ? ["#0000ffff","#ffff00ff"] : [outer,inner];
+  export function player(ctx:CanvasRenderingContext2D,x:number,y:number,room:number,look:Player) {
+    const [outer,inner]=shades(look),none=(color:string)=>color.slice(0,7)+"00";
+    // 100% goes around the corners of a room and its border. Never too small to find.
+    const radius=Math.max(5,look[1]/200*(room+2)*Math.SQRT2);
+    const hole=Math.min(96,look[2])/100; // a map file can hold more than a script may set
+    const ring=ctx.createRadialGradient(x,y,0,x,y,radius);
+    const stops:[number,string][]=hole
+      ? [[0,none(inner)],[hole*.98,none(inner)],[hole*1.02,inner],[.98,outer],[1,none(outer)]]
+      : [[0,inner],[.99,outer],[1,none(outer)]];
+    for(const [at,color] of stops) ring.addColorStop(at,color);
+    ctx.save();
+    ctx.fillStyle=ring;
+    ctx.beginPath();
+    ctx.arc(x,y,radius,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   export function paint(ctx:CanvasRenderingContext2D,overlay:Overlay|null|undefined,lens:Lens) {
     if(!overlay) return;
     ctx.save();

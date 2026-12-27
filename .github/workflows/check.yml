@@ -74,11 +74,8 @@ jobs:
           npx --prefix ui playwright-core install --with-deps --only-shell chromium
           export CHROMIUM="$(find ~/.cache/ms-playwright -name chrome-headless-shell -type f | head -n 1)"
           failed=0
-          for suite in browser multiline highlights attention window own-window walk editor key graph toolbar svg mapinfo \
-            format speech history scroll scroll-rows views views-3d anchors buttons button-editor media replay reset server sharing style silence package-offer map-offer package-maker notepad map-games tour app-window variables health last-location emergency-stop; do
-            node "ui/$suite-test.mjs" || { echo "::error::$suite failed"; failed=1; }
-          done
-          for page in ui/launcher-*-test.mjs ui/desktop-tabs-test.mjs; do
+          # Every page test. Those that need a package that is not here say so and skip.
+          for page in ui/*-test.mjs; do
             node "$page" || { echo "::error::$page failed"; failed=1; }
           done
           exit "$failed"

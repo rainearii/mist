@@ -1041,7 +1041,38 @@ fn notify_current_size(lua: &Lua, shared: &SharedWindows, name: &str, size: (i32
     Ok(())
 }
 
-/// Only existing visible user windows accept geometry from the renderer.
+/// The name the map window has among the user windows. A script's own window
+/// of that name comes first, and the map window then stays undrawn.
+pub const MAP_WINDOW: &str = "Map window";
+
+// Takes the two fields apart so callers can keep using the others.
+fn dockable<'a>(
+    items: &'a mut HashMap<String, Widget>,
+    mapper: &'a mut Option<Widget>,
+    name: &str,
+) -> Option<&'a mut Widget> {
+    match items.get_mut(name) {
+        Some(item) => Some(item).filter(|w| w.kind == "userwindow"),
+        None => mapper.as_mut().filter(|m| name == MAP_WINDOW && m.dock != "embedded"),
+    }
+}
+
+impl Widgets {
+    /// A window the player can dock, close and move: a script's or the map's.
+    pub fn dockable_mut(&mut self, name: &str) -> Option<&mut Widget> {
+        dockable(&mut self.items, &mut self.mapper, name)
+    }
+
+    /// The map window from `openMapWidget`, also while it is closed.
+    pub fn map_window(&self) -> Option<&Widget> {
+        self.mapper
+            .as_ref()
+            .filter(|m| m.dock != "embedded" && !self.items.contains_key(MAP_WINDOW))
+    }
+}
+
+/// Only existing visible user windows and the map window accept geometry from
+/// the renderer.
 pub fn adjust_user_window(
     lua: &Lua,
     shared: &SharedWindows,
@@ -1052,16 +1083,15 @@ pub fn adjust_user_window(
 ) -> mlua::Result<()> {
     {
         let mut w = shared.borrow_mut();
-        let Some(item) = w
-            .widgets
-            .items
-            .get_mut(name)
-            .filter(|v| v.visible && v.kind == "userwindow")
-        else {
+        let Some(item) = w.widgets.dockable_mut(name).filter(|v| v.visible) else {
             return Ok(());
         };
+        let is_map = item.kind == "mapper";
         if dock == "close" {
             item.visible = false;
+            if is_map {
+                return Ok(());
+            }
             let placed = w.widgets.main_command_geometry.is_some();
             w.widgets.reset_command_parent(name);
             if placed && w.widgets.main_command_geometry.is_none() {
@@ -1079,6 +1109,10 @@ pub fn adjust_user_window(
         item.size = size;
         item.position = position;
         item.dock = side;
+        // Mudlet has no resize event for the map window.
+        if is_map {
+            return Ok(());
+        }
         w.user_window_sizes.insert(name.into(), size);
     }
     sync_console_sizes(lua, shared);

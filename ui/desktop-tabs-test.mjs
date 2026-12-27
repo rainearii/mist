@@ -11,7 +11,7 @@ try {
     window.calls = [];
     window.polls = 0;
     window.model = {
-      active:"a", tabs:[{id:"a",name:"Alpha"}, {id:"b",name:"<b>Beta</b>"}],
+      active:"a", tabs:[{id:"a",name:"Alpha",connected:true}, {id:"b",name:"<b>Beta</b>",connected:true}],
       windows:[{id:"dst",name:"Other"}]
     };
     window.__TAURI_INTERNALS__ = {invoke:async (command, args) => {
@@ -31,6 +31,8 @@ try {
   await page.goto(new URL("../desktop/launcher/tabs.html", import.meta.url).href);
   const check = async (action,id="",target="") =>
     assert.deepEqual(await page.evaluate(() => calls.shift()), {action,id,target});
+  // The text that shows on a tab or in the finder, without the dot.
+  const seen = async place => (await place.locator("span:visible").allTextContents()).filter(Boolean).join(" ");
   const alpha = page.getByRole("button",{exact:true,name:"Alpha"});
   const beta = page.getByRole("button",{exact:true,name:"<b>Beta</b>"});
   const menu = page.getByRole("button",{name:"Actions for Alpha"});
@@ -111,27 +113,39 @@ try {
   await check("focusGame");
   assert.equal(await beta.getAttribute("aria-pressed"),"true");
   const bounds = await alpha.boundingBox();
-  const marks = alpha.locator(".status span:visible");
-  assert.equal(await marks.count(),0);
-  await page.evaluate(() => {
-    Object.assign(model.tabs[0], {unread:true, connected:false, alert:true});
-    window.start = polls;
-  });
-  await page.waitForFunction(() => polls >= start + 2);
-  assert.deepEqual(await marks.allTextContents(),["●","○","!"]);
-  assert.equal(await alpha.getAttribute("title"),"Alpha\n● Unread output\n○ Offline\n! Script attention");
-  assert.equal(await alpha.getAttribute("aria-description"),"Unread output, Offline, Script attention");
-  assert.deepEqual(await alpha.boundingBox(),bounds);
+  const tab = page.locator('[data-id="a"] .name');
+  const dot = place => place.locator(".dot").evaluate(el => getComputedStyle(el).backgroundColor);
+  const online = await dot(tab);
+  const status = async change => {
+    await page.evaluate(change => { Object.assign(model.tabs[0],change); window.start = polls; },change);
+    await page.waitForFunction(() => polls >= start + 2);
+  };
+  assert.equal(await seen(tab),"Alpha");
+  assert.ok(await tab.locator(".badge").isHidden());
+  assert.equal(await tab.getAttribute("title"),"Alpha\nConnected");
+  await status({unread:true, count:12, connected:false, alert:true});
+  assert.equal(await seen(tab),"Alpha 12 !");
+  assert.notEqual(await dot(tab),online);
+  assert.equal(await dot(beta),online);
+  assert.equal(await tab.getAttribute("title"),"Alpha\nOffline\nUnread: 12\nScript attention");
+  assert.equal(await tab.getAttribute("aria-description"),"Offline, Unread: 12, Script attention");
   assert.ok(await menu.evaluate(el => el === document.activeElement));
-  await page.evaluate(() => {
-    Object.assign(model.tabs[0], {unread:false, connected:true, alert:false});
-    window.start = polls;
-  });
-  await page.waitForFunction(() => polls > start);
-  assert.equal(await marks.count(),0);
-  assert.equal(await alpha.getAttribute("title"),"Alpha");
-  assert.equal(await alpha.getAttribute("aria-description"),null);
-  assert.deepEqual(await alpha.boundingBox(),bounds);
+  await status({count:99});
+  assert.equal(await seen(tab),"Alpha 99 !");
+  // A long name gives way, not the badge.
+  await status({count:100, name:"A very long profile name that cannot fit"});
+  assert.match(await seen(tab),/ 99\+ !$/);
+  assert.ok(await tab.evaluate(el => {
+    const [, label, badge, alert] = Array.from(el.children, part => part.getBoundingClientRect());
+    return el.children[1].scrollWidth > el.children[1].clientWidth && label.right <= badge.left &&
+      badge.right <= alert.left && alert.right <= el.getBoundingClientRect().right;
+  }));
+  await status({unread:false, count:0, connected:true, alert:false, name:"Alpha"});
+  assert.equal(await seen(tab),"Alpha");
+  assert.equal(await dot(tab),online);
+  assert.equal(await tab.getAttribute("title"),"Alpha\nConnected");
+  assert.equal(await tab.getAttribute("aria-description"),null);
+  assert.deepEqual(await tab.boundingBox(),bounds);
   await choose("reorder");
   await check("reorder","a","");
   await choose("move","dst");
@@ -198,7 +212,7 @@ try {
   const query = page.locator("#filter");
   const result = page.locator("#match");
   await query.fill("beta");
-  assert.equal(await result.textContent(),"1/1 <b>Beta</b>");
+  assert.equal(await seen(result),"1/1 <b>Beta</b>");
   assert.equal(await result.locator("b").count(),0);
   await query.press("Enter");
   await check("select","b");
@@ -206,13 +220,13 @@ try {
   await page.keyboard.press("Control+f");
   assert.equal(await query.inputValue(),"");
   await query.press("ArrowDown");
-  assert.equal(await result.textContent(),"1/2 Alpha");
+  assert.equal(await seen(result),"1/2 Alpha");
   await query.press("ArrowUp");
-  assert.equal(await result.textContent(),"2/2 <b>Beta</b>");
+  assert.equal(await seen(result),"2/2 <b>Beta</b>");
   await page.locator("#scope").selectOption("alert");
   assert.ok(await result.isDisabled());
   await page.evaluate(() => { model.tabs[0].alert = true; });
-  await page.waitForFunction(() => document.querySelector("#match").textContent === "1/1 ! Alpha");
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("#match > :not([hidden])"),part => part.textContent).filter(Boolean).join(" ") === "1/1 Alpha !");
   await result.click();
   await check("select","a");
   await page.click("#switch");
@@ -250,7 +264,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollHeight, calls]),[36,[]]);
   await page.evaluate(() => {
     model.confirmClose = false;
-    for (let i = 0; i < 12; i++) model.tabs.push({id:String(i),name:"Profile " + i});
+    for (let i = 0; i < 12; i++) model.tabs.push({id:String(i),name:"Profile " + i,connected:true});
     model.active = "11";
   });
   await page.waitForFunction(() => document.querySelector("#tabs").scrollLeft > 0);
@@ -272,10 +286,10 @@ try {
   await page.click("#switch");
   await query.fill("Profile 1");
   await query.press("ArrowDown");
-  assert.match(await result.textContent(),/Profile 10$/);
+  assert.match(await seen(result),/Profile 10$/);
   await page.evaluate(() => model.tabs.reverse());
   await page.waitForFunction(() => document.querySelector("#tabs .tab").dataset.id === "11");
-  assert.match(await result.textContent(),/Profile 10$/);
+  assert.match(await seen(result),/Profile 10$/);
   await query.press("Enter");
   await check("select","10");
   await page.evaluate(() => { window.applyOrder = true; model.tabs.find(t => t.id === "a").name = "Alpha"; });
@@ -313,40 +327,43 @@ try {
   assert.equal(await recent.getAttribute("aria-label"),"Return to Profile 11");
   await page.evaluate(() => { model.tabs = model.tabs.filter(t => t.id !== "11"); });
   await page.waitForFunction(() => document.querySelector("#recent").ariaLabel === "Return to Alpha");
-  await page.evaluate(() => { model.tabs.push({id:"11",name:"Profile 11"}); });
+  await page.evaluate(() => { model.tabs.push({id:"11",name:"Profile 11",connected:true}); });
   await page.waitForFunction(() => document.querySelector('[data-id="11"]'));
   // Returning a detached profile does not restore its history entry.
   await page.locator("#switch").focus();
   await page.keyboard.press("Control+Shift+f");
   const scope = page.locator("#scope");
   assert.equal(await scope.inputValue(),"recent");
-  assert.match(await result.textContent(),/^1\/3 ! Alpha$/);
+  assert.match(await seen(result),/^1\/3 Alpha !$/);
   await query.press("ArrowDown");
-  assert.match(await result.textContent(),/^2\/3 Profile 10$/);
+  assert.match(await seen(result),/^2\/3 Profile 10$/);
   await query.fill("profile");
-  assert.equal(await result.textContent(),"1/1 Profile 10");
+  assert.equal(await seen(result),"1/1 Profile 10");
   await query.press("Escape");
   assert.deepEqual(await page.evaluate(() => calls),[]);
   await page.click("#switch");
   assert.equal(await scope.inputValue(),"all");
   assert.deepEqual(await scope.locator("option").evaluateAll(all=>all.map(o=>o.value)),
     ["all","recent","online","unread","alert","offline"]);
+  await page.evaluate(() => { for (const tab of model.tabs) tab.connected = tab.id === "a"; window.start = polls; });
+  await page.waitForFunction(() => polls >= start + 2);
   await scope.selectOption("online");
-  assert.equal(await result.textContent(),"1/1 ! Alpha");
+  assert.equal(await seen(result),"1/1 Alpha !");
   await scope.selectOption("recent");
-  assert.match(await result.textContent(),/^1\/3 ! Alpha$/);
+  assert.match(await seen(result),/^1\/3 Alpha !$/);
   await query.press("Escape");
   await recent.click();
   await check("select","a");
   const unread = page.locator("#unread");
   assert.ok(await unread.isDisabled());
+  assert.equal(await unread.locator(".badge").textContent(),"0");
   await page.evaluate(() => {
     for (const tab of model.tabs) {
       tab.unread = ["a","10","4"].includes(tab.id);
       tab.alert = tab.id === "11";
     }
   });
-  await page.waitForFunction(() => document.querySelector("#unread").textContent === "● 2");
+  await page.waitForFunction(() => document.querySelector("#unread").textContent === "2");
   await page.click("#switch");
   await query.press("Control+,");
   await query.press("Escape");
@@ -358,7 +375,7 @@ try {
     model.tabs.find(t=>t.id==="10").unread=false;
     model.tabs.find(t=>t.id==="a").unread=false;
   });
-  await page.waitForFunction(() => document.querySelector("#unread").textContent === "● 1");
+  await page.waitForFunction(() => document.querySelector("#unread").textContent === "1");
   await page.keyboard.press("Control+,");
   await check("select","4");
   await page.waitForFunction(() => document.querySelector("#unread").disabled);
@@ -414,7 +431,7 @@ try {
   assert.ok(await page.isHidden("#prompt"));
   assert.deepEqual(await page.evaluate(() => calls),[]);
   // The host asks for the tabs at once. The finder goes with the second tab.
-  await page.evaluate(() => { model.tabs.push({id:"b",name:"Beta"}); window.dispatchEvent(new Event("mist-refresh")); });
+  await page.evaluate(() => { model.tabs.push({id:"b",name:"Beta",connected:true}); window.dispatchEvent(new Event("mist-refresh")); });
   await page.waitForFunction(() => document.querySelectorAll("#tabs .tab").length === 2);
   await page.click("#switch");
   await page.evaluate(() => { model.tabs.pop(); });

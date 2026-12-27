@@ -92,6 +92,18 @@ fn set_aside(path: &Path, data: &[u8]) -> io::Result<Option<PathBuf>> {
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
+/// A virus scanner may still have the file that this one replaces open.
+fn persist(next: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
+    let mut next = Some(next);
+    storage::while_in_use(|| match next.take().ok_or(io::ErrorKind::NotFound)?.persist(path) {
+        Ok(_) => Ok(()),
+        Err(refused) => {
+            next = Some(refused.file);
+            Err(refused.error)
+        }
+    })
+}
+
 /// Gives the new place of another file that had this name.
 fn copy(home: &Path, file: &str, data: &[u8]) -> io::Result<Option<PathBuf>> {
     if fixed(file) {
@@ -115,9 +127,7 @@ fn copy(home: &Path, file: &str, data: &[u8]) -> io::Result<Option<PathBuf>> {
     let list = serde_json::to_vec_pretty(&list)?;
     let aside = set_aside(&path, data)?;
     let saved = match storage.save(&list) {
-        Ok(()) => next
-            .persist(&path)
-            .map_err(|e| (e.error, storage.save(&before).is_ok())),
+        Ok(()) => persist(next, &path).map_err(|error| (error, storage.save(&before).is_ok())),
         Err(error) => Err((error, true)),
     };
     if let Err((error, unlisted)) = saved {
@@ -129,6 +139,54 @@ fn copy(home: &Path, file: &str, data: &[u8]) -> io::Result<Option<PathBuf>> {
         return Err(error);
     }
     Ok(aside)
+}
+
+/// Tells the player that a package took over the name of another file.
+fn announce(lua: &Lua, path: &str, aside: Option<PathBuf>) {
+    let windows = lua.app_data_ref::<Output>().and_then(|output| output.0.upgrade());
+    if let (Some(aside), Some(windows)) = (aside, windows) {
+        let message = format!(
+            "A package now saves to {path}.\nThe file that was there was renamed to {}\n",
+            aside.display()
+        );
+        crate::attempts::print(&windows, &message);
+    }
+}
+
+/// Replaces a package's file whether or not the archive ships one.
+pub(super) fn replace(lua: &Lua, home: &str, file: &str, data: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+    let path = format!("{home}/{file}");
+    let files: Table = lua.named_registry_value(mud_lua::profile::PACKAGE_RESOURCES)?;
+    let saved: Table = lua.named_registry_value(mud_lua::profile::PACKAGE_SAVED)?;
+    if saved.raw_get::<Option<bool>>(path.as_str())? != Some(true) {
+        let shipped: Option<mlua::LuaString> = files.raw_get(path.as_str())?;
+        let shipped = shipped.map_or_else(Vec::new, |data| data.as_bytes().to_vec());
+        let aside = copy(Path::new(home), file, &shipped)?;
+        files.raw_set(path.as_str(), mlua::Value::Nil)?;
+        saved.raw_set(path.as_str(), true)?;
+        announce(lua, &path, aside);
+    }
+    let path = Path::new(home).join(file);
+    let folder = path.parent().ok_or("no folder")?;
+    // A script may have removed the folder.
+    std::fs::create_dir_all(folder)?;
+    let mut next = tempfile::NamedTempFile::new_in(folder)?;
+    next.write_all(data)?;
+    next.as_file().sync_all()?;
+    persist(next, &path)?;
+    Ok(())
+}
+
+/// Drops the copies in a package folder that is gone from the list.
+pub(super) fn forget(home: &Path, name: &str) -> io::Result<()> {
+    let mut storage = Storage::open(&home.join(LIST))?;
+    let mut list = parse(&storage)?;
+    let count = list.len();
+    list.retain(|file, _| file.split_once('/').is_none_or(|(folder, _)| folder != name));
+    if list.len() == count {
+        return Ok(());
+    }
+    storage.save(&serde_json::to_vec_pretty(&list)?)
 }
 
 /// `own(path)` turns a mounted file into an ordinary one on disk, or returns
@@ -145,14 +203,7 @@ pub(super) fn install(lua: &Lua, files: &Table) -> mlua::Result<(mlua::Function,
         };
         Ok(match result {
             Ok(aside) => {
-                let windows = lua.app_data_ref::<Output>().and_then(|output| output.0.upgrade());
-                if let (Some(aside), Some(windows)) = (aside, windows) {
-                    let message = format!(
-                        "A package now saves to {path}.\nThe file that was there was renamed to {}\n",
-                        aside.display()
-                    );
-                    crate::attempts::print(&windows, &message);
-                }
+                announce(lua, &path, aside);
                 (Some(true), None)
             }
             Err(error) => (None, Some(error.to_string())),

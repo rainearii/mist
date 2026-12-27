@@ -3,7 +3,7 @@
 use mud_client::{snapshot::console_rows, Session};
 use mud_lua::geyser::{
     own_windows::{Change, Pane},
-    Widget,
+    Widget, MAP_WINDOW,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -70,7 +70,11 @@ pub fn own_window(session: &Session, name: Option<String>, view: Option<i32>, ch
     let (Some(name), Some(size), false) = (name, home, session.remote_echo) else {
         return;
     };
-    let placed = windows.borrow().widgets.items.get(&name).map(|w| (w.dock, w.position));
+    let placed = windows
+        .borrow_mut()
+        .widgets
+        .dockable_mut(&name)
+        .map(|w| (w.dock, w.position));
     if let Some((dock, position)) = placed {
         if let Err(error) = mud_lua::geyser::adjust_user_window(&session.lua, windows, &name, dock, position, size) {
             eprintln!("Separate window: {error}");
@@ -232,23 +236,48 @@ pub(crate) fn visible_widgets(windows: &mud_lua::console::Windows) -> Vec<(&str,
 }
 
 pub(crate) fn embedded_map(windows: &mud_lua::console::Windows, visible: &[(&str, &str, &Widget)]) -> Value {
+    if let Some(w) = windows.widgets.map_window().filter(|w| w.visible) {
+        let (width, height) = map_window_size(w);
+        return json!({"parent":MAP_WINDOW,"fill":true,"x":0,"y":0,"width":width,"height":height,"layer":0});
+    }
     json!(windows
         .widgets
         .mapper
         .as_ref()
-        .filter(|w| w.visible && w.dock == "embedded" && matches!(w.parent.as_str(), "" | "main"))
-        .filter(|w| w.size.0 > 0 && w.size.1 > 0)
-        .map(|w| {
-            // The singleton canvas shares the root stack with labels and chat
+        .filter(|w| w.visible && w.dock == "embedded" && w.size.0 > 0 && w.size.1 > 0)
+        .map(|w| (w, if w.parent.is_empty() { "main" } else { w.parent.as_str() }))
+        // Inside a script window, that window has to be on screen too.
+        .filter(|(_, home)| *home == "main" || visible.iter().any(|(name, _, _)| name == home))
+        .map(|(w, home)| {
+            // The singleton canvas shares its parent's stack with labels and chat
             // consoles. Docked windows and their children render separately.
             let layer = visible
                 .iter()
                 .filter(|(_, parent, item)| {
-                    *parent == "main" && item.kind != "userwindow" && item.stack_order < w.stack_order
+                    *parent == home && item.kind != "userwindow" && item.stack_order < w.stack_order
                 })
                 .count();
-            json!({"x":w.position.0,"y":w.position.1,"width":w.size.0,"height":w.size.1,"layer":layer})
+            json!({"parent":home,"x":w.position.0,"y":w.position.1,"width":w.size.0,"height":w.size.1,"layer":layer})
         }))
+}
+
+// `openMapWidget` without a size leaves it to the client.
+fn map_window_size(w: &Widget) -> (i32, i32) {
+    if w.size.0 > 0 && w.size.1 > 0 {
+        w.size
+    } else {
+        (320, 280)
+    }
+}
+
+// The map window is drawn like a script's window, with the map as its content.
+fn map_window_item(w: &Widget) -> Value {
+    json!({
+        "name":MAP_WINDOW,"parent":"main","kind":"userwindow","holdsMap":true,
+        "position":w.position,"size":map_window_size(w),"dock":w.dock,"autoDock":true,
+        "title":clip(&w.title,256),"accessible":"","fill":[0,0,0,0],"html":"","style":"",
+        "image":null,"imageRevision":0,"click":false,
+    })
 }
 
 pub fn snapshot_with_links(
@@ -414,6 +443,8 @@ pub fn snapshot_with_links(
         }
         items.push(item);
     }
+    let map_window = windows.widgets.map_window();
+    items.extend(map_window.filter(|w| w.visible).map(map_window_item));
     let geometry = windows
         .widgets
         .main_command_geometry
@@ -425,11 +456,14 @@ pub fn snapshot_with_links(
     if active {
         for (name, item) in &windows.widgets.items {
             if item.kind == "userwindow" && !item.visible && name.len() <= 512 && item.size.0 > 0 && item.size.1 > 0 {
-                hidden.push((name, clip(&item.title, 256)));
+                hidden.push((name.as_str(), clip(&item.title, 256)));
                 if hidden.len() == MAX_WIDGETS {
                     break;
                 }
             }
+        }
+        if let Some(w) = map_window.filter(|w| !w.visible) {
+            hidden.push((MAP_WINDOW, clip(&w.title, 256)));
         }
         hidden.sort_unstable();
     }
@@ -649,7 +683,7 @@ mod tests {
         session.lua.load("createMapper(12,24,300,180)").exec().unwrap();
         assert_eq!(
             snapshot(&session)["mapBox"],
-            json!({"x":12,"y":24,"width":300,"height":180,"layer":0})
+            json!({"parent":"main","x":12,"y":24,"width":300,"height":180,"layer":0})
         );
         session
             .lua
@@ -663,9 +697,117 @@ mod tests {
         assert_eq!(snapshot(&session)["mapBox"]["layer"], 0);
         session.lua.load("createMapper(0,0,0,0)").exec().unwrap();
         assert!(snapshot(&session)["mapBox"].is_null());
+    }
+
+    #[test]
+    fn map_inside_a_script_window_follows_it() {
         let session = setup();
-        session.lua.load("assert(openMapWidget(0,0,300,180))").exec().unwrap();
+        let run = |code: &str| session.lua.load(code).exec().unwrap();
+        run(
+            "openUserWindow('deck',false,true); createLabel('deck','under',0,0,50,20,true)
+             assert(createMapper('deck',12,24,300,180)); createLabel('deck','over',0,0,50,20,true)
+             for _,name in ipairs{'one','two'} do createLabel(name,0,0,50,20,true); lowerWindow(name) end",
+        );
+        assert_eq!(
+            snapshot(&session)["mapBox"],
+            json!({"parent":"deck","x":12,"y":24,"width":300,"height":180,"layer":1})
+        );
+        run("hideWindow('deck')");
         assert!(snapshot(&session)["mapBox"].is_null());
+        run("showWindow('deck')");
+        assert_eq!(snapshot(&session)["mapBox"]["parent"], "deck");
+    }
+
+    #[test]
+    fn map_window_is_a_dockable_window() {
+        let mut session = setup();
+        session.profile.automation.borrow_mut().connected = true;
+        let run = |session: &Session, code: &str| session.lua.load(code).exec().unwrap();
+        let adjust = |session: &Session, dock: &str, position, size| {
+            let windows = &session.profile.windows;
+            mud_lua::geyser::adjust_user_window(&session.lua, windows, MAP_WINDOW, dock, position, size).unwrap();
+        };
+        run(
+            &session,
+            "resized=0; registerAnonymousEventHandler('sysUserWindowResizeEvent',function() resized=resized+1 end)
+             assert(openMapWidget(5,6,300,180)); setMapWindowTitle('Coast')",
+        );
+        let view = snapshot(&session);
+        let item = &view["items"][0];
+        assert_eq!(
+            [
+                &item["name"],
+                &item["title"],
+                &item["dock"],
+                &item["position"],
+                &item["size"]
+            ],
+            [
+                &json!(MAP_WINDOW),
+                &json!("Coast"),
+                &json!("floating"),
+                &json!([5, 6]),
+                &json!([300, 180])
+            ]
+        );
+        assert_eq!(view["mapBox"]["parent"], MAP_WINDOW);
+        assert_eq!(view["hiddenWindows"], json!([]));
+
+        adjust(&session, "left", (0, 0), (250, 500));
+        assert_eq!(snapshot(&session)["items"][0]["dock"], "left");
+        // The script sees the new place, but no window of its own.
+        run(
+            &session,
+            "local x,y,w,h=getMapWidgetGeometry(); assert(x==0 and y==0 and w==250 and h==500)
+             assert(resized==0 and not windowType('Map window'))",
+        );
+
+        adjust(&session, "close", (0, 0), (0, 0));
+        let view = snapshot(&session);
+        assert!(view["mapBox"].is_null() && view["items"] == json!([]));
+        assert_eq!(view["hiddenWindows"], json!([[MAP_WINDOW, "Coast"]]));
+        run(&session, "assert(not getMapWidgetGeometry())");
+        // A closed window takes no late report from the page.
+        adjust(&session, "right", (1, 1), (9, 9));
+        run(
+            &session,
+            "assert(openMapWidget()); assert(select(3,getMapWidgetGeometry())==250)",
+        );
+        assert_eq!(snapshot(&session)["mapBox"]["width"], 250);
+        session.remote_echo = true;
+        run(&session, "closeMapWidget()");
+        assert_eq!(snapshot(&session)["hiddenWindows"], json!([]));
+    }
+
+    #[test]
+    fn map_window_size_and_name_fallbacks() {
+        let session = setup();
+        session.lua.load("assert(openMapWidget('f'))").exec().unwrap();
+        assert_eq!(snapshot(&session)["items"][0]["size"], json!([320, 280]));
+        session
+            .lua
+            .load("openUserWindow('Map window',false,true)")
+            .exec()
+            .unwrap();
+        let view = snapshot(&session);
+        assert!(view["mapBox"].is_null());
+        assert_eq!(view["items"].as_array().unwrap().len(), 1);
+        assert!(view["items"][0]["holdsMap"].is_null());
+    }
+
+    #[test]
+    fn map_window_leaves_the_page_and_returns() {
+        let home = tempfile::tempdir().unwrap();
+        let session = Session::new("widgets", home.path()).unwrap();
+        session.lua.load("assert(openMapWidget(5,6,300,180))").exec().unwrap();
+        let name = || Some(MAP_WINDOW.to_owned());
+        own_window(&session, name(), None, Change::Out([10, 10, 700, 500]));
+        let windows = &session.profile.windows;
+        mud_lua::geyser::adjust_user_window(&session.lua, windows, MAP_WINDOW, "floating", (5, 6), (700, 470)).unwrap();
+        assert_eq!(snapshot(&session)["items"][0]["size"], json!([700, 470]));
+        own_window(&session, name(), None, Change::Back);
+        assert_eq!(snapshot(&session)["items"][0]["size"], json!([300, 180]));
+        assert!(!windows.borrow().user_window_sizes.contains_key(MAP_WINDOW));
     }
 
     #[test]

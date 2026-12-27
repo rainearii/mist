@@ -169,6 +169,13 @@ fn change(lua: &Lua, shared: &Rc<RefCell<Modules>>, a: &Args) -> Ret {
             modules.change(|| {
                 modules.remove(lua, &target, &mount(lua)?, true)?;
                 modules.watches.borrow().remove(&target);
+                let (folders, others) = {
+                    let records = modules.records.borrow();
+                    (records.folders.clone(), records.names())
+                };
+                if let Some(folders) = folders {
+                    folders.remove(lua, &target, &others);
+                }
                 Ok(())
             })
         }

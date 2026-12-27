@@ -93,8 +93,12 @@ size changes.
 In a built-in `Geyser.TabWindow` or `Adjustable.TabWindow`, drag a header
 with the left mouse button and release over another header in the same
 bar. The pressed tab becomes active and moves to the destination slot.
-Dropping outside the bar cancels the move. The existing pages and their
-contents stay intact. Detaching tabs is unsupported.
+The pages and their contents stay intact.
+
+Drop the header well above or below the bar to detach the tab into a floating
+frame. Close the frame to put it back. Scripts can call
+`deck:detachTab(name, x, y)` and `deck:attachTab(name)`. Detached tabs are not
+remembered: `deck:save()` keeps only the order and the active tab.
 
 Call `deck:save()` to remember the order and active tab. After creating
 the same named window and its tabs on a subsequent launch, call

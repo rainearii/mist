@@ -1,6 +1,6 @@
 # Recording and playing Mudlet replays
 
-On Linux, use the launcher’s file pickers to choose a recording destination
+On Linux and Windows, use the launcher’s file pickers to choose a recording destination
 or an existing replay. Paths inside portable data stay relative to that
 directory. You can also enter paths manually on all platforms.
 
@@ -33,7 +33,7 @@ A recording started this way ends on disconnect. It can begin in the
 middle of a line, character or protocol exchange. For a complete stream
 including initial negotiation, start recording before connecting.
 
-In the desktop launcher, select a profile, open **Options → Replay** and expand **Record from connection start**. Enter the absolute path of a new file under **Record this connection**, then choose **Connect**. Saving or switching profiles clears the recording field. You can also record from the terminal or browser.
+In the desktop launcher, select a game you have opened before, open **Options → Replay** and expand **Record from connection start**. Enter the absolute path of a new file under **Record this connection**, then choose **Connect**. Saving or switching profiles clears the recording field. You can also record from the terminal or browser.
 
     cargo run --locked -p mud-client -- game.example 443 --tls --record session.dat
 
@@ -46,8 +46,9 @@ You can also use a recording to
 
 ## Play a recording
 
-Open the desktop connection manager, select a profile or enter a new profile
-name, and open **Options → Replay**. Enter the absolute
+Open the desktop connection manager, select a game you have opened before
+and open **Options → Replay**. A new game has no **Scripts**, **Map** or
+**Replay** tab until you have opened it once. Enter the absolute
 path to a Mudlet replay in **Offline replay** and choose **Open replay**.
 You can use the same map, packages and automation as the game. The launcher
 does not save the replay path or use the host, transport or history file.

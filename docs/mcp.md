@@ -206,9 +206,12 @@ between calls can change which items appear on a page.
 The viewport is width and height in pixels, the grid is columns and rows,
 and borders run clockwise from the top. Each item includes its parent,
 parent-relative pixel position, size and click callback availability.
-For an embedded map, `mapBox.layer` counts the main-window widgets
-behind the map, excluding user windows and nested children. The count
-always uses the full layout, even on filtered pages.
+For an embedded map, `mapBox.parent` is `main` or the user window it is in,
+and `mapBox.layer` counts the widgets of that parent behind the map,
+excluding user windows and nested children. The count
+always uses the full layout, even on filtered pages. In the
+[map window](embedded-map.md#the-map-window) the map fills its parent, and
+`mapBox.fill` is true.
 This is the host layout sent to the renderer. It cannot confirm that an
 image decoded or a widget is unobscured on screen. The tool omits widget
 text, editor drafts, styles and image paths. It works in read-only mode

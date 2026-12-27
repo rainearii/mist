@@ -1,5 +1,8 @@
 # Runner and host coverage review
 
+The figures below are from an older run and are kept for their reasons. The current
+ones are in the [latest results](api-behaviour.md#latest-results).
+
 Mist `17da28b` against Mudlet `e78d575`. The default run recorded
 6,234 passes, 1,531 failures and 691 skips. The review matched all 8,456 observations
 to the 140 per-file totals at `8c61091` and checked the private failure

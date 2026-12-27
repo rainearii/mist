@@ -1287,6 +1287,8 @@ var Widgets;
         for (const option of dock.options)
             if (option.value === "own")
                 option.text = MenuLanguage.text(out ? "Bring back" : "Move to its own window");
+            else if (option.value === "find")
+                option.hidden = option.disabled = !!item.holdsMap;
             else
                 option.disabled = out && option.value !== "find";
     }
@@ -1507,7 +1509,7 @@ var Widgets;
             (event.view === window ? null : event.view?.document.querySelector(".userwindow"));
         if (!host || !host.closest("#widgets,#panels"))
             return;
-        const output = host.querySelector(":scope > .miniconsole") ??
+        const output = host.querySelector(":scope > .miniconsole:not([hidden])") ??
             (host.classList.contains("miniconsole") ? host : null);
         if (!output)
             return;
@@ -1637,6 +1639,7 @@ var Widgets;
         panel.output.removeAttribute("style");
         panel.output.style.backgroundColor = a ? "rgba(" + [r, g, b, a / 255].join(",") + ")" : "";
         const output = panel.output;
+        output.hidden = !!item.holdsMap;
         consoleFont(output, item);
         applyApp(output, "miniconsole", item.name);
         consoleRows(output, item);
@@ -1776,6 +1779,7 @@ var Widgets;
             const applySize = (size) => {
                 this.preferred = size;
                 layoutPanels();
+                saveDocks();
             };
             grip.ondblclick = () => applySize();
             grip.onkeydown = event => {
@@ -1844,6 +1848,51 @@ var Widgets;
         }
     }
     const dividers = new Map();
+    function dividerOf(side) {
+        const divider = dividers.get(side) ?? new DockDivider(side);
+        dividers.set(side, divider);
+        return divider;
+    }
+    let dockSave = "none";
+    let dockTimer = 0, dockProfile, docksKnown = "";
+    function saveDocks() {
+        dockSave = "waiting";
+        clearTimeout(dockTimer);
+        dockTimer = setTimeout(sendDocks, 250); // Held arrow keys are one change.
+    }
+    function sendDocks() {
+        dockSave = "due";
+        if (!commandsEnabled || dockProfile === undefined)
+            return; // recallDocks sends it once the game is back.
+        dockSave = "sending";
+        const sizes = {};
+        for (const [side, { preferred }] of dividers)
+            if (preferred)
+                sizes[side] = preferred;
+        const done = () => { if (dockSave === "sending")
+            dockSave = "none"; };
+        post({ type: "docksizes", profile: dockProfile, sizes }).then(done, () => {
+            done();
+            notice("Window placement could not be saved.");
+        });
+    }
+    function recallDocks(sizes, profile) {
+        if (dockProfile !== undefined && profile !== dockProfile) {
+            clearTimeout(dockTimer);
+            dockSave = "none";
+        }
+        dockProfile = profile;
+        if (dockSave === "due")
+            sendDocks();
+        const key = JSON.stringify(sizes);
+        if (dockSave !== "none" || key === docksKnown)
+            return;
+        docksKnown = key;
+        for (const side of ["left", "right", "top", "bottom"])
+            dividerOf(side).preferred = sizes[side];
+        layoutPanels();
+    }
+    Widgets.recallDocks = recallDocks;
     function layoutPanels() {
         const width = workspace.clientWidth, height = workspace.clientHeight;
         if (!width || !height)
@@ -1855,9 +1904,7 @@ var Widgets;
                 dividers.get(side)?.hide();
                 return 0;
             }
-            const divider = dividers.get(side) ?? new DockDivider(side);
-            dividers.set(side, divider);
-            return divider.layout(axis, edge(opposite).length > 0, top, bottom);
+            return dividerOf(side).layout(axis, edge(opposite).length > 0, top, bottom);
         }
         const top = extent("top", "bottom", height), bottom = extent("bottom", "top", height);
         const left = extent("left", "right", width, top, bottom), right = extent("right", "left", width, top, bottom);
@@ -2298,6 +2345,8 @@ var Widgets;
                 input.setSelectionRange(start, end, direction ?? undefined);
         }
     }
+    // Kept here, as it can be in the document of a window of its own.
+    const mapper = document.getElementById("embedded-map");
     let nextSubtreeRevision = 0;
     let latest;
     function render(data) {
@@ -2305,8 +2354,8 @@ var Widgets;
         const root = document.getElementById("widgets");
         const live = new Set();
         const last = new Map();
-        const mapper = document.getElementById("embedded-map");
-        let rootCount = 0;
+        const mapParent = data.mapBox?.parent ?? "main";
+        let siblings = 0;
         let aboveMap = null;
         for (const item of data.items) {
             const ancestor = views.get(item.parent);
@@ -2335,7 +2384,7 @@ var Widgets;
             // never forces the widgets above it to lose focus on every frame.
             if (before === mapper)
                 before = mapper.nextElementSibling;
-            if (parent === root && rootCount++ === data.mapBox?.layer)
+            if (item.kind !== "userwindow" && item.parent === mapParent && siblings++ === data.mapBox?.layer)
                 aboveMap = view.node;
             if (!own) {
                 if (view.node !== before)
@@ -2361,8 +2410,9 @@ var Widgets;
                 OwnWindow.drop("w:" + name);
                 view.node.remove();
             }
-        if (mapper.parentElement !== root || mapper.nextElementSibling !== aboveMap)
-            root.insertBefore(mapper, aboveMap);
+        const mapHome = views.get(mapParent)?.panel?.content ?? root;
+        if (mapper.parentElement !== mapHome || mapper.nextElementSibling !== aboveMap)
+            mapHome.insertBefore(mapper, aboveMap);
         layoutPanels();
     }
     Widgets.render = render;

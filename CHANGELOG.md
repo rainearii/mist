@@ -1,5 +1,23 @@
 # Changes
 
+## 0.5.1 (December 2026)
+
+- Scripts can copy game data that contains lists with `table.deepcopy`. It used to stop
+  with "bad argument #2 to 'set'".
+- The map draws the [player marker](docs/views.md#player-marker) that a map or script
+  chose: a red ring, a yellow and blue ring, or your own colours and sizes.
+- Scripts can put the map [inside their own window](docs/embedded-map.md) with `createMapper`,
+  and `openMapWidget` opens a [map window](docs/embedded-map.md#the-map-window) that you
+  can move, dock and close. Neither used to show a map.
+- The area map shows room colours when zoomed far out. Outlines used to cover them.
+- When a script uninstalls a package, [its folder](docs/runtime-packages.md#the-package-folder)
+  goes too, with the files its scripts saved there. Folders that held other files first stay.
+- Each tab has a dot that is green while the game is connected, and a number that counts
+  new output while you are on another tab. The button beside the tabs shows how many
+  other games have something unread.
+- Docks keep the size you gave them after a reload and a restart.
+- `setPackageInfo` writes the package's `config.lua`, as Mudlet does.
+
 ## 0.5.0 (December 2026)
 
 The first public version. It is a preview: 1.0 waits for a checked list of games to

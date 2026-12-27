@@ -12,7 +12,7 @@
 <body>
   <main>
     <div id="tabs" role="group" aria-label="Profiles"></div>
-    <button id="unread" disabled aria-label="No other unread profiles" aria-keyshortcuts="Control+. Control+,">● 0</button>
+    <button id="unread" disabled aria-label="No other unread profiles" aria-keyshortcuts="Control+. Control+,"><span class="badge">0</span></button>
     <button id="recent" disabled aria-label="Last used profile" aria-keyshortcuts="Control+Shift+Space"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2 2 6l4 4M2 6h8a4 4 0 0 1 0 8H7"/></svg></button>
     <button id="switch" title="Find a profile in this window (Ctrl+F on tab bar, Ctrl+Shift+F for recent profiles)" aria-label="Find a profile" aria-controls="finder" aria-keyshortcuts="Control+f Control+Shift+f"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4"/></svg></button>
     <button id="launcher" title="Open connection manager" aria-label="Open connection manager">+</button>
@@ -24,9 +24,9 @@
       <option value="all">All</option>
       <option value="recent">Recent</option>
       <option value="online">Online</option>
-      <option value="unread">● Unread</option>
+      <option value="unread">Unread</option>
       <option value="alert">! Alerts</option>
-      <option value="offline">○ Offline</option>
+      <option value="offline">Offline</option>
     </select>
     <button id="prev" aria-label="Previous match">‹</button>
     <button id="match" aria-live="polite"></button>

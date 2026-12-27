@@ -28,9 +28,9 @@ the window. M\*st offers the tour once, in the first game you save.
 **Toolbox** contains triggers, aliases, timers, scripts, keys, highlights,
 variables, packages, backups and the notepad. **Log** contains output review, script errors, recording
 and sharing. **Map** shows the map, vitals and movement controls.
-**Options** contains history, multiline input, switches to mute all media,
-script sounds or game sounds, Preferences and the
-[profile font installer](preferences.md#find-and-use-a-monospace-font).
+**Options** contains Preferences, timestamps, the compact input line, history,
+multiline input and switches to mute all media, script sounds or game sounds.
+You can [install a font](preferences.md#find-and-use-a-monospace-font) in Preferences.
 **Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while
 you play and saves by itself to `notes.txt` in the profile folder.
 To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
@@ -73,7 +73,8 @@ M\*st also runs in [a terminal](terminal.md) and in
 
 ## Record and play a session
 
-Use **Record this connection** in the launcher to capture a game. In a
+Use **Record this connection** under **Options → Replay** in the launcher to
+capture a game. A new game shows that tab after you have opened it once. In a
 [terminal](terminal.md), add `--record session.dat` to the command.
 Keep the file private. It includes server messages and protocol data.
 

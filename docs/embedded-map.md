@@ -8,7 +8,9 @@ only** hides the package layout and restores the map in an open sidebar.
 To leave only the package's map, see
 [Using your own map instead](map-tools.md#using-your-own-map-instead).
 
-- The embedded map shares the stacking order of main-window widgets.
+- `createMapper("deck", x, y, width, height)` puts the map inside the
+  [user window](user-windows.md) `deck`. It moves, docks and hides with it.
+- The embedded map shares the stacking order of the widgets around it.
   `raiseWindow("mapper")` brings it forward and `lowerWindow("mapper")`
   moves it behind the other widgets. A package can raise a chat console
   over the map, then hide the console to restore map interaction.
@@ -27,6 +29,29 @@ To leave only the package's map, see
 - Each map keeps its own view. Moving to another room recentres both.
   Changing areas or changing the package zoom replaces the local wheel zoom.
   Wheel changes stay in the current console and do not write the profile.
+
+## The map window
+
+`openMapWidget` opens the map in a window of its own, as in Mudlet:
+
+```lua
+openMapWidget(500, 60, 300, 240) -- floating: x, y, width, height
+openMapWidget("left")            -- docked: left, right, top, bottom or f to float
+setMapWindowTitle("Coast")
+closeMapWidget()
+```
+
+You can drag, resize, dock and close it like a
+[script's window](user-windows.md), put it in a tab or move it out of the game.
+**Window → Dockable script windows** opens it again after you close it.
+`getMapWidgetGeometry` returns where you put it.
+
+A profile has one map of this kind, so `openMapWidget` fails after `createMapper`,
+and `createMapper` fails while the map window is open. A script window named
+`Map window` takes the map window's place, so give yours another name.
+`saveWindowLayout` does not save the place of the map window.
+
+## Limits
 
 Movement is disabled while disconnected, during hidden input or while
 a walk is running. The embedded map covers the same nine-by-nine, single-floor
