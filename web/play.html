@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M*st</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="play.css">
+<script src="play.js" defer></script>
+</head>
+<body>
+<p id="notice" role="alert" hidden></p>
+<form id="login" method="post" aria-label="Log in" hidden>
+<label>Name <input name="username" autocomplete="username" maxlength="256" autocapitalize="none" spellcheck="false" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+<button>Log in</button>
+<button id="login-passkey" type="button" hidden>Use a passkey</button>
+<span id="login-note" role="status"></span>
+<a id="login-games" href="play.html" hidden>Other games</a>
+<button id="login-close" type="button" aria-label="Hide the login form" title="Hide. You can also log in by typing in the game.">×</button>
+</form>
+<main id="games" hidden>
+<h1>M*st</h1>
+<section id="recent" hidden><h2>Your games</h2><ul></ul></section>
+<section id="all"><h2>All games</h2>
+<p>Games marked Telnet are not encrypted between this site and the game. Others on that route could read what you type, including your password.</p>
+<ul></ul></section>
+<p><a href="licences.html">Licences and source code</a></p>
+</main>
+<iframe hidden title="M*st console" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
+</body>
+</html>

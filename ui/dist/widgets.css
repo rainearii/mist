@@ -1,0 +1,340 @@
+:is(#widgets,#panels) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+:is(#widgets,#panels) .widget {
+  position: absolute;
+  overflow: hidden;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+:is(#widgets,#panels) .label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  white-space: pre-wrap;
+  line-height: 1.15;
+}
+:is(#widgets,#panels) .clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+:is(#widgets,#panels) .clickable:focus-visible {
+  outline-offset: -2px;
+}
+:is(#widgets,#panels) .miniconsole,
+:is(#widgets,#panels) .scrollbox {
+  pointer-events: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+:is(#widgets,#panels) .miniconsole {
+  font: 13px/1.2 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:is(#widgets,#panels) .miniconsole > div {
+  min-height: 1.2em;
+}
+:is(#widgets,#panels) .label i {
+  font-style: italic;
+  margin: 0;
+  width: auto;
+  height: auto;
+  background: none;
+}
+:is(#widgets,#panels) .commandline {
+  pointer-events: auto;
+  font: 14px var(--mono);
+}
+:is(#widgets,#panels) .commandline input {
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  padding: 0 6px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #58707e;
+  border-radius: inherit;
+}
+:is(#widgets,#panels) .commandline input:focus {
+  border-color: var(--sea);
+}
+:is(#widgets,#panels) .commandline input:disabled {
+  opacity: 0.5;
+}
+:is(#widgets,#panels) .label table {
+  --cell-padding: 0px;
+  max-width: 100%;
+  border-spacing: 0;
+  line-height: normal;
+  white-space: normal;
+}
+:is(#widgets,#panels) .label td,
+:is(#widgets,#panels) .label th {
+  padding: var(--cell-padding);
+  overflow-wrap: anywhere;
+}
+/* Keep short headers and stat values together before wrapping prose. */
+:is(#widgets,#panels) .label .compact-cell {
+  overflow-wrap: break-word;
+}
+:is(#widgets,#panels) .label p {
+  margin: 0;
+}
+:is(#widgets,#panels) .short-label,
+:is(#widgets,#panels) .short-label * {
+  font-size: min(1em, var(--tab-max)) !important;
+}
+
+#workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+}
+#workspace #surface {
+  position: absolute;
+  inset: 0;
+}
+#panels {
+  z-index: 2;
+}
+#panels .userwindow {
+  pointer-events: auto;
+  background: #0c171e;
+  box-shadow: inset 0 0 0 1px #3e5964, 0 7px 25px #0006;
+  border-radius: 6px;
+}
+#panels .userwindow:focus-within { z-index: 1; }
+#panels .panel-bar {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  gap: 4px;
+  padding: 0 4px 0 9px;
+  background: #233b46;
+}
+#panels .panel-bar strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  font-size: 13px;
+  line-height: 30px;
+}
+#panels .panel-bar select, #panels .panel-bar button {
+  background: #182932;
+  color: var(--sea);
+  border: 1px solid #456470;
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 12px;
+  min-width: 0;
+}
+#panels .panel-content, #panels .userwindow > .miniconsole {
+  position: absolute;
+  inset: 30px 0 0;
+  overflow: hidden;
+}
+#panels .userwindow > .miniconsole {
+  overflow: auto;
+  padding: 4px;
+}
+#panels .panel-content { pointer-events: none; }
+#panels .userwindow > .commandline {
+  position: absolute;
+  inset: auto 0 0;
+  background: #132630;
+  height: 28px;
+}
+#panels .userwindow:has(> .commandline:not([hidden])) > .miniconsole { bottom: 28px; }
+#panels .panel-scale {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, #73afae 51%);
+}
+
+:is(#widgets,#panels) .textedit {
+  pointer-events: auto;
+  font: 14px var(--mono);
+  background-color: #101b23;
+}
+:is(#widgets,#panels) .textedit textarea {
+  display: block;
+  box-sizing: border-box;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  padding: 6px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #58707e;
+  border-radius: inherit;
+  tab-size: 4;
+}
+:is(#widgets,#panels) .textedit textarea:focus {
+  border-color: var(--sea);
+}
+
+/* The art alone moves. Text, child widgets and hit testing stay in place. */
+:is(#widgets,#panels) .label.svg-art {
+  isolation: isolate;
+  --svg-source: linear-gradient(transparent, transparent);
+}
+:is(#widgets,#panels) .label.svg-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: var(--svg-transform);
+  background: var(--svg-source) center / contain no-repeat;
+}
+:is(#widgets,#panels) .label.svg-art.svg-tinted::before {
+  background: var(--svg-tint);
+  -webkit-mask: var(--svg-source) center / contain no-repeat;
+  mask: var(--svg-source) center / contain no-repeat;
+}
+
+/* Dock tabs retain the hidden panel's geometry for Lua layout calculations. */
+#panels .userwindow[inert] { visibility: hidden; }
+#panels .panel-strip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  background: #10212a;
+  pointer-events: auto;
+  font: 12px system-ui, sans-serif;
+  color: #b3cbd3;
+}
+#panels .panel-strip > span {
+  margin-left: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#panels .panel-strip [role=tablist]:not([hidden]) {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+#panels .panel-strip button {
+  flex: none;
+  max-width: 140px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: transparent;
+  color: var(--sea);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font: inherit;
+  padding: 3px 7px;
+}
+#panels .panel-strip > button { margin-left: auto; border-color: #456470; }
+#panels .panel-strip button:hover { background: #233b46; }
+#panels .panel-strip button[aria-selected=true] {
+  background: #28505a;
+  border-bottom-color: var(--sea);
+  color: white;
+}
+#panels .panel-strip button:focus-visible { outline-offset: -2px; }
+:is(#widgets,#panels) .miniconsole.mini-field {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) min(28px, 100%);
+  overflow: hidden;
+}
+:is(#widgets,#panels) .mini-field > div { min-height: 0; min-width: 0; }
+:is(#widgets,#panels) .mini-field > .commandline { background: #132630; }
+
+#panel-placement { max-height:90dvh; overflow:auto; overflow-wrap:anywhere }
+#panel-placement .placement-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; text-align:left }
+#panel-placement input { display:block; margin-top:4px; width:100%; background:var(--bg); color:var(--ink); border:1px solid #526572; padding:7px }
+#panel-placement .placement-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:16px }
+#placement-cancel { margin-left:auto }
+#panel-placement button[type=submit] { background:var(--sea); color:#061116 }
+
+#widget-search {
+  width: min(32rem, 90vw);
+  max-height: 85vh;
+  overflow: auto;
+}
+#widget-search[open] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+#widget-search strong { overflow-wrap: anywhere; }
+#widget-search input, #widget-search div { grid-column: 1/-1; min-width: 0; }
+#widget-search .widget-hits { max-height: 45vh; overflow: auto; }
+#widget-search .widget-hits button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+#widget-search .widget-find-nav { display: flex; gap: 6px; }
+#widget-search [role=status] { overflow-wrap: anywhere; }
+#widget-search .widget-hits button[aria-current=true] {
+  background: #204861;
+  color: white;
+  border-color: #85d9ff;
+}
+#widget-search .widget-hits mark {
+  background: #ffe09a;
+  color: #1a1409;
+  font-weight: bold;
+}
+
+#panels .panel-divider {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  z-index: 2;
+}
+#panels .panel-divider[aria-orientation="vertical"] {
+  width: 6px;
+  cursor: col-resize;
+}
+#panels .panel-divider[aria-orientation="horizontal"] {
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+}
+#panels .panel-divider:is(:hover,:active,:focus-visible) {
+  background: var(--sea);
+}
+/* A window of its own shows one script window or map view, and nothing else. */
+body.own-window { display:block; height:auto; overflow:hidden; background:#0c171e; }
+body.own-window :is(#panels,#extra-maps) { position:fixed; inset:0; overflow:hidden; }
+body.own-window :is(.userwindow,.map-view) {
+  position: absolute; inset: 0 !important; width: 100% !important; height: 100% !important;
+  box-sizing: border-box; border: 0; border-radius: 0; box-shadow: none;
+}
+body.own-window .panel-bar strong { cursor: default; touch-action: auto; }
+body.own-window .panel-scale { display: none; }
+body.own-window .map-view .view-head { cursor: default; }
+body.own-window .map-view .view-stage { flex: 1; min-height: 0; height: auto; }

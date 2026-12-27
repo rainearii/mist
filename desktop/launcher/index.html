@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src blob:; script-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>M*st · Connections</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="automation.css"><script defer src="automation.js"></script><script defer src="launcher.js"></script>
+<script defer src="keygen.js"></script><link rel="stylesheet" href="ssh-prompt.css"><script defer src="ssh-prompt.js"></script>
+<link rel="stylesheet" href="logs.css"><script defer src="logs.js"></script><script defer src="copy.js"></script>
+</head><body>
+<header><h1>M*st</h1><button id="profiles-toggle" aria-expanded="false" aria-controls="profiles">Games</button></header>
+<main>
+<aside id="profiles" aria-label="Games">
+<h2 id="my-games">My games</h2>
+<section class="library" aria-labelledby="my-games">
+<nav id="list" aria-label="Saved connections"></nav>
+<p id="empty">No saved games yet. Enter a server address, then select Save or Connect.</p>
+</section>
+<p id="library-help">Select a profile and choose Connect. Use Copy to start a separate character.</p>
+<div class="library-actions">
+<button id="forget" hidden>Remove</button><button id="add">New</button>
+<details id="more-games"><summary>More</summary><div>
+<button id="logs-open" hidden>Transcripts…</button>
+<button id="preset-import">Import…</button>
+<button id="world-import">MUSHclient world…</button>
+<button id="preset-export" hidden>Export…</button>
+</div></details>
+<button id="duplicate" hidden>Copy…</button>
+<button id="refresh" title="Reload saved games" aria-label="Reload saved games">↻</button>
+</div>
+<div id="request" hidden><p role="status" id="request-text"></p>
+<button id="review-profile">Review</button>
+<button id="dismiss-request">Dismiss</button></div>
+<div class="update-row"><span id="mode" hidden>Connections</span>
+<details id="updates" hidden>
+<summary>Updates <span id="release"></span></summary>
+<p id="selection"></p>
+<p id="feed"></p>
+<p id="restart" hidden>Restart with mist to use the selected release. Open games stay on their running versions.</p>
+<div id="update-actions">
+<button id="check-update" disabled>Check for updates</button>
+<button id="install-update" disabled>Apply update</button>
+<button id="rollback" hidden>Roll back</button>
+        <button id="auto-update" hidden>Enable automatic updates</button>
+</div>
+<div id="confirm-rollback" hidden>
+<p>Restore the previous release? This uses the only rollback slot. Profiles stay unchanged.</p>
+<div><button id="cancel-rollback">Cancel</button><button id="restore">Restore</button></div>
+</div>
+<p role="status" id="update-message"></p>
+</details>
+<details id="web-links" hidden>
+<summary>Web links</summary>
+<label class="check"><input type="checkbox" id="telnet-links"> Open telnet:// links with M*st</label>
+<p>A link only fills in the address. You still select Connect.</p>
+<p id="windows-links" hidden>If Windows opens another app, choose M*st for TELNET under Settings → Apps → Default apps.</p>
+<p role="alert" id="web-links-message"></p>
+</details>
+<details id="troubleshooting" hidden>
+<summary>Troubleshooting</summary>
+<label class="check"><input type="checkbox" id="debug-console"> Open the debug console with M*st</label>
+<p>A second window that lists script errors, messages and changed files. Restart M*st after changing this.</p>
+<p role="alert" id="troubleshooting-message"></p>
+</details></div>
+</aside>
+<form id="editor" autocomplete="off">
+<div class="setup-row">
+<div class="page-tabs" role="tablist" aria-label="Connection setup">
+<button type="button" role="tab" id="tab-connection" aria-controls="panel-connection" aria-selected="true">Connect to</button>
+<button type="button" role="tab" id="options" aria-controls="option-tabs" aria-selected="false" tabindex="-1">Options</button>
+</div>
+<label class="theme-picker"><span>Theme</span><select id="launcher-theme" aria-label="Launcher theme" title="Auto follows your system"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+</div>
+<div id="option-tabs" class="tabs" role="tablist" aria-label="Profile settings" hidden>
+<button type="button" role="tab" id="tab-session" aria-controls="panel-session" aria-selected="false" tabindex="-1">Session</button>
+<button type="button" role="tab" id="tab-scripts" aria-controls="panel-scripts" aria-selected="false" tabindex="-1">Scripts</button>
+<button type="button" role="tab" id="tab-map" aria-controls="panel-map" aria-selected="false" tabindex="-1">Map</button>
+<button type="button" role="tab" id="tab-replay" aria-controls="panel-replay" aria-selected="false" tabindex="-1">Replay</button>
+</div>
+<div id="files">
+<section id="panel-connection" role="tabpanel" aria-labelledby="tab-connection">
+<div class="address"><label>Profile name<input required id="name" maxlength="120" placeholder="Name this connection" autocomplete="off"></label>
+<label>Server address<input required id="host" maxlength="255" placeholder="game.example" spellcheck="false"></label>
+<div class="endpoint"><label class="port">Port<input required type="number" id="port" min="1" max="65535" value="443"></label>
+<label>Transport<select id="transport"><option value="tls">TLS</option><option value="tcp">Telnet · unencrypted</option><option value="ssh">SSH</option></select></label></div></div>
+<div class="auth-row"><label id="auth-label" hidden>Authentication<select id="auth"><option value="agent">SSH agent</option><option value="file">Private key file</option></select></label>
+<label id="sign-in-label">Sign in<select id="sign-in"><option value="typed">Type it in the game</option><option value="saved" hidden disabled>Saved password</option><option value="browser" hidden disabled>Browser passkey</option></select></label></div>
+<p id="hint" aria-live="polite"></p>
+<div id="ssh" hidden><div class="row"><label>SSH user<input id="user"></label><label>Subsystem (optional)<input id="subsystem"></label></div>
+<div id="identity-options" hidden>
+<label>Private key file<input id="identity" autocomplete="off" spellcheck="false" placeholder="Absolute path to your private key"></label>
+<button type="button" id="generate-key">Generate a key pair…</button>
+</div></div>
+<div id="saved-login" hidden>
+<div class="row"><label>Login name<input id="login-name" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<label>Password<input id="login-password" type="password" maxlength="256" autocomplete="new-password"></label></div>
+<label class="check" id="login-plain-row" hidden><input type="checkbox" id="login-plain">Send my password unencrypted. Anyone on the network path can read it.</label>
+<p>M*st types it when the game asks for your password. Windows Credential Manager keeps it on this PC, not in the profile. <span id="login-status" role="status"></span></p>
+<button type="button" id="login-forget" hidden>Forget password</button>
+</div>
+<div id="browser-login" hidden>
+<p>Opens client.thebigwave.net in your browser to sign in, and again each time you reconnect. Automatic retries and map sync do not work this way yet.</p>
+<label class="check" id="pick-browser-row" hidden><input type="checkbox" id="pick-browser">Choose a browser for this sign-in</label>
+</div>
+<details id="advanced"><summary>Advanced connection settings</summary>
+<label>Proxy<select id="proxy-kind"><option value="">None · connect directly</option><option value="socks5">SOCKS5 proxy</option><option value="http">HTTP proxy (CONNECT)</option></select></label>
+<div id="proxy-settings" hidden>
+<div class="address"><label>Proxy address<input id="proxy-host" maxlength="255" autocomplete="off" spellcheck="false" placeholder="proxy.example"></label>
+<label class="port">Proxy port<input type="number" id="proxy-port" min="1" max="65535"></label></div>
+<label class="check" id="proxy-login-row"><input type="checkbox" id="proxy-login">The proxy asks for a user name and password</label>
+<div id="proxy-login-fields" hidden>
+<div class="row"><label>Proxy user name<input id="proxy-user" maxlength="255" autocomplete="off" spellcheck="false"></label>
+<label>Proxy password<input id="proxy-password" type="password" maxlength="255" autocomplete="new-password"></label></div>
+<p>Windows Credential Manager keeps the password on this PC, not in the profile. It is sent to the proxy unencrypted. <span id="proxy-login-status" role="status"></span></p>
+</div>
+<p id="proxy-uses">A proxy is another computer that passes your game connection on. If it does not answer, M*st does not connect. It never goes around the proxy.</p>
+<p>Uses the proxy: the game connection, also when it reconnects or moves you to another server. The proxy looks up the game’s address.</p>
+<p>Does not use it: package, map, sound, picture and font downloads, IRC and player-to-player chat, Discord, updates, web pages, MCP, and network connections that scripts open themselves.</p>
+</div>
+<div id="trusted-certificate" hidden>
+<p>You chose to trust one certificate for this server. SHA-256 fingerprint:</p>
+<code id="trusted-fingerprint"></code>
+<p>Remove it if the game has a new certificate, or if you no longer trust this one. M*st then asks again.</p>
+<button type="button" id="certificate-forget">Remove trusted certificate</button>
+</div>
+<p id="no-certificate" hidden>If a TLS game’s certificate cannot be confirmed, M*st shows you why and asks before sending anything. A certificate that you trust appears here.</p>
+</details>
+<p id="startup-note" hidden></p>
+<section id="information" aria-labelledby="info-title">
+<h2 id="info-title">Information</h2>
+<div class="info-body">
+<div class="row"><img id="profile-icon" alt="" width="32" height="32" hidden><h3 id="title"></h3></div>
+<p id="game-about"></p><p id="game-tip">Once connected, follow the game’s prompts. Type “look” to see your surroundings or “help” to learn the commands.</p>
+</div>
+</section>
+</section>
+<section id="panel-session" role="tabpanel" aria-labelledby="tab-session" hidden>
+<p id="later-note" hidden>Scripts, map and replays appear here after you open this game once.</p>
+<div class="row"><label>Character name (optional)<input id="character" autocomplete="off" maxlength="256"></label>
+<label>Server encoding<select id="encoding"><option value="">Default (UTF-8)</option></select></label></div>
+<label>Command history file (optional)<input id="history" placeholder="Absolute path to history.json"></label>
+<p>Leave blank to keep history in memory. Saved commands are plain text. Hidden input is excluded.</p>
+<label class="check"><input type="checkbox" id="reconnect">Retry dropped connections for about 15 minutes</label>
+<label class="check"><input type="checkbox" id="open-at-start">Open this game when M*st starts</label>
+<details id="automatic-logs"><summary>Log from connection start</summary>
+<label>Log live sessions<select id="transcript"><option value="">Off</option><option value="text">Plain text</option><option value="html">Styled HTML</option></select></label>
+<label class="check"><input type="checkbox" id="timestamps" disabled>Include UTC timestamps</label>
+<p>Each launch writes a new file in the profile’s logs folder. Logs can contain private chat. Offline replay skips automatic logging.</p>
+</details>
+<div id="legacy-startup" hidden>
+<label class="check"><input id="skip-legacy" type="checkbox">Skip legacy startup packages</label>
+<p>If an old package prevents startup, check this before connecting. Save to unlink the old package and asset paths from this profile. Files stay on disk.</p>
+</div>
+<div id="legacy-wrap" hidden>
+<label>Rejoin server-wrapped prose at column<input type="number" id="wrap_width" min="20" max="500" placeholder="Off · enter a width from 20 to 500"></label>
+<p>Use the game’s wrap width. Rejoining changes which lines your triggers see.</p>
+<p>Clear this launch override to use the width saved in the game’s Preferences.</p></div>
+<p>While connected, set line wrapping in Options → Preferences and start a transcript from the Log menu.</p>
+</section>
+<section id="panel-scripts" role="tabpanel" aria-labelledby="tab-scripts" hidden>
+<p id="path-hint">Use absolute paths.</p>
+<label>Automation file to load and save<input id="automation"></label>
+<button type="button" id="edit-automation">Edit automation…</button>
+<p>Enter a trusted automation JSON path above. Close games using this file before editing it.</p>
+<details id="script-panel">
+<summary>Lua startup script</summary>
+<label>Trusted script<input id="script" placeholder="Path to a .lua file"></label>
+<p>Runs after packages on live connections and replays. Clear the path and save to remove it.</p>
+<button type="button" id="review-script">Review script…</button>
+<p id="script-status" role="status"></p>
+</details>
+<details id="snapshot-panel"><summary>Restore a snapshot</summary>
+<label>Restore a saved profile once<input id="snapshot" placeholder="Snapshot from saveProfile (.json)"></label>
+<p>Review a trusted snapshot to use its settings and Lua automation for one connection. The normal Connect button ignores this field.</p>
+<button type="button" id="recent-snapshots">Recent snapshots…</button>
+<select id="snapshot-list" hidden aria-label="Recent profile snapshots"></select>
+<button type="button" id="review-snapshot">Review snapshot…</button>
+</details>
+</section>
+<section id="panel-map" role="tabpanel" aria-labelledby="tab-map" hidden>
+<div class="row"><label class="wide">Map file<input id="map" placeholder=".dat, .json or .xml"></label>
+<label class="port">Room ID<input type="number" min="1" max="2147483647" id="room"></label></div>
+<button id="map-preview" type="button" hidden>Preview map and choose room…</button>
+<p>Leave the map file blank to use your profile’s map. You can explore and edit rooms in the game.</p>
+</section>
+<section id="panel-replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
+<label>Offline replay<input id="replay" placeholder="Absolute path to a Mudlet replay (.dat)"></label>
+<p>Uses this profile’s scripts and map without connecting to the game. The replay path is not saved.</p>
+<button id="play-replay" type="button">Open replay ↗</button>
+<details id="record-panel"><summary>Record from connection start</summary>
+<label>Record this connection<input id="record" placeholder="Absolute path to a new .dat file (optional)"></label>
+<p>Records everything the game sends, including private messages. This setting applies to the next connection only.</p>
+<p>You can also start a recording while connected using Record.</p></details>
+</section>
+</div>
+<footer>
+<div id="status" role="status" aria-live="polite"></div>
+<div class="row actions"><label class="check" title="Connect once with none of your scripts, triggers, aliases, timers, keys, buttons or packages running, so you can repair them."><input id="safe-start" type="checkbox">Safe start</label><button id="save" type="button">Save</button><button id="connect">Connect</button></div>
+</footer>
+</form>
+</main>
+<dialog id="key-dialog" aria-labelledby="key-title">
+<form id="key-form" autocomplete="off">
+<h2 id="key-title">Generate an SSH key pair</h2>
+<div id="key-settings">
+<p>M*st creates an encrypted Ed25519 private key and a matching .pub file on this computer. Choose a new filename in a folder only you control.</p>
+<label>Save private key as<input id="newkey" required autocomplete="off" spellcheck="false" placeholder="Full path including a new filename"></label>
+<label>Passphrase<input id="key-pass" type="password" required minlength="12" autocomplete="new-password"></label>
+<p>Use at least 12 characters. Keep your passphrase safe. M*st can’t recover it.</p>
+<label>Confirm passphrase<input id="key-confirm" type="password" required autocomplete="new-password"></label>
+</div>
+<div id="key-result" hidden>
+<p id="key-location"></p>
+<label>Public key<textarea id="public-key" readonly rows="3" spellcheck="false"></textarea></label>
+<p>Register this public key with the game. Keep the private file and passphrase to yourself. Save your connection to remember the path.</p>
+</div>
+<p role="status" id="key-message"></p>
+<div class="row actions">
+<button type="button" id="key-cancel">Cancel</button>
+<button type="button" id="key-copy" hidden>Copy public key</button>
+<button type="submit" id="key-create">Generate</button>
+</div>
+</form>
+</dialog>
+<dialog id="logs-dialog" aria-labelledby="logs-title">
+<div class="row"><h2 id="logs-title">Transcripts</h2><button id="logs-close" autofocus>Close</button></div>
+<div class="row">
+<input id="logs-filter" type="search" placeholder="Filter by date, format or filename" autocomplete="off" aria-label="Filter transcripts">
+<button id="logs-refresh">Refresh</button>
+</div>
+<select id="logs-list" aria-label="Select a transcript"></select>
+<div class="row">
+<button id="logs-prev">Older</button>
+<button id="logs-next">Newer</button>
+<small id="logs-info" role="status"></small>
+</div>
+<div class="row">
+<input id="logs-query" type="search" placeholder="Find on this page" autocomplete="off" maxlength="128" aria-label="Find on this page">
+<small id="logs-count" role="status"></small>
+<button id="logs-back" aria-label="Previous match">↑</button>
+<button id="logs-forward" aria-label="Next match">↓</button>
+</div>
+<pre id="logs-preview" tabindex="0" aria-label="Transcript text"></pre>
+</dialog>
+<dialog id="map-dialog" aria-labelledby="map-title">
+<form id="map-search">
+<h2 id="map-title">Choose a starting room</h2>
+<p id="map-filename"></p>
+<div class="row"><label class="wide">Room ID, name or area<input id="map-query" maxlength="120" autofocus></label><button>Search</button></div>
+<p id="map-summary" role="status"></p>
+<select size="8" aria-label="Matching rooms" id="map-results"></select>
+<p>Use saved location clears the override. A map without a saved location may need a room ID. The game reads this file again on launch.</p>
+<div class="row actions"><button type="button" id="map-cancel">Cancel</button><button type="button" id="map-location" disabled>Use saved location</button>
+<button type="button" id="map-pick" disabled>Use room</button></div>
+</form></dialog>
+<dialog id="script-dialog" aria-labelledby="script-title">
+<form method="dialog">
+<h2 id="script-title">Trust this startup script?</h2>
+<p id="script-path"></p>
+<p id="script-digest"></p>
+<p>Read the file in a trusted editor first. Lua can run commands, read files and send data, including during replay. Only this file is checked. Any scripts it loads can change independently.</p>
+<div class="row actions"><button value="cancel" autofocus>Cancel</button><button value="trust" id="trust-script">Trust this version</button></div>
+</form>
+</dialog>
+<dialog id="snapshot-dialog" aria-labelledby="snapshot-title">
+<form id="snapshot-form" method="dialog">
+<h2 id="snapshot-title">Restore for this connection?</h2>
+<p id="snapshot-destination"></p>
+<p id="snapshot-source"></p>
+<p id="snapshot-summary"></p>
+<div class="row actions">
+<button type="button" id="snapshot-all">Select all</button>
+<button type="button" id="snapshot-changed">Select changed</button>
+<button type="button" id="snapshot-additions" aria-describedby="snapshot-comparison">Additions only</button>
+<button type="button" id="snapshot-none">Clear all</button>
+</div>
+<p id="snapshot-comparison"></p>
+<fieldset id="snapshot-parts"><legend>Replace for this connection</legend>
+<div aria-hidden="true"><span>Category</span><span>Usual</span><span>Snapshot</span></div>
+</fieldset>
+<p id="snapshot-effect" role="status"></p>
+<p>Unchecked categories keep their usual definitions. Startup packages still load. This restore leaves your saved profile and automation file unchanged.</p>
+<p><strong>Only continue if you trust the source.</strong> Lua can send commands and access local files.</p>
+<div class="row actions"><button value="cancel" autofocus>Cancel</button><button id="restore-snapshot" value="restore">Restore and connect ↗</button></div>
+</form>
+</dialog>
+<dialog id="copy-dialog" aria-labelledby="copy-title">
+<form id="copy-form">
+<h2 id="copy-title">Duplicate connection</h2>
+<p id="copy-source"></p>
+<p>Copies saved server, transport, retry, encoding and line wrapping settings. Unsaved edits are ignored. Logging starts off. Character, history, automation and profile files stay separate.</p>
+<label>New profile name<input id="copy-name" required maxlength="120" autocomplete="off" autofocus></label>
+<label id="copy-ssh">New SSH user<input id="copy-user" autocomplete="off"></label>
+<p id="copy-ssh-note">Set any subsystem after saving. Trust the host key separately for the new profile.</p>
+<label class="check" id="copy-map-option"><input id="copy-map" type="checkbox">Share map and starting room</label>
+<p id="copy-map-path"></p>
+<p id="copy-warning">Both profiles will use the same map file if you share it.</p>
+<p id="copy-error" role="alert"></p>
+<div class="row actions"><button type="button" id="copy-cancel">Cancel</button><button id="copy-save">Save copy</button></div>
+</form>
+</dialog>
+<dialog id="world-dialog" aria-labelledby="world-title">
+<form id="world-form" autocomplete="off">
+<h2 id="world-title">Import a MUSHclient world</h2>
+<p>Only the world name, server and port are read into a new profile. Login details, proxies and scripts stay out. Import rules separately in the automation editor.</p>
+<label>World file (.MCL, up to 2 MiB)<input type="file" id="world-file" accept=".mcl,.xml" required autofocus></label>
+<div id="world-review" hidden>
+<label>New profile name<input id="world-name" maxlength="120" required></label>
+<label>Server address<input id="world-host" maxlength="255" spellcheck="false" required></label>
+<div class="row"><label class="port">Port<input id="world-port" type="number" min="1" max="65535" required></label>
+<label>Transport<select id="world-mode" required><option value="">Choose transport…</option><option value="tls">TLS</option><option value="tcp">Telnet · unencrypted</option></select></label></div>
+<p>Check the address and port with your game. Choose TLS if available. Telnet sends passwords in plain text.</p>
+</div>
+<p id="world-error" role="alert"></p>
+<div class="row actions"><button type="button" id="world-cancel">Cancel</button><button id="world-save" disabled>Save new profile</button></div>
+</form></dialog>
+<dialog id="preset-dialog" aria-labelledby="preset-title">
+<form id="preset-form">
+<h2 id="preset-title"></h2>
+<p id="preset-note"></p>
+<p id="preset-summary"></p>
+<label id="preset-location">Server preset (.mud.json)
+<span class="file-choice"><input id="preset-path" required maxlength="4096" autocomplete="off" autofocus>
+<button type="button" id="preset-browse" hidden>Browse…</button></span></label>
+<div id="preset-review" hidden>
+<p id="preset-hint"></p>
+<label>New profile name<input id="preset-name" maxlength="120" autocomplete="off"></label>
+<label id="preset-ssh">SSH user<input id="preset-user" autocomplete="off"></label>
+</div>
+<p id="preset-error" role="alert"></p>
+<div class="row actions"><button type="button" id="preset-cancel">Cancel</button><button id="preset-action">Review</button></div>
+</form>
+</dialog>
+</body></html>

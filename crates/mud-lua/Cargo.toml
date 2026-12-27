@@ -1,0 +1,31 @@
+[package]
+name = "mud-lua"
+description = "Mudlet-compatible Lua API over mud-core (ported from Mudlet's TLuaInterpreter)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mud-net = { path = "../mud-net" }
+mud-core = { path = "../mud-core" }
+mlua = { version = "0.12", features = ["lua51", "vendored", "serde"] }
+mio = { version = "1", default-features = false, features = ["net", "os-poll"] }
+unicode-normalization = "0.1"
+pcre2-sys = "0.2.10"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+time = "0.3"
+jiff = { version = "1.1.1", default-features = false, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+imagesize = { version = "0.15", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico"] }
+roxmltree = "0.21"
+unicode-width = "0.2"
+unicode-segmentation = "1.14"
+icu_casemap = "2.4"
+gif = { version = "0.14", default-features = false, features = ["std"] }
+rusqlite = { version = "0.41", features = ["bundled", "limits", "column_decltype", "hooks"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Foundation", "Win32_Graphics_Gdi"] }
+
+[dev-dependencies]
+tempfile = "3"

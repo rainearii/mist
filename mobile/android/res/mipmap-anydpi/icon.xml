@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- logo is brand/icon.png, which build.py adds. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/background" />
+  <foreground>
+    <inset android:drawable="@drawable/logo" android:inset="20%" />
+  </foreground>
+</adaptive-icon>

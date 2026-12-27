@@ -1,0 +1,320 @@
+#automation-editor {
+  color:inherit;
+  background:#101a22;
+  border:1px solid var(--line);
+  border-radius:14px;
+  width:min(930px,96vw);
+  max-width:96vw;
+  height:min(770px,94vh);
+  max-height:94vh;
+  padding:0;
+}
+#automation-editor[open] {display:flex;flex-direction:column}
+#automation-editor::backdrop {background:#030a10ca}
+#automation-editor :is(button,input,select,textarea) {padding:8px 10px;font-size:14px}
+#automation-editor button:disabled {cursor:default;opacity:.5}
+#automation-editor label {margin:0;font-size:13px;color:var(--muted);gap:5px}
+#automation-editor label:has(input[type=checkbox]) {display:flex;align-items:center;flex:none;color:inherit}
+#automation-editor :is(input,select,textarea) {color:#e1ebed}
+#automation-editor textarea {
+  width:100%;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:#091218;
+  font:14px/1.5 monospace;
+  resize:vertical;
+  tab-size:2;
+}
+#automation-editor .ae-heading {padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+#ae-path {margin-top:6px;font:13px monospace;color:var(--sea);overflow-wrap:anywhere;max-height:3rem;overflow:auto;unicode-bidi:plaintext}
+#ae-body:not([hidden]) {display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0}
+#ae-library {display:flex;flex-direction:column;gap:14px;background:#0d161d;border-right:1px solid var(--line);padding:18px;overflow:auto}
+#ae-library label {flex:none}
+#automation-editor #ae-list {min-height:90px;flex:1;width:100%;padding:4px}
+#ae-list option {padding:7px;border-radius:4px;unicode-bidi:plaintext}
+#ae-fields {padding:18px 22px;overflow:auto}
+#ae-fields > * + * {margin-top:14px}
+#automation-editor .ae-row:not([hidden]) {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#automation-editor .ae-pattern {margin-top:9px;align-items:flex-end}
+#automation-editor .ae-pattern label:first-child {flex:0 0 115px}
+#automation-editor .ae-pattern label:nth-child(2) {min-width:120px}
+#ae-footer {display:flex;gap:14px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);margin-top:auto;flex-wrap:wrap}
+#ae-message {margin:0;flex:1;min-width:130px;max-height:5rem;overflow:auto;overflow-wrap:anywhere;color:var(--sea);unicode-bidi:plaintext}
+#ae-save {background:var(--sea);color:#0d2226;font-weight:650}
+#ae-message.error,#ae-delete,#ae-accept {color:#ffbd91}
+@media(max-width:660px) {
+  #ae-body:not([hidden]) {display:block;overflow:auto}
+  #ae-library {padding:12px;gap:8px;border-right:none;border-bottom:1px solid var(--line)}
+  #automation-editor #ae-list {height:90px;flex:none}
+  #ae-fields,#ae-footer,#automation-editor .ae-heading {padding:12px}
+}
+#ae-wrap:not([hidden]) {display:flex; flex:1; min-height:0; flex-direction:column}
+#ae-tools {padding:10px 18px; border-bottom:1px solid var(--line)}
+#ae-query {flex:1;min-width:155px}
+#ae-results {max-height:26%;overflow:auto;padding:4px 18px;background:#091218}
+#ae-results button {display:block;width:100%;text-align:left;overflow-wrap:anywhere;unicode-bidi:plaintext;margin:4px 0}
+#automation-editor #ae-results p {margin:5px}
+#automation-editor #ae-tools button {font-size:13px}
+@media(max-height:585px) {
+  #automation-editor[open] {display:block;overflow:auto}
+  #ae-wrap:not([hidden]) {display:block}
+  #ae-results {max-height:120px}
+}
+
+/* The connected editor occupies the game window until closed. */
+#automation-editor.ae-live {
+  --line:#505050;--muted:#cacaca;--sea:#95d3ff;
+  width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;
+  border:0;border-radius:0;background:#333;color:#eee;font:13px system-ui,sans-serif;
+}
+#automation-editor.ae-live[open] {display:flex}
+#automation-editor.ae-live #ae-wrap:not([hidden]) {display:flex}
+.ae-live h2,.ae-live h3,.ae-live p {margin:0;font-size:13px}
+#automation-editor.ae-live button {border-radius:2px;font-size:12px;background:#414141;border:1px solid #575757;padding:5px 9px}
+#automation-editor.ae-live button:hover:enabled {background:#505050;color:white}
+.ae-live #ae-bar {display:flex;align-items:center;flex:none;border-bottom:1px solid var(--line)}
+#automation-editor.ae-live #ae-bar #ae-tools {flex:1;min-width:0;border:0}
+#automation-editor.ae-live #ae-close {flex:none;margin:0 10px}
+#automation-editor.ae-live :is(#ae-tools,#ae-tabs) {display:flex;flex-wrap:nowrap;overflow:auto;gap:0;padding:2px 4px;flex:none}
+#automation-editor.ae-live :is(#ae-tools,#ae-tabs) button {
+  background:none;white-space:nowrap;border:0;flex:none;line-height:18px;padding:4px 8px;color:inherit;font-weight:400
+}
+#automation-editor.ae-live :is(#ae-tools,#ae-tabs) button:hover:enabled {background:#484848}
+.ae-live :is(#ae-tools,#ae-tabs) svg {display:block;margin:3px auto;width:20px;height:20px;stroke:var(--sea);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ae-live #ae-tools :is(#ae-activate,#ae-add,#ae-group,#hl-tool-activate,#hl-tool-add,#hl-tool-group) svg {stroke:#8ee1a2}
+.ae-live #ae-tools :is(#ae-delete,#hl-tool-delete) svg {stroke:#ff846f}
+.ae-live #ae-tabs button:nth-child(odd) svg {stroke:#f1c888}
+#automation-editor.ae-live #ae-tabs {flex-direction:column;border-right:1px solid #232323}
+#automation-editor.ae-live #ae-tabs button[aria-pressed=true] {background:#245578}
+#automation-editor.ae-live #ae-body {display:grid;grid-template-columns:76px clamp(222px,24vw,290px) minmax(0,1fr);overflow:hidden}
+.ae-live #ae-library {background:none;padding:10px;gap:8px;border:0;overflow:hidden}
+.ae-live #ae-library > label,.ae-live #ae-library > .ae-row {display:none}
+.ae-live :is(#ae-tree,#hl-list,#ae-results) {flex:1;min-height:0;overflow:auto;background:#191919;padding:0}
+.ae-live #ae-results {max-height:35%}
+.ae-live :is(#ae-query,#hl-query) {flex:none;min-width:0}
+.ae-live :is(#ae-tree,#hl-list) h3 {padding:5px 9px;background:#454545;font-weight:500}
+.ae-live :is(#ae-tree,#hl-list) summary {display:flex;align-items:center;cursor:pointer}
+.ae-live :is(#ae-tree,#hl-list) summary::before {content:"▸";width:16px;text-align:center}
+.ae-live :is(#ae-tree,#hl-list) details[open]>summary::before {content:"▾"}
+.ae-live :is(#ae-tree,#hl-list) details>:not(summary) {margin-left:14px}
+#automation-editor.ae-live :is(#ae-tree,#hl-list) button {display:block;width:calc(100% - 16px);padding:4px;text-align:left;background:none;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+#automation-editor.ae-live :is(#ae-tree,#hl-list) :is(details,div)>button {margin-left:16px}
+#automation-editor.ae-live :is(#ae-tree,#hl-list) button:hover {background:#383838}
+.ae-live :is(#ae-tree,#hl-list) button span {margin-right:7px;color:#73e2ab}
+.ae-live :is(#ae-tree,#hl-list) button.ae-off {color:#bcbcbc}
+#automation-editor.ae-live :is(#ae-tree,#hl-list) button[aria-current] {background:#216eb2;color:white}
+.ae-live #ae-pane {padding:16px;overflow:auto;min-width:0}
+.ae-live :is(#ae-help-panel,#hl-help) {background:#413e2a;border:2px solid #161616;border-radius:4px;padding:10px 12px;margin-bottom:16px;line-height:1.7}
+#automation-editor.ae-live :is(#ae-help-panel,#hl-help) button {float:right;padding:0 5px;background:#943b30}
+#automation-editor.ae-live #ae-fields {padding:3px;overflow:visible}
+.ae-live label {display:grid;min-width:0;flex:1}
+#automation-editor.ae-live :is(input,select,textarea) {min-width:0;width:100%;font:inherit;background:#191919;border:1px solid var(--line);border-radius:2px}
+#automation-editor.ae-live input[type=checkbox] {flex:none;width:auto;accent-color:var(--sea)}
+.ae-live input:focus-visible {outline:2px solid var(--gold)!important}
+#automation-editor.ae-live #ae-source {min-height:clamp(14rem,36dvh,36rem);font:14px/1.5 var(--mono)}
+#automation-editor.ae-live #ae-fields > * + * {margin-top:11px}
+#automation-editor.ae-live #ae-footer {background:#262626;padding:6px 12px;min-height:32px}
+@media(max-width:700px) {
+  #automation-editor.ae-live #ae-body {grid-template-columns:72px minmax(0,1fr);grid-template-rows:32% minmax(0,1fr)}
+  #automation-editor.ae-live #ae-tabs {grid-row:1/3}
+  .ae-live #ae-pane {padding:8px}
+  .ae-live #ae-library:has(#ae-results:not([hidden])) #ae-tree {display:none}
+  .ae-live #ae-results {max-height:none}
+}
+
+/* Reserve space for the longest category and activation labels. */
+#automation-editor.ae-live #ae-tools :is(#ae-add,#ae-activate,#hl-tool-add,#hl-tool-activate) {
+  box-sizing:border-box;
+  width:8em;
+}
+
+#automation-editor #ae-find input {min-width:9rem;flex:1;padding:5px 8px}
+#automation-editor #ae-find button {padding:5px 8px}
+#automation-editor #ae-find span {font-size:12px}
+#automation-editor :is(#ae-replace,#ae-goto) {flex-basis:100%}
+#automation-editor #ae-find select {width:8em;padding:4px}
+#automation-editor #ae-find button[aria-pressed=true] {background:var(--sea);color:#091218}
+#automation-editor #ae-find button[aria-expanded=true] {border-color:var(--sea)}
+
+/* Match textarea metrics exactly, including soft wraps and scrollbar space. */
+#automation-editor .ae-source-heading {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+#automation-editor #ae-cursor {font-variant-numeric:tabular-nums;font-size:12px}
+#automation-editor .ae-code {position:relative;min-width:0;background:#091218;border-radius:5px}
+#automation-editor.ae-live .ae-code {background:#191919}
+#automation-editor .ae-code #ae-source {display:block;margin:0;position:relative;font-variant-ligatures:none}
+#automation-editor .ae-lines {display:none}
+@media screen and (forced-colors:none) {
+  #automation-editor .ae-painted #ae-source {
+    background:transparent;color:transparent;caret-color:#eee;padding:8px 10px 8px 58px;
+  }
+  #automation-editor .ae-painted #ae-source::selection {background:#29578b;color:white}
+  #automation-editor .ae-painted .ae-lines {
+    display:block;position:absolute;left:1px;top:1px;pointer-events:none;user-select:none;
+    overflow:hidden;box-sizing:border-box;padding:8px 10px 8px 58px;
+    color:#e1ebed;font:14px/1.5 monospace;tab-size:2;
+    font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:break-word;
+  }
+  #automation-editor.ae-live .ae-painted .ae-lines {
+    font:var(--editor-size,14px)/1.5 var(--mono);font-variant-ligatures:none;
+    tab-size:var(--editor-tab,2);white-space:var(--editor-wrap,pre-wrap);
+  }
+  /* The gutter and the native editable text can be shown independently.
+     Keep the hidden mirror in layout to measure wrapped rows for the gutter. */
+  body.editor-no-syntax #automation-editor.ae-live .ae-painted #ae-source {color:#e1ebed}
+  body.editor-no-syntax #automation-editor.ae-live .ae-lines > div > div {visibility:hidden}
+  body.editor-no-numbers #automation-editor.ae-live .ae-lines > div::before {content:none}
+  body.editor-no-numbers #automation-editor.ae-live .ae-painted :is(#ae-source,.ae-lines) {padding-left:10px}
+  body.editor-no-numbers.editor-no-syntax #automation-editor.ae-live .ae-lines {display:none}
+  .ae-lines > div {position:relative;}
+  .ae-lines > div::before {
+    content:attr(data-line);position:absolute;right:calc(100% + 10px);top:0;bottom:0;
+    width:46px;padding-right:6px;border-right:1px solid #48515d;text-align:right;
+    color:#96a6b8;font-size:12px;line-height:inherit;white-space:nowrap;
+  }
+  .ae-lines > div > div {position:relative;left:var(--ae-shift);clip-path:inset(0 -100vw 0 calc(-1 * var(--ae-shift)))}
+  .lua-keyword {color:#ce9aff}
+  .lua-string {color:#f3c585}
+  .lua-number {color:#9ddcff}
+  .lua-call {color:#6de0d6}
+  .lua-comment {color:#92bc84}
+}
+
+#automation-editor .ae-advanced {border:1px solid var(--line);padding:9px 12px;border-radius:3px}
+#automation-editor .ae-advanced summary {cursor:pointer;font-weight:600}
+#automation-editor .ae-advanced .ae-row {margin-top:10px;gap:12px 22px}
+#automation-editor .ae-advanced label:not(:has(input[type=checkbox])) {display:grid;min-width:0;flex:1 1 145px}
+#automation-editor .ae-advanced p {margin:6px 0;color:var(--muted)}
+#automation-editor .ae-advanced input[type=color] {height:30px;padding:2px;width:100%;cursor:pointer}
+#automation-editor .ae-advanced input:disabled {opacity:.45;cursor:default}
+
+#ae-lint:empty {display:none}
+#ae-lint {flex:3 1 260px;min-width:0;color:#ffbd91;max-height:5rem;overflow:auto}
+#automation-editor #ae-lint button {white-space:normal;overflow-wrap:anywhere;text-align:left;color:inherit;
+  line-height:1.4;padding:3px 6px;background:transparent;border:1px solid currentColor}
+#automation-editor textarea[aria-invalid=true] {outline:1px solid #ffbd91}
+
+:is(#ae-captures,#ae-sample-captures) code {flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--sea)}
+#ae-sample-captures > code {display:block;margin:8px 0}
+:is(#ae-captures,#ae-sample-captures) [role=status]:empty {display:none}
+
+#automation-editor :is(#ae-report,#ae-preview,#ae-variables,#ae-import-review) {
+  color:inherit;background:#20262b;border:1px solid #526572;border-radius:6px;
+  width:min(610px,94vw);max-height:85vh;overflow:auto;padding:16px;
+}
+#ae-report::backdrop,#ae-preview::backdrop {background:#0009}
+#ae-preview h2 {font-size:16px;margin:0}
+#ae-preview ol {max-height:42vh;overflow:auto;padding:0;list-style:none}
+#ae-preview li {padding:6px 2px;border-bottom:1px solid #45525b;font:13px monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#ae-preview strong {display:block;color:#adc4d7;font:12px system-ui}
+#ae-preview del {background:#622f31;color:#ffddd6}
+#ae-preview ins {background:#134b39;color:#ceffea}
+#ae-preview button {margin-right:8px}
+#ae-report header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ae-report h2,#ae-report h3 {margin:0;font-size:15px}
+#ae-report p {margin:12px 0;line-height:1.4}
+#ae-report>div {overflow:auto}
+#ae-report table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#ae-report :is(th,td) {text-align:right;padding:6px;border-bottom:1px solid #45525b}
+#ae-report th:first-child {text-align:left}
+#ae-report thead,#ae-report tbody tr:last-child {background:#303f49;font-weight:bold}
+#ae-report section div {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+#automation-editor #ae-report section button {white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
+
+#ae-variables::backdrop {background:#0009}
+#ae-variables header {display:flex;align-items:center;justify-content:space-between}
+#ae-variables h2 {margin:0;font-size:16px}
+#ae-variables label:not([hidden]) {display:grid;gap:5px;margin:10px 0}
+#ae-variables :is(select,input,textarea) {min-width:0;width:100%;box-sizing:border-box}
+#ae-variables pre {background:#101a22;color:#acf3df;white-space:pre-wrap;overflow-wrap:anywhere;max-height:20vh;overflow:auto;padding:10px}
+#ae-variables pre:empty {display:none}
+
+#automation-editor #ae-report td button {
+  min-width:2em;padding:0 3px;color:#a4deff;text-decoration:underline;
+  background:none;border:none;min-height:0;height:auto;
+}
+#ae-report-filters {display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#automation-editor #ae-report-filters select {width:auto}
+#automation-editor #ae-report-filters input {flex:1;min-width:130px}
+#ae-inspection button + button {margin-inline-start:6px}
+#ae-inspection pre {unicode-bidi:plaintext;user-select:text}
+
+:is(#ae-pattern-debugger,#ae-recording-test) {border:1px solid var(--line);padding:9px 12px}
+:is(#ae-pattern-debugger,#ae-recording-test) summary {cursor:pointer;font-weight:600}
+:is(#ae-pattern-debugger,#ae-recording-test) p {color:var(--muted);margin:8px 0;overflow-wrap:anywhere}
+#automation-editor :is(#ae-pattern-debugger,#ae-recording-test) .ae-row {align-items:flex-end}
+#automation-editor :is(#ae-pattern-debugger,#ae-recording-test) label:has(select) {flex:0 1 auto}
+#automation-editor :is(#ae-pattern-debugger,#ae-recording-test) label[hidden] {display:none}
+:is(#ae-pattern-debugger,#ae-recording-test) .ae-match-results {overflow:auto;max-height:24vh}
+:is(#ae-pattern-debugger,#ae-recording-test) table {width:100%;border-collapse:collapse;text-align:left}
+:is(#ae-pattern-debugger,#ae-recording-test) :is(td,th) {padding:4px 7px;border-bottom:1px solid var(--line)}
+:is(#ae-pattern-debugger,#ae-recording-test) td:nth-child(n+3) {font-family:monospace}
+#ae-pattern-debugger td:last-child {width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+#ae-recording-test td {vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
+#ae-recording-test td:first-child {white-space:nowrap}
+#ae-recording-test td:nth-child(2) {font-family:monospace}
+#ae-recording-test button[hidden] {display:none}
+
+#ae-import-review textarea {display:block; width:100%; font:13px monospace}
+#ae-import-review ol {max-height:30vh; overflow:auto; overflow-wrap:anywhere}
+#ae-import-review li div {white-space:pre-wrap; font:13px monospace}
+#ae-import-review button {margin:6px 8px 0 0}
+
+#automation-editor #ae-completion:not([hidden]) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px;
+  position:absolute; z-index:2; right:4px; top:4px; max-width:95%;
+  background:#202b34; color:#eff5fb; border:1px solid #688598; padding:4px;
+  box-shadow:0 3px 10px #0006; font:12px/1.3 system-ui;
+}
+#automation-editor #ae-completion button {padding:3px 6px}
+#automation-editor #ae-completion button[aria-pressed=true] {background:#185889;color:white}
+#automation-editor #ae-completion.ae-low:not([hidden]) {top:auto;bottom:4px}
+
+/* Both hosts resolve Auto before opening the editor. Keep the connected
+   Lua palette independent so explicitly chosen syntax colors survive. */
+:root[data-theme="light"] #automation-editor {
+  --line:#b3c1cc; --muted:#475d6b; --sea:#145d83; --gold:#945211;
+  color-scheme:light; background:#eef3f7; color:#162b3a;
+}
+:root[data-theme="light"] #automation-editor :is(input,select,textarea):not(#ae-source),
+:root[data-theme="light"] #automation-editor #highlights :is(input,select,textarea) {
+  background:#fff; color:#162b3a; border-color:var(--line);
+}
+:root[data-theme="light"] #automation-editor :is(#ae-library,#ae-footer,#ae-report thead,#ae-report tbody tr:last-child) {background:#dfe9ef}
+:root[data-theme="light"] #automation-editor :is(#ae-tree,#hl-list,#ae-results) {background:#fff}
+:root[data-theme="light"] #automation-editor :is(#ae-tree,#hl-list) h3 {background:#cfdee8;color:#203848}
+:root[data-theme="light"] #automation-editor :is(#ae-tree,#hl-list) button.ae-off {color:#546576}
+:root[data-theme="light"] #automation-editor :is(#ae-tree,#hl-list) button span {color:#176648}
+:root[data-theme="light"] #automation-editor #ae-tabs {border-color:var(--line)}
+:root[data-theme="light"] #automation-editor #ae-tabs button:nth-child(odd) svg {stroke:#965000}
+:root[data-theme="light"] #automation-editor #ae-tools :is(#ae-activate,#ae-add,#ae-group,#hl-tool-activate,#hl-tool-add,#hl-tool-group) svg {stroke:#116542}
+:root[data-theme="light"] #automation-editor #ae-tools :is(#ae-delete,#hl-tool-delete) svg {stroke:#a63926}
+:root[data-theme="light"] #automation-editor #highlights[open] {background:#eef3f7}
+:root[data-theme="light"] #automation-editor #hl-preview {background:#fff;color:#162b3a}
+:root[data-theme="light"] #automation-editor :is(#ae-help-panel,#hl-help) {background:#fff6db;border-color:#d7bd7b;color:#4b3713}
+:root[data-theme="light"] #automation-editor :is(#ae-help-panel,#hl-help) button {color:white}
+:root[data-theme="light"] #automation-editor.ae-live button {background:#f9fcff;color:#203848;border-color:var(--line)}
+:root[data-theme="light"] #automation-editor.ae-live :is(#ae-tools,#ae-tabs) button {background:none}
+:root[data-theme="light"] #automation-editor.ae-live button:hover:enabled:not([aria-current],[aria-pressed=true]),
+:root[data-theme="light"] #automation-editor.ae-live :is(#ae-tools,#ae-tabs,#ae-tree,#hl-list) button:hover:enabled:not([aria-current],[aria-pressed=true]) {background:#d4e6f0;color:#102c40}
+:root[data-theme="light"] #automation-editor :is(#ae-tabs,#ae-tree,#hl-list,#ae-find,#ae-completion) button:is([aria-current],[aria-pressed=true]),
+:root[data-theme="light"] #automation-editor:not(.ae-live) #ae-save {background:#185e85;color:white}
+:root[data-theme="light"] #automation-editor :is(#ae-tabs,#ae-tree,#hl-list) button:is([aria-current],[aria-pressed=true]) :is(span,small) {color:white}
+:root[data-theme="light"] #automation-editor #ae-tabs button[aria-pressed=true] svg {stroke:white}
+:root[data-theme="light"] #automation-editor :is(#ae-report,#ae-preview,#ae-variables,#ae-import-review,#ae-completion:not([hidden])) {
+  background:#f6f9fc;color:#162b3a;border-color:var(--line);
+}
+:root[data-theme="light"] #automation-editor :is(#ae-preview strong,#ae-report td button) {color:var(--sea)}
+:root[data-theme="light"] #automation-editor :is(#ae-lint,#ae-message.error,#ae-accept,#ae-delete,#hl-delete) {color:#992d1c}
+:root[data-theme="light"] #automation-editor textarea[aria-invalid=true] {outline-color:#992d1c}
+:root[data-theme="light"] #automation-editor:not(.ae-live) .ae-code {background:#fafbfe}
+:root[data-theme="light"] #automation-editor:not(.ae-live) #ae-source {background:#fafbfe;color:#202831}
+@media screen and (forced-colors:none) {
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .ae-painted #ae-source {background:transparent;color:transparent;caret-color:#202831}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .ae-lines {color:#202831}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .ae-lines > div::before {color:#596676}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .lua-keyword {color:#722899}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .lua-string {color:#924700}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .lua-number {color:#0c5194}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .lua-call {color:#00635c}
+  :root[data-theme="light"] #automation-editor:not(.ae-live) .lua-comment {color:#38612a}
+}

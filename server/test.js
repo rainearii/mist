@@ -1,0 +1,587 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { before, after, test } = require('node:test');
+const { once } = require('node:events');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const tls = require('node:tls');
+const zlib = require('node:zlib');
+const { WebSocket } = require('ws');
+const { Rewriter } = require('./gateway');
+const { read } = require('./settings');
+const { caller, start } = require('./server');
+
+const host = '127.0.0.1';
+const [IAC, SE, SB, WILL, WONT, DO, DONT] = [255, 240, 250, 251, 252, 253, 254];
+const ECHO = 1, ENVIRON = 36, GMCP = 201;
+const passkey = { api: 'https://website.example/account/passkey', prompt: 'Name: ' };
+const ticket = 'a1'.repeat(32);
+const mud = net.createServer(), rival = net.createServer();
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mist-'));
+const bases = {};
+const servers = [];
+let mudPort, rivalPort;
+
+async function run(name, env, more) {
+  const server = start({ ...read({ MIST_DIR: folder, MIST_PORT: '0', ...env }), ...more });
+  servers.push(server);
+  await once(server, 'listening');
+  bases[name] = `http://${host}:${server.address().port}`;
+}
+
+before(async () => {
+  for (const game of [mud, rival]) {
+    game.listen(0, host);
+    await once(game, 'listening');
+  }
+  mudPort = mud.address().port;
+  rivalPort = rival.address().port;
+  fs.writeFileSync(path.join(folder, 'index.html'), '<p>M*st</p>');
+  fs.writeFileSync(path.join(folder, 'mist_client.wasm'), 'wasm');
+  fs.writeFileSync(path.join(folder, 'mist_client.wasm.gz'), zlib.gzipSync('wasm'));
+  const listed = [
+    { name: 'Ours', host, port: mudPort, tls: false, note: 'A test' },
+    { name: 'Rival', host, port: rivalPort, tls: false },
+  ];
+  fs.writeFileSync(path.join(folder, 'games.json'), JSON.stringify(listed));
+  // Must never be sent in place of the list that the gateway goes by.
+  fs.writeFileSync(path.join(folder, 'games.json.gz'), zlib.gzipSync('[]'));
+  await run('open', {});
+  await run('keyed', {}, { games: [{ ...listed[0], passkey }] });
+  await run('locked', { MIST_ONLY_GAME: `telnet://${host}:${mudPort}` });
+});
+
+after(() => {
+  for (const server of servers) {
+    server.close();
+    server.closeAllConnections();
+  }
+  mud.close();
+  rival.close();
+  fs.rmSync(folder, { recursive: true });
+});
+
+function open(t, { site = 'open', address = host, port = mudPort, origin = bases[site] } = {}) {
+  const ws = new WebSocket(`${bases[site].replace('http', 'ws')}/gateway?host=${address}&port=${port}`, { origin });
+  t.after(() => ws.terminate());
+  return ws;
+}
+
+// Both ends of one game, each with everything it has received.
+async function play(t, site) {
+  const arrived = once(mud, 'connection');
+  const ws = open(t, { site });
+  const got = { player: Buffer.alloc(0), mud: Buffer.alloc(0), answers: [] };
+  ws.on('message', (data, binary) => {
+    if (site === 'keyed' && !binary) return got.answers.push(String(data));
+    assert.ok(binary);
+    got.player = Buffer.concat([got.player, data]);
+  });
+  const [socket] = await arrived;
+  t.after(() => socket.destroy());
+  socket.on('error', () => {});
+  socket.on('data', data => { got.mud = Buffer.concat([got.mud, data]); });
+  if (ws.readyState !== ws.OPEN) await once(ws, 'open');
+  const until = async (side, bytes) => {
+    for (let tries = 0; !got[side].includes(bytes); tries++) {
+      assert.ok(tries < 200, `${side} never received ${bytes}: ${got[side].toString('latin1')}`);
+      await new Promise(done => setTimeout(done, 10));
+    }
+  };
+  return { ws, socket, got, until };
+}
+
+const bytes = (...parts) => Buffer.concat(parts.map(part => Buffer.from(typeof part === 'number' ? [part] : part)));
+
+test('the game does not get an address from the gateway or the browser', async t => {
+  const { ws, socket, got, until } = await play(t);
+  socket.write(bytes([IAC, DO, ENVIRON], [IAC, SB, ENVIRON, 1, 0, 5, IAC, SE], 'Welcome'));
+  await until('player', 'Welcome');
+  assert.deepEqual(got.player, Buffer.from('Welcome'));
+  ws.send(Buffer.from('look\r\n'));
+  await until('mud', 'look\r\n');
+  assert.deepEqual(got.mud, bytes([IAC, WONT, ENVIRON], 'look\r\n'));
+});
+
+test('a browser cannot name an address or a ticket', async t => {
+  const { ws, got, until } = await play(t);
+  const claim = '0 0 5 1 198.51.100.1 0 6 1 ' + 'a1'.repeat(32);
+  const whole = bytes([IAC, WILL, ENVIRON], [IAC, SB, ENVIRON], claim, [IAC, SE]);
+  const tricks = [
+    whole,
+    // LDMud also ends a subnegotiation at IAC SB and starts the next one there.
+    bytes([IAC, SB, GMCP], 'x', [IAC, SB, ENVIRON], claim, [IAC, SE]),
+    // It leaves one at any other command as well.
+    bytes([IAC, SB, GMCP], 'x', [IAC, 241], [IAC, SB, ENVIRON], claim, [IAC, SE]),
+    // And it drops one that fills its buffer, wherever that happens.
+    bytes([IAC, SB, GMCP], Buffer.alloc(40000, IAC), [SB, ENVIRON], claim, [IAC, SE]),
+    // A request between two commands belongs to neither.
+    bytes([IAC, 242], whole),
+  ];
+  for (const trick of tricks) ws.send(trick);
+  for (const byte of whole) ws.send(Buffer.from([byte]));
+  ws.send(Buffer.from('end\r\n'));
+  await until('mud', 'end\r\n');
+  // Read as the driver would: at any IAC SB outside a doubled IAC.
+  const sent = got.mud.toString('latin1').replaceAll('\xff\xff', '');
+  assert.ok(!sent.includes('\xff\xfa\x24'), 'no ENVIRON block');
+  assert.ok(!sent.includes('\xff\xfb\x24'), 'no ENVIRON offer');
+  assert.ok(!sent.includes('\xff\xf2'), 'no data mark');
+});
+
+test('everything else passes both ways, also byte by byte', async t => {
+  const { ws, socket, got, until } = await play(t);
+  const out = bytes([IAC, WILL, GMCP], [IAC, SB, GMCP], 'Core.Hello {}', [IAC, IAC], [IAC, SE], 'say ', [IAC, IAC], '\r\n');
+  const back = bytes([IAC, DO, GMCP], [IAC, SB, GMCP], 'Room.Info {}', [IAC, SE], 'Hall', [IAC, 249], [IAC, 239], '>');
+  for (const byte of out) ws.send(Buffer.from([byte]));
+  for (const byte of back) {
+    socket.write(Buffer.from([byte]));
+    await new Promise(setImmediate);
+  }
+  await until('mud', '\r\n');
+  await until('player', '>');
+  assert.deepEqual(got.mud, out);
+  assert.deepEqual(got.player, back);
+});
+
+test('compression is refused, because it would hide the address question', async t => {
+  const { socket, got, until } = await play(t);
+  socket.write(bytes([IAC, WILL, 86], [IAC, WILL, 85], 'Hi'));
+  await until('player', 'Hi');
+  await until('mud', Buffer.from([IAC, DONT, 85]));
+  assert.deepEqual(got.player, Buffer.from('Hi'));
+  assert.deepEqual(got.mud, Buffer.from([IAC, DONT, 86, IAC, DONT, 85]));
+});
+
+test('large output arrives whole at a slow browser', async t => {
+  const { ws, socket, got } = await play(t);
+  const text = Buffer.alloc(12 * 1024 * 1024, 'abcdefg\n');
+  ws.pause();
+  socket.write(text);
+  await new Promise(done => setTimeout(done, 300));
+  assert.ok(socket.writableLength > 0, 'the game waits for the browser');
+  ws.resume();
+  while (got.player.length < text.length) await once(ws, 'message');
+  assert.ok(got.player.equals(text));
+});
+
+async function refused(t, options, reason) {
+  const [code, why] = await once(open(t, options), 'close');
+  assert.equal(code, 1008);
+  assert.match(String(why), reason);
+}
+
+test('other sites, unlisted games and text frames are refused', { timeout: 5000 }, async t => {
+  let reached = 0;
+  const count = () => { reached++; };
+  mud.on('connection', count);
+  await refused(t, { origin: 'https://elsewhere.example' }, /origin/);
+  await refused(t, { origin: '' }, /origin/);
+  await refused(t, { address: 'other.example' }, /does not connect to that game/);
+  await refused(t, { port: 22 }, /does not connect to that game/);
+  assert.equal(reached, 0);
+  mud.off('connection', count);
+  const { ws } = await play(t);
+  ws.send('{"type":"connect"}');
+  assert.equal((await once(ws, 'close'))[0], 1008);
+  // A passkey ticket too, unless the game takes them.
+  const other = (await play(t)).ws;
+  other.send(login);
+  assert.equal((await once(other, 'close'))[0], 1008);
+});
+
+// A connection that speaks WebSocket by hand, for what a browser never sends.
+async function raw(t, query) {
+  const { host: site, port } = new URL(bases.open);
+  const socket = net.connect(Number(port), host);
+  t.after(() => socket.destroy());
+  socket.on('error', () => {});
+  socket.write(`GET /gateway?${query} HTTP/1.1\r\nHost: ${site}\r\nOrigin: ${bases.open}\r\nConnection: Upgrade\r\n` +
+    'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n');
+  return socket;
+}
+
+test('a broken frame on a refused connection does not end the gateway', { timeout: 5000 }, async t => {
+  const thrown = [];
+  const note = error => thrown.push(error.message);
+  // The test runner would hide what ends the real gateway.
+  process.prependListener('uncaughtException', note);
+  t.after(() => process.off('uncaughtException', note));
+  const socket = await raw(t, 'host=other.example&port=1');
+  socket.write(Buffer.from([0xf1, 0x80, 0, 0, 0, 0]));
+  socket.resume();
+  await once(socket, 'close');
+  await new Promise(done => setTimeout(done, 50));
+  assert.deepEqual(thrown, []);
+});
+
+test('a player who sends pings and never reads is dropped', { timeout: 20000 }, async t => {
+  const socket = await raw(t, `host=${host}&port=${mudPort}`);
+  await once(socket, 'data');
+  socket.pause();
+  const ping = Buffer.concat([Buffer.from([0x89, 0xfd, 0, 0, 0, 0]), Buffer.alloc(125)]);
+  const pings = Buffer.concat(Array(1000).fill(ping));
+  let sent = 0;
+  while (!socket.destroyed && sent < 100e6) {
+    sent += pings.length;
+    if (!socket.write(pings)) await Promise.race([once(socket, 'drain'), once(socket, 'close')]).catch(() => {});
+  }
+  assert.ok(socket.destroyed, `still open after ${sent} bytes`);
+});
+
+const login = JSON.stringify({ ticket, account: 'Mabel', character: 'Seahorse' });
+const redeemed = bytes([IAC, SB, ENVIRON], `0 0 6 1 ${ticket}`, [IAC, SE], 'seahorse@mabel\r\n');
+
+async function answered(got, ...answers) {
+  for (let tries = 0; got.answers.length < answers.length && tries < 200; tries++) await new Promise(done => setTimeout(done, 10));
+  assert.deepEqual(got.answers, answers);
+}
+
+test('a passkey ticket goes to the game at its name prompt, once', async t => {
+  const { ws, socket, got, until } = await play(t, 'keyed');
+  socket.write('Welcome\r\n');
+  await until('player', 'Welcome');
+  ws.send(login);
+  await answered(got, 'early');
+  // The prompt may arrive in pieces, with an option after it.
+  socket.write('Na');
+  await until('player', 'Na');
+  socket.write(bytes('me: ', [IAC, WILL, GMCP]));
+  await until('player', Buffer.from([IAC, WILL, GMCP]));
+  // An option is no answer to the prompt, a letter is.
+  ws.send(Buffer.from([IAC, DO, GMCP]));
+  await until('mud', Buffer.from([IAC, DO, GMCP]));
+  got.mud = Buffer.alloc(0);
+  ws.send(login);
+  await until('mud', '\r\n');
+  assert.deepEqual(got.mud, redeemed);
+  ws.send(login);
+  await answered(got, 'early', 'early');
+  socket.write(bytes([IAC, SB, ENVIRON], '0 0 8 1 passkey', [IAC, SE], 'Hello'));
+  await answered(got, 'early', 'early', 'done');
+  await until('player', 'Hello');
+  assert.ok(!got.player.includes('passkey') && !got.player.includes(ticket));
+  assert.deepEqual(got.mud, redeemed);
+  // The prompt counts only until the player answers it.
+  socket.write('Name: ');
+  await until('player', 'HelloName: ');
+  ws.send(Buffer.from('r'));
+  await until('mud', '\r\nr');
+  ws.send(login);
+  await answered(got, 'early', 'early', 'done', 'early');
+});
+
+test('a page that keeps sending logins too early is dropped', { timeout: 10000 }, async t => {
+  const { ws, got } = await play(t, 'keyed');
+  const closed = once(ws, 'close');
+  for (let i = 0; i < 1000; i++) ws.send(login);
+  assert.equal((await closed)[0], 1008);
+  assert.equal(got.answers.length, 100);
+});
+
+test('a game that asks before it takes a ticket hears yes', async t => {
+  const { socket, got, until } = await play(t, 'keyed');
+  socket.write(bytes([IAC, DO, ENVIRON], 'Name: '));
+  await until('player', 'Name: ');
+  await until('mud', Buffer.from([ENVIRON]));
+  assert.deepEqual(got.mud, Buffer.from([IAC, WILL, ENVIRON]));
+});
+
+test('a ticket that the game does not take is reported', async t => {
+  for (const refusal of [bytes('Password: ', [IAC, WILL, ECHO]), Buffer.from('No.\r\nName: ')]) {
+    const { ws, socket, got, until } = await play(t, 'keyed');
+    socket.write('Name: ');
+    await until('player', 'Name: ');
+    ws.send(JSON.stringify({ ticket, account: 'mabel', character: '' }));
+    await until('mud', '\r\n');
+    assert.ok(got.mud.toString('latin1').endsWith('mabel\r\n'));
+    socket.write(refusal);
+    await answered(got, 'refused');
+  }
+});
+
+test('anything else in a text frame ends the connection', { timeout: 5000 }, async t => {
+  for (const bad of ['{', 'null', '"x"', { ticket: ticket.slice(1) }, { ticket: `${ticket} 0 5 1 198.51.100.1` }, { ticket: [ticket] },
+    { account: 'mabel\r\nshout hi' }, { account: '' }, { account: undefined }, { character: 'a b' }, { character: ['a'] }, { x: 'x'.repeat(1024) }]) {
+    const { ws, socket, got, until } = await play(t, 'keyed');
+    socket.write('Name: ');
+    await until('player', 'Name: ');
+    ws.send(typeof bad === 'string' ? bad : JSON.stringify({ ticket, account: 'mabel', ...bad }));
+    assert.equal((await once(ws, 'close'))[0], 1008, JSON.stringify(bad));
+    assert.equal(got.mud.length, 0);
+  }
+});
+
+test('the page may ask only the passkey website of its game', async () => {
+  const policy = async site => (await fetch(bases[site])).headers.get('content-security-policy');
+  assert.match(await policy('keyed'), /connect-src 'self' https:\/\/website\.example;/);
+  assert.match(await policy('open'), /connect-src 'self';/);
+});
+
+test('MIST_ONLY_GAME allows that game and no other', async t => {
+  let reached = 0;
+  rival.on('connection', socket => { reached++; socket.destroy(); });
+  // The same address works on a server without the setting.
+  await once(open(t, { port: rivalPort }), 'close');
+  assert.equal(reached, 1);
+  await refused(t, { site: 'locked', port: rivalPort }, /only connects to its own game/);
+  await refused(t, { site: 'locked', address: 'localhost' }, /only connects to its own game/);
+  assert.equal(reached, 1);
+  const arrived = once(mud, 'connection');
+  await once(open(t, { site: 'locked' }), 'open');
+  (await arrived)[0].destroy();
+  const names = async site => (await (await fetch(`${bases[site]}/games.json`)).json()).map(game => game.name);
+  assert.deepEqual(await names('open'), ['Ours', 'Rival']);
+  assert.deepEqual(await names('locked'), ['Ours']);
+});
+
+test('a setting that is not understood stops the server', () => {
+  const settings = env => read({ MIST_DIR: folder, ...env });
+  assert.equal(settings({}).games.length, 2);
+  for (const address of ['', ' ', 'game.example:4000', 'game.example', 'telnet://game.example', 'https://game.example:1',
+    'tls://game.example:0', 'tls://game.example:70000', 'tls://a@game.example:1', 'tls://game.example:1/x', 'tls://a.example:1,tls://b.example:1']) {
+    assert.throws(() => settings({ MIST_ONLY_GAME: address }), /MIST_ONLY_GAME must be/, address);
+  }
+  assert.throws(() => settings({ MIST_ONLYGAME: 'tls://game.example:4000' }), /Unknown setting MIST_ONLYGAME/);
+  assert.throws(() => settings({ MIST_BEHIND_PROXY: 'true' }), /MIST_BEHIND_PROXY must be yes or no/);
+  assert.deepEqual(['yes', 'no', undefined].map(value => settings({ MIST_BEHIND_PROXY: value }).proxy), [true, false, false]);
+  assert.throws(() => settings({ MIST_ONLY_GAME_NAME: 'Mine' }), /needs MIST_ONLY_GAME/);
+  assert.throws(() => read({ MIST_DIR: path.join(folder, 'none') }), /MIST_DIR must be/);
+  // Players could only reach the first of two games with one address.
+  const twice = fs.mkdtempSync(path.join(folder, 'twice-'));
+  const list = (...games) => fs.writeFileSync(path.join(twice, 'games.json'), JSON.stringify(games));
+  const one = { name: 'Safe', host: 'game.example', port: 4000, tls: true };
+  for (const other of [{ port: 4000 }, { host: 'Game.Example' }, { port: '4000' }]) {
+    list(one, { ...one, name: 'Plain', tls: false, ...other });
+    assert.throws(() => read({ MIST_DIR: twice }), /lists game\.example:4000 twice, as "Safe" and "Plain"/, JSON.stringify(other));
+    assert.throws(() => read({ MIST_DIR: twice, MIST_ONLY_GAME: 'tls://game.example:4000' }), /twice/);
+  }
+  list(one, { ...one, port: 4001 }, { ...one, host: 'other.example' });
+  assert.equal(read({ MIST_DIR: twice }).games.length, 3);
+  // The listed game's other settings are kept, however its host is written.
+  list({ ...one, host: 'Game.Example', passkey });
+  assert.deepEqual(read({ MIST_DIR: twice, MIST_ONLY_GAME: 'tls://game.example:4000' }).games[0].passkey, passkey);
+  // A new build names no games. The server must not start and look broken.
+  const fresh = fs.mkdtempSync(path.join(folder, 'fresh-'));
+  fs.writeFileSync(path.join(fresh, 'games.json'), '[]');
+  assert.throws(() => read({ MIST_DIR: fresh }), /No game is set\. Set MIST_ONLY_GAME=/);
+  assert.equal(read({ MIST_DIR: fresh, MIST_ONLY_GAME: 'tls://game.example:4000' }).games[0].name, 'game.example');
+  const { only, games } = settings({ MIST_ONLY_GAME: 'tls://Game.Example:4000', MIST_ONLY_GAME_NAME: 'Mine' });
+  assert.equal(only, true);
+  assert.deepEqual(games, [{ name: 'Mine', host: 'game.example', port: 4000, tls: true }]);
+});
+
+test('a TLS game with an untrusted certificate is refused', async t => {
+  const key = path.join(folder, 'key.pem'), cert = path.join(folder, 'cert.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+    '-keyout', key, '-out', cert], { stdio: 'ignore' });
+  const game = tls.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, socket => socket.write('Welcome'));
+  game.on('tlsClientError', () => {});
+  game.listen(0, host);
+  await once(game, 'listening');
+  t.after(() => game.close());
+  const { port } = game.address();
+  await run('tls', { MIST_ONLY_GAME: `tls://localhost:${port}` });
+  const ws = open(t, { site: 'tls', address: 'localhost', port });
+  ws.on('message', () => assert.fail('nothing may pass'));
+  const [code, why] = await once(ws, 'close');
+  assert.equal(code, 1011);
+  assert.equal(String(why), 'The game could not be reached');
+});
+
+test('either side leaving ends the other', async t => {
+  const first = await play(t);
+  first.socket.end('Bye');
+  await once(first.ws, 'close');
+  assert.equal(String(first.got.player), 'Bye');
+  const second = await play(t);
+  second.ws.terminate();
+  await once(second.socket, 'close');
+});
+
+test('players on one server never see each other', async t => {
+  const players = [];
+  for (let i = 0; i < 20; i++) players.push(await play(t));
+  const name = i => `<player ${i}>`;
+  // Every game and every player speaks at once, in pieces.
+  for (let part = 0; part < 10; part++) {
+    players.forEach(({ ws, socket }, i) => {
+      ws.send(Buffer.from(name(i)));
+      socket.write(name(i));
+    });
+    await new Promise(done => setTimeout(done, 2));
+  }
+  const whole = i => name(i).repeat(10);
+  await Promise.all(players.flatMap(({ until }, i) => [until('player', whole(i)), until('mud', whole(i))]));
+  players.forEach(({ got }, i) => {
+    assert.equal(got.player.toString(), whole(i));
+    assert.equal(got.mud.toString(), whole(i));
+  });
+  // One leaves, the others play on.
+  const left = once(players[0].socket, 'close');
+  players[0].ws.close();
+  await left;
+  for (const { ws, socket, until } of players.slice(1)) {
+    assert.equal(ws.readyState, ws.OPEN);
+    socket.write('still here');
+    await until('player', 'still here');
+  }
+});
+
+test('files have their type, policy and version', async () => {
+  const get = (name, headers = {}) => fetch(bases.open + name, { headers });
+  const page = await get('/');
+  assert.equal(await page.text(), '<p>M*st</p>');
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
+  const wasm = await get('/mist_client.wasm');
+  assert.equal(await wasm.text(), 'wasm');
+  assert.equal(wasm.headers.get('content-encoding'), 'gzip');
+  assert.equal(wasm.headers.get('content-type'), 'application/wasm');
+  assert.equal((await get('/mist_client.wasm', { 'if-none-match': wasm.headers.get('etag') })).status, 304);
+  const plain = await get('/mist_client.wasm', { 'accept-encoding': 'identity' });
+  assert.equal(plain.headers.get('content-encoding'), null);
+  assert.equal(await plain.text(), 'wasm');
+  assert.equal((await get('/none.js')).status, 404);
+  assert.notEqual((await get('/..%2fserver.js')).status, 200);
+});
+
+test('a download that is cut off closes its file', { skip: process.platform !== 'linux', timeout: 20000 }, async t => {
+  const big = path.join(folder, 'big.wasm');
+  fs.writeFileSync(big, Buffer.alloc(32 * 1024 * 1024));
+  const opened = () => fs.readdirSync('/proc/self/fd').filter(fd => {
+    try { return fs.readlinkSync(`/proc/self/fd/${fd}`) === big; } catch { return false; }
+  }).length;
+  const { port } = new URL(bases.open);
+  let most = 0;
+  for (let i = 0; i < 20; i++) {
+    const socket = net.connect(port, host);
+    t.after(() => socket.destroy());
+    socket.write(`GET /big.wasm HTTP/1.1\r\nHost: ${host}\r\n\r\n`);
+    await once(socket, 'data');
+    most = Math.max(most, opened());
+    socket.destroy();
+  }
+  assert.ok(most > 0, 'the file was never seen open');
+  for (let tries = 0; opened() && tries < 200; tries++) await new Promise(done => setTimeout(done, 10));
+  assert.equal(opened(), 0);
+});
+
+test('a block over the limit is dropped whole', () => {
+  let dropped = 0;
+  const pass = () => false;
+  const rewriter = new Rewriter(4, { negotiation: pass, subnegotiation: pass, tooLong: () => { dropped++; } });
+  const fits = bytes([IAC, SB, GMCP], '1234', [IAC, SE]);
+  assert.deepEqual(rewriter.push(bytes(fits, [IAC, SB, GMCP], '12345', [IAC, SE], 'on')), bytes(fits, 'on'));
+  assert.equal(dropped, 1);
+});
+
+test('unfinished blocks take little more memory than their bytes', () => {
+  const pass = () => false;
+  const { heapUsed, arrayBuffers } = process.memoryUsage();
+  const open = [];
+  for (let i = 0; i < 20; i++) {
+    const rewriter = new Rewriter(1024 * 1024, { negotiation: pass, subnegotiation: pass });
+    rewriter.push(bytes([IAC, SB, GMCP], 'x'.repeat(1024 * 1024)));
+    open.push(rewriter);
+  }
+  const now = process.memoryUsage();
+  const used = now.heapUsed - heapUsed + now.arrayBuffers - arrayBuffers;
+  assert.ok(used < 100 * 1024 * 1024, `${used} bytes for ${open.length} blocks`);
+  assert.equal(open[0].push(Buffer.from([IAC, SE])).length, 1024 * 1024 + 5);
+});
+
+test('a stream of commands does not hold up the server', () => {
+  const pass = () => false;
+  const chunk = 64 * 1024, chunks = 640;
+  // Compared with plain text of the same size, so a slow computer passes too.
+  const time = input => {
+    const rewriter = new Rewriter(8192, { negotiation: pass, subnegotiation: pass });
+    const start = process.hrtime.bigint();
+    for (let i = 0; i < chunks; i++) assert.equal(rewriter.push(input).length, chunk);
+    return Number(process.hrtime.bigint() - start) / 1e6;
+  };
+  const text = Buffer.alloc(chunk, 'a');
+  time(text);
+  const plain = time(text);
+  for (const input of [Buffer.alloc(chunk, IAC), Buffer.alloc(chunk, Buffer.from([IAC, 241]))]) {
+    const took = time(input);
+    assert.ok(took < plain * 8 + 50, `${took} ms against ${plain} ms`);
+  }
+});
+
+test('commands come out the same however they are cut', () => {
+  const pass = () => false;
+  const input = bytes('a', [IAC, IAC], 'b', [IAC, IAC, IAC, WILL, ECHO, IAC, IAC, IAC, 241],
+    [IAC, SB, GMCP, IAC, IAC, 1, IAC, SE], 'c', [IAC, IAC]);
+  for (let size = 1; size <= input.length; size++) {
+    const rewriter = new Rewriter(8192, { negotiation: pass, subnegotiation: pass });
+    const out = [];
+    for (let i = 0; i < input.length; i += size) out.push(rewriter.push(input.subarray(i, i + size)));
+    assert.deepEqual(Buffer.concat(out), input, `in pieces of ${size}`);
+  }
+});
+
+test('one address can only have so many games open', { timeout: 10000 }, async t => {
+  await run('few', { MIST_MAX_PER_ADDRESS: '2' });
+  const from = address => {
+    const ws = new WebSocket(`${bases.few.replace('http', 'ws')}/gateway?host=${host}&port=${mudPort}`,
+      { origin: bases.few, headers: { 'x-forwarded-for': address } });
+    t.after(() => ws.terminate());
+    return ws;
+  };
+  const joined = async address => {
+    const arrived = once(mud, 'connection');
+    const ws = from(address);
+    await arrived;
+    return ws;
+  };
+  const first = await joined('203.0.113.5');
+  await joined('198.51.100.1, 203.0.113.5');
+  const [code, reason] = await once(from('203.0.113.5'), 'close');
+  assert.equal(code, 1008);
+  assert.match(String(reason), /Too many games/);
+  await joined('203.0.113.6');
+  first.close();
+  await once(first, 'close');
+  await joined('203.0.113.5');
+});
+
+test('behind a web server elsewhere each player still counts alone', { timeout: 10000 }, async t => {
+  // Not this computer's own address, as in a container.
+  const outside = Object.values(os.networkInterfaces()).flat().find(found => found.family === 'IPv4' && !found.internal)?.address;
+  if (!outside) return t.skip('this computer has no other address');
+  for (const [site, more, refused] of [['direct', {}, true], ['proxied', { MIST_BEHIND_PROXY: 'yes' }, false]]) {
+    await run(site, { MIST_HOST: '0.0.0.0', MIST_MAX_PER_ADDRESS: '1', ...more });
+    const base = bases[site].replace(host, outside);
+    const outcome = async player => {
+      const ws = new WebSocket(`${base.replace('http', 'ws')}/gateway?host=${host}&port=${mudPort}`,
+        { origin: base, headers: { 'x-forwarded-for': player } });
+      t.after(() => ws.terminate());
+      return Promise.race([once(ws, 'close').then(() => 'refused'), once(mud, 'connection').then(() => 'playing')]);
+    };
+    assert.equal(await outcome('203.0.113.5'), 'playing');
+    assert.equal(await outcome('203.0.113.6'), refused ? 'refused' : 'playing', site);
+  }
+});
+
+test('an address is told apart as its owner', () => {
+  const of = (remoteAddress, forwarded, proxy) =>
+    caller({ socket: { remoteAddress }, headers: { 'x-forwarded-for': forwarded } }, proxy);
+  assert.equal(of('203.0.113.5', '198.51.100.1'), '203.0.113.5');
+  assert.equal(of('::ffff:203.0.113.5'), '203.0.113.5');
+  assert.equal(of('::ffff:127.0.0.1', 'made up, 203.0.113.5'), '203.0.113.5');
+  assert.equal(of('::1', '2001:db8:0:1::5'), of('::1', '2001:0db8::1:ffff:0:0:9'));
+  assert.notEqual(of('::1', '2001:db8:0:1::5'), of('::1', '2001:db8:0:2::5'));
+  assert.equal(of('127.0.0.1', '203.0.113.5:5000'), '203.0.113.5');
+  assert.equal(of('127.0.0.1', '[2001:db8:0:1::5]:5000'), of('::1', '2001:db8:0:1::5'));
+  assert.equal(of('127.0.0.1'), null);
+  assert.equal(of('127.0.0.1', 'nonsense'), null);
+  // In a container the web server has another address than this computer.
+  assert.equal(of('172.17.0.1', '203.0.113.5'), '172.17.0.1');
+  assert.equal(of('172.17.0.1', 'made up, 203.0.113.5', true), '203.0.113.5');
+  assert.equal(of('172.17.0.1', undefined, true), null);
+});

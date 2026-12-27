@@ -1,0 +1,9 @@
+[package]
+name = "mud-net"
+description = "Streaming MUD transport codecs for Telnet and MCCP2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2 = "1"

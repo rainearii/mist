@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/mud-core", "crates/mud-lua", "crates/mud-net", "crates/mud-client", "crates/mud-package", "crates/mud-portable"]
+
+[workspace.package]
+version = "0.5.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+# Large local package checks run at startup even in portable debug builds.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3

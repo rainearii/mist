@@ -1,0 +1,956 @@
+[
+  {
+    "name": "Anonymous Pro",
+    "id": "anonymouspro",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/anonymouspro/OFL.txt",
+        "hash": "8594350034ab1cb85a1946ef8852e69290255816c311450a66fed6eeda9d6292",
+        "size": 4521
+      },
+      {
+        "file": "AnonymousPro-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/anonymouspro/AnonymousPro-Regular.ttf",
+        "hash": "46d8b9a5f4b38fc9d30f3cdd676d4c6f78a9bef949bb1a8304216cc731eb87f8",
+        "size": 158100
+      },
+      {
+        "file": "AnonymousPro-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/anonymouspro/AnonymousPro-Italic.ttf",
+        "hash": "bc13ac34e9994128c61b54bf4e78a8adb439b543ea0b19761d159342599f441a",
+        "size": 144424
+      },
+      {
+        "file": "AnonymousPro-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/anonymouspro/AnonymousPro-Bold.ttf",
+        "hash": "52895657e7d48860089ebfac63a27244f37a2218ec9c5019a0b37fe885c0fc0c",
+        "size": 153616
+      },
+      {
+        "file": "AnonymousPro-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/anonymouspro/AnonymousPro-BoldItalic.ttf",
+        "hash": "4e811e1e3b60fc763fb24acd27781e72241a8380beb0ffa5e07af2b87133496d",
+        "size": 141924
+      }
+    ]
+  },
+  {
+    "name": "Azeret Mono",
+    "id": "azeretmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/azeretmono/OFL.txt",
+        "hash": "2a0fd31798d131b38a9fe730a260bc9a1d85452e36cdf79e5fcaf937bf4d9f86",
+        "size": 4383
+      },
+      {
+        "file": "AzeretMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/azeretmono/AzeretMono%5Bwght%5D.ttf",
+        "hash": "f13962c26c1baa864aff7768364001f9bca6e506f41b9a3037c0d6a31e2ca736",
+        "size": 106092
+      },
+      {
+        "file": "AzeretMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/azeretmono/AzeretMono-Italic%5Bwght%5D.ttf",
+        "hash": "d8fef266d11964b6420c89ebb76706a00afa31c80e58d0510db928a65a05de45",
+        "size": 112284
+      }
+    ]
+  },
+  {
+    "name": "B612 Mono",
+    "id": "b612mono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/b612mono/OFL.txt",
+        "hash": "a815f65bc72d90494b01842d3171f7cb0f9f935e023d9cc260904d221ef1064a",
+        "size": 4470
+      },
+      {
+        "file": "B612Mono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/b612mono/B612Mono-Regular.ttf",
+        "hash": "b98cb96cc8a6206dae08c063d60902df7e6d40f86139ebdb97256704253c9c69",
+        "size": 140292
+      },
+      {
+        "file": "B612Mono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/b612mono/B612Mono-Italic.ttf",
+        "hash": "d58fa807e69d18159a40d5790d25772239df20167b50a0f840e9feb253002c9c",
+        "size": 122448
+      },
+      {
+        "file": "B612Mono-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/b612mono/B612Mono-Bold.ttf",
+        "hash": "b467b1d19fdabed42be51d87e38c86645ceeff2f828f294775188d00d1fd68ca",
+        "size": 139456
+      },
+      {
+        "file": "B612Mono-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/b612mono/B612Mono-BoldItalic.ttf",
+        "hash": "91a6a8535fc61354a2c59a64ea205a4f6957c2e09ac4ff91a1fc61d346c004e1",
+        "size": 125284
+      }
+    ]
+  },
+  {
+    "name": "Cascadia Code",
+    "id": "cascadiacode",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cascadiacode/OFL.txt",
+        "hash": "82c05d6c53dfa0c9025985c19e371810020b74ed2c61d51d370f2a8ab2506d52",
+        "size": 4395
+      },
+      {
+        "file": "CascadiaCode[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cascadiacode/CascadiaCode%5Bwght%5D.ttf",
+        "hash": "30f2e14a5c389b346b1fce110c4ddcf0dc5ce8265faf5eca2ab7323f49dba590",
+        "size": 727940
+      },
+      {
+        "file": "CascadiaCode-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cascadiacode/CascadiaCode-Italic%5Bwght%5D.ttf",
+        "hash": "33559b4beb60523b824e25a416b5de2779a9bc7c7ce32ce128490b42acbf4681",
+        "size": 530444
+      }
+    ]
+  },
+  {
+    "name": "Chivo Mono",
+    "id": "chivomono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/chivomono/OFL.txt",
+        "hash": "c9b69fa18c372df2b187b49efc57b1ea643b86a938e5af32f6b5a7af1017c891",
+        "size": 4385
+      },
+      {
+        "file": "ChivoMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/chivomono/ChivoMono%5Bwght%5D.ttf",
+        "hash": "725256f30b7b1b25dd001a96ff8d4a23773197bb886cd847a97ff8eabc9c1d9d",
+        "size": 123880
+      },
+      {
+        "file": "ChivoMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/chivomono/ChivoMono-Italic%5Bwght%5D.ttf",
+        "hash": "e6c3e5469d99fee864414845d95ef6aa2fb166121bddd7486d6958c4a54e3aea",
+        "size": 131968
+      }
+    ]
+  },
+  {
+    "name": "Courier Prime",
+    "id": "courierprime",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/courierprime/OFL.txt",
+        "hash": "9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0",
+        "size": 4403
+      },
+      {
+        "file": "CourierPrime-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/courierprime/CourierPrime-Regular.ttf",
+        "hash": "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af",
+        "size": 71188
+      },
+      {
+        "file": "CourierPrime-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/courierprime/CourierPrime-Italic.ttf",
+        "hash": "f1b9a5829789f7e56432a9f3bc7665ef4531dbba1c112639e48bef39621a006b",
+        "size": 79980
+      },
+      {
+        "file": "CourierPrime-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/courierprime/CourierPrime-Bold.ttf",
+        "hash": "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638",
+        "size": 72856
+      },
+      {
+        "file": "CourierPrime-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/courierprime/CourierPrime-BoldItalic.ttf",
+        "hash": "3355273f3ea6d6362658f9564f4e83d59e156cf1a182e3c1592b5c5943627dcc",
+        "size": 80872
+      }
+    ]
+  },
+  {
+    "name": "Cousine",
+    "id": "cousine",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cousine/OFL.txt",
+        "hash": "b81c4d4dc0a9f72c9155e78187316e016e2012a8102468804173dc61468b906d",
+        "size": 4387
+      },
+      {
+        "file": "Cousine-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cousine/Cousine-Regular.ttf",
+        "hash": "1da22250675fc4c42fcf3a9736c44bc0570516105331443b663fd5cfbd1412fe",
+        "size": 296856
+      },
+      {
+        "file": "Cousine-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cousine/Cousine-Italic.ttf",
+        "hash": "ea2a76ae3d0ece9cd59f0d30fdc08dd70e8f5f457beee5b0852a7b50c2286c7c",
+        "size": 306880
+      },
+      {
+        "file": "Cousine-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cousine/Cousine-Bold.ttf",
+        "hash": "17c8a7245156d2253531c9e529474937b09d9f641c5ae7695c5e33f22822eef4",
+        "size": 298048
+      },
+      {
+        "file": "Cousine-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cousine/Cousine-BoldItalic.ttf",
+        "hash": "848e858726fee0ae27b754e4cd6a2755209bf1428a8c91f747696d58c33906c3",
+        "size": 308292
+      }
+    ]
+  },
+  {
+    "name": "Cutive Mono",
+    "id": "cutivemono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cutivemono/OFL.txt",
+        "hash": "ca83490f9c203cdaa5437202c44cb636e0c3c11b44b6dc5318bbe5678156e3f4",
+        "size": 4390
+      },
+      {
+        "file": "CutiveMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/cutivemono/CutiveMono-Regular.ttf",
+        "hash": "96a36a00079058684982f61ee334323f8b501d7b68dcecd6049a4f9177e3a62c",
+        "size": 80004
+      }
+    ]
+  },
+  {
+    "name": "DM Mono",
+    "id": "dmmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/dmmono/OFL.txt",
+        "hash": "2bada5ea45c3c63b7f1ea1f88ce9672c9e4f0c42b2c3b7378949084fe55a3066",
+        "size": 4484
+      },
+      {
+        "file": "DMMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/dmmono/DMMono-Regular.ttf",
+        "hash": "55b4c98f123daebb3ed27947ba47b2af00554fc6284d639a540bcef5e6258ad2",
+        "size": 49744
+      },
+      {
+        "file": "DMMono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/dmmono/DMMono-Italic.ttf",
+        "hash": "32b5bad9cbce64eac6d05c8abbeb619317f7e4cb354e1c33db761adbfaae1b16",
+        "size": 51408
+      }
+    ]
+  },
+  {
+    "name": "Fira Code",
+    "id": "firacode",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/firacode/OFL.txt",
+        "hash": "926041dac670e6922505e35ac1661a4e8d20f1ffeabbbcb5edb5544370702369",
+        "size": 4391
+      },
+      {
+        "file": "FiraCode[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/firacode/FiraCode%5Bwght%5D.ttf",
+        "hash": "9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb",
+        "size": 260364
+      }
+    ]
+  },
+  {
+    "name": "Fira Mono",
+    "id": "firamono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/firamono/OFL.txt",
+        "hash": "d1829ff3455bbf3b9d13dfb0a57758a863107c9108aab48558f26f37f1094180",
+        "size": 4371
+      },
+      {
+        "file": "FiraMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/firamono/FiraMono-Regular.ttf",
+        "hash": "2e00b0cf3106a3d792f35711b7722740b76c02ee7300ea8c60f940584b7a8ac9",
+        "size": 174596
+      },
+      {
+        "file": "FiraMono-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/firamono/FiraMono-Bold.ttf",
+        "hash": "61f0ca3ae72a83deb807040f314e1b8b4e40b08213df243db9fd430095cab305",
+        "size": 206488
+      }
+    ]
+  },
+  {
+    "name": "Fragment Mono",
+    "id": "fragmentmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/fragmentmono/OFL.txt",
+        "hash": "ef14426248ca0404eae1ae65e61802b1627b5ec33aab117fb36edf401a81636e",
+        "size": 4405
+      },
+      {
+        "file": "FragmentMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/fragmentmono/FragmentMono-Regular.ttf",
+        "hash": "0fe011f425873c2e0fc73a189e394e340ad48d2b9a99a576bdeec75cee000460",
+        "size": 125368
+      },
+      {
+        "file": "FragmentMono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/fragmentmono/FragmentMono-Italic.ttf",
+        "hash": "c9dd3c7b24c11ba05ab1a6ec3a659c823f0e14fb26c14df0e93e82ebb60f3a25",
+        "size": 128052
+      }
+    ]
+  },
+  {
+    "name": "Geist Mono",
+    "id": "geistmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/geistmono/OFL.txt",
+        "hash": "1781d2806a07d91c4edf4740b88449fab7d0eadad53f7c351b94cd4d4eb8c00f",
+        "size": 4387
+      },
+      {
+        "file": "GeistMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/geistmono/GeistMono%5Bwght%5D.ttf",
+        "hash": "d00e590b8eb3a59acc329b2d044fd143ae935090b7da33199ebee27cc7de8196",
+        "size": 171948
+      },
+      {
+        "file": "GeistMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/geistmono/GeistMono-Italic%5Bwght%5D.ttf",
+        "hash": "70c15be47d55f637197f7e38570dbca16b35777ea647dc3598f61bf3961d2b0d",
+        "size": 182656
+      }
+    ]
+  },
+  {
+    "name": "Google Sans Code",
+    "id": "googlesanscode",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/googlesanscode/OFL.txt",
+        "hash": "ff8f4fbc4f1a71c7d4c6481c48dc2b21c43f8dc15872536667fee45c15d20928",
+        "size": 4396
+      },
+      {
+        "file": "GoogleSansCode[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/googlesanscode/GoogleSansCode%5Bwght%5D.ttf",
+        "hash": "c9649573afcd966f61096b1e9c3c3115e7b54315ca2adf9839c6f8b17d5f8e1f",
+        "size": 126224
+      },
+      {
+        "file": "GoogleSansCode-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/googlesanscode/GoogleSansCode-Italic%5Bwght%5D.ttf",
+        "hash": "bdf116292f27aca16e2aefb5534042a25f244d3a9187a521ce97fc2117a4a844",
+        "size": 132968
+      }
+    ]
+  },
+  {
+    "name": "Hack",
+    "id": "hack",
+    "files": [
+      {
+        "file": "LICENSE.md",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/LICENSE.md",
+        "hash": "1f61bb7c790c59b4b0ecdf304628b94e42ae4c8020094a8c3da73381ab212623",
+        "size": 3744
+      },
+      {
+        "file": "Hack-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/build/ttf/Hack-Regular.ttf",
+        "hash": "15f55cc0c85a2988d2b4b3a8cdb5d77fdfbaf319e1bb5309d725db9818fb7125",
+        "size": 309408
+      },
+      {
+        "file": "Hack-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/build/ttf/Hack-Bold.ttf",
+        "hash": "5bbf531eff7f8a0c2559c9a0656718e2828a012a9b1f60b5f54006d59a4de8d4",
+        "size": 317628
+      },
+      {
+        "file": "Hack-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/build/ttf/Hack-Italic.ttf",
+        "hash": "096fb67a2b85f3c866e9cb3e965b27c2c10b977315f4d3d7f095674be35091c1",
+        "size": 316156
+      },
+      {
+        "file": "Hack-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/source-foundry/Hack/v3.003/build/ttf/Hack-BoldItalic.ttf",
+        "hash": "64f74a079700b7dfe128551a1e28875d5ba980971e55f5e0f0596e37bdc6a6bc",
+        "size": 322288
+      }
+    ]
+  },
+  {
+    "name": "IBM Plex Mono",
+    "id": "ibmplexmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ibmplexmono/OFL.txt",
+        "hash": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+        "size": 4456
+      },
+      {
+        "file": "IBMPlexMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+        "hash": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
+        "size": 135580
+      },
+      {
+        "file": "IBMPlexMono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ibmplexmono/IBMPlexMono-Italic.ttf",
+        "hash": "3362fc791b0652193328b862c1c5f23a789bc7288b1617fa63302f88689a2a34",
+        "size": 143920
+      },
+      {
+        "file": "IBMPlexMono-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ibmplexmono/IBMPlexMono-Bold.ttf",
+        "hash": "ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be",
+        "size": 137784
+      },
+      {
+        "file": "IBMPlexMono-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ibmplexmono/IBMPlexMono-BoldItalic.ttf",
+        "hash": "af4e05a761e98c1adf064c48a6352c9bec1a6ad70982cd2a544149323391f98e",
+        "size": 144512
+      }
+    ]
+  },
+  {
+    "name": "Inconsolata",
+    "id": "inconsolata",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/inconsolata/OFL.txt",
+        "hash": "29bd0cfd0fb2a45f9b057c834a057724bae1f63b525a8ac83d3e7525706d9f80",
+        "size": 4350
+      },
+      {
+        "file": "Inconsolata[wdth,wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf",
+        "hash": "23ded25b447074d00659392bf9b1123d89df55cb07b0ad9bfef3366d199b5fcb",
+        "size": 347180
+      }
+    ]
+  },
+  {
+    "name": "Intel One Mono",
+    "id": "intelonemono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/OFL.txt",
+        "hash": "a25ddac0bdf238c47e731b9a772ce896ae62ddfc0dfba82da3cae196d0fa3d18",
+        "size": 4440
+      },
+      {
+        "file": "IntelOneMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono%5Bwght%5D.ttf",
+        "hash": "e5354cc14c6f9299c06a81b76760a5d2a20cee56466b88d6b6fc6aa295694779",
+        "size": 151540
+      },
+      {
+        "file": "IntelOneMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono-Italic%5Bwght%5D.ttf",
+        "hash": "9f93248b7f85aa3c21d3edcce4477048151f84f173bb88be2246b9f231946d85",
+        "size": 156828
+      },
+      {
+        "file": "IntelOneMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono-Regular.ttf",
+        "hash": "f92cb99ca8d984cfa570c17cf056dc7dbe3e7e2235d1a44c3b57205d4059aefa",
+        "size": 125144
+      },
+      {
+        "file": "IntelOneMono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono-Italic.ttf",
+        "hash": "4d384d29f925f242bdf598f327e44f19279d45bd7c0baee0d9490a7d9cad3da0",
+        "size": 127888
+      },
+      {
+        "file": "IntelOneMono-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono-Bold.ttf",
+        "hash": "b220487554fc6379d31d55536b0cddb3c23da1618dd8833d6e1caf3b25fa0bd4",
+        "size": 124452
+      },
+      {
+        "file": "IntelOneMono-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/intelonemono/IntelOneMono-BoldItalic.ttf",
+        "hash": "4092cdc296cc65ace3192b1f2c410ea1880bf2863513bada14b94d1e7eca6322",
+        "size": 127580
+      }
+    ]
+  },
+  {
+    "name": "JetBrains Mono",
+    "id": "jetbrainsmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/jetbrainsmono/OFL.txt",
+        "hash": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+        "size": 4399
+      },
+      {
+        "file": "JetBrainsMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+        "hash": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+        "size": 187208
+      },
+      {
+        "file": "JetBrainsMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/jetbrainsmono/JetBrainsMono-Italic%5Bwght%5D.ttf",
+        "hash": "85ae2a5cd3f56baf1ce1c21a851322c58e3d8fbe8e8ad4a4d090a820dd7fe558",
+        "size": 191556
+      }
+    ]
+  },
+  {
+    "name": "Lilex",
+    "id": "lilex",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilex/OFL.txt",
+        "hash": "cc3bd94cf51f40137e353fc9ca0859d54ec07e59c2092270b64a0723f4b34011",
+        "size": 4382
+      },
+      {
+        "file": "Lilex[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilex/Lilex%5Bwght%5D.ttf",
+        "hash": "ac99facd1db106a77d662a8285d97f1f241fb1f5316a41f8ceee8279b4750d82",
+        "size": 229100
+      },
+      {
+        "file": "Lilex-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/lilex/Lilex-Italic%5Bwght%5D.ttf",
+        "hash": "84a80f6db4fbcdd03bde31a8561e3ba9c7f7a6673cce05d627bf5e6816abf57b",
+        "size": 246644
+      }
+    ]
+  },
+  {
+    "name": "M PLUS 1 Code",
+    "id": "mplus1code",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/mplus1code/OFL.txt",
+        "hash": "04971e3fcee60b247395150d93b3616f6a0b092572332c96187b472976553abc",
+        "size": 4387
+      },
+      {
+        "file": "MPLUS1Code[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/mplus1code/MPLUS1Code%5Bwght%5D.ttf",
+        "hash": "ff68678c5bd7e9d9d6ab6d57e4355aabe30f6b8f8bff9bd59baf6a7807dcfd36",
+        "size": 3933000
+      }
+    ]
+  },
+  {
+    "name": "Martian Mono",
+    "id": "martianmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/martianmono/OFL.txt",
+        "hash": "ddafd2c3f37ef1d83ef284ca63e159befd3820850c5e9eded14ca52eee92c256",
+        "size": 4390
+      },
+      {
+        "file": "MartianMono[wdth,wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/martianmono/MartianMono%5Bwdth%2Cwght%5D.ttf",
+        "hash": "c3467843ec1c2574b05fbcfd7147c7bfbcf63ddca8fc2bcb9d117f1bfb1b22e7",
+        "size": 148460
+      }
+    ]
+  },
+  {
+    "name": "Nanum Gothic Coding",
+    "id": "nanumgothiccoding",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/nanumgothiccoding/OFL.txt",
+        "hash": "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f",
+        "size": 4534
+      },
+      {
+        "file": "NanumGothicCoding-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/nanumgothiccoding/NanumGothicCoding-Regular.ttf",
+        "hash": "a3939976d382ec93c640c834380e56432523b38cce42e0f49514031f0236f026",
+        "size": 2315852
+      },
+      {
+        "file": "NanumGothicCoding-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/nanumgothiccoding/NanumGothicCoding-Bold.ttf",
+        "hash": "ac50d9e1a0ab656514ae0a514cb05b843127124ec755b6048d6a5c07a201d8f3",
+        "size": 2246168
+      }
+    ]
+  },
+  {
+    "name": "Noto Sans Mono",
+    "id": "notosansmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansmono/OFL.txt",
+        "hash": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+        "size": 4396
+      },
+      {
+        "file": "NotoSansMono[wdth,wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansmono/NotoSansMono%5Bwdth%2Cwght%5D.ttf",
+        "hash": "2cb2adb378a8f574213e23df697050b83c54c27df465a2015552740b2769a081",
+        "size": 1708408
+      }
+    ]
+  },
+  {
+    "name": "Nova Mono",
+    "id": "novamono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/novamono/OFL.txt",
+        "hash": "197c3f48cff4df3d768230e0bbdbc4305d8b8b9041ea6fb5e00872af66adc5ae",
+        "size": 4271
+      },
+      {
+        "file": "NovaMono.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/novamono/NovaMono.ttf",
+        "hash": "972003afed7bf63cbc20c83f06899354ebaf006a3a9fdcd40ef228cc1df55ae9",
+        "size": 302380
+      }
+    ]
+  },
+  {
+    "name": "Overpass Mono",
+    "id": "overpassmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/overpassmono/OFL.txt",
+        "hash": "86e5ff25c701ec446d20b1a85b02ee6d36de8503a7288a4c948f5459809af1f0",
+        "size": 4392
+      },
+      {
+        "file": "OverpassMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/overpassmono/OverpassMono%5Bwght%5D.ttf",
+        "hash": "49f230e10251608f0ae1a2ce46be768d7b9ddcbe5cdca2e9f6b762fcbce1ae4f",
+        "size": 258800
+      }
+    ]
+  },
+  {
+    "name": "Oxygen Mono",
+    "id": "oxygenmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/oxygenmono/OFL.txt",
+        "hash": "1e20933206ca06421c7c378184da5476d195314cf4bcda2bf122cd45d69a956e",
+        "size": 4398
+      },
+      {
+        "file": "OxygenMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/oxygenmono/OxygenMono-Regular.ttf",
+        "hash": "dcc671da93f7fc31f2e7a4a7c058c815c1eaec6a3d27792e18edff4d3bf539f0",
+        "size": 68940
+      }
+    ]
+  },
+  {
+    "name": "PT Mono",
+    "id": "ptmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ptmono/OFL.txt",
+        "hash": "511125dc85198375795fdbc109d088654d3b7f9dbd3ccb7bf93d844aef0b153c",
+        "size": 4448
+      },
+      {
+        "file": "PTM55FT.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ptmono/PTM55FT.ttf",
+        "hash": "cbe732b3b8fd211fd986ebdfc9b870ddeca4faab0bb5425fc509b37f9b4ac804",
+        "size": 185912
+      }
+    ]
+  },
+  {
+    "name": "Press Start 2P",
+    "id": "pressstart2p",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pressstart2p/OFL.txt",
+        "hash": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0",
+        "size": 4413
+      },
+      {
+        "file": "PressStart2P-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/pressstart2p/PressStart2P-Regular.ttf",
+        "hash": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d",
+        "size": 118204
+      }
+    ]
+  },
+  {
+    "name": "Red Hat Mono",
+    "id": "redhatmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/redhatmono/OFL.txt",
+        "hash": "435fbfb7e66988b2a06686a4cb966faec733f35d8fe100a1601573c27f3e0bb8",
+        "size": 4394
+      },
+      {
+        "file": "RedHatMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/redhatmono/RedHatMono%5Bwght%5D.ttf",
+        "hash": "253377ac29ccce89cb1b5fb297c69812ffe993b0c436322b3656323ff30fd14f",
+        "size": 68356
+      },
+      {
+        "file": "RedHatMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/redhatmono/RedHatMono-Italic%5Bwght%5D.ttf",
+        "hash": "bdb184e308ec6dfb2790a5ec6a0b1aceb2aca32b95db447873451934eb3517b7",
+        "size": 71768
+      }
+    ]
+  },
+  {
+    "name": "Reddit Mono",
+    "id": "redditmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/redditmono/OFL.txt",
+        "hash": "4171b1a645795c28c2c8e90711742f6d61fc757ebe9f2017b9eddc03b39dcf69",
+        "size": 4879
+      },
+      {
+        "file": "RedditMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/redditmono/RedditMono%5Bwght%5D.ttf",
+        "hash": "5b092e066eb178a4450a5cb53469015468ec33e19716a4cbf9257eaf1e5a10c2",
+        "size": 203908
+      }
+    ]
+  },
+  {
+    "name": "Roboto Mono",
+    "id": "robotomono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/robotomono/OFL.txt",
+        "hash": "50ab8dd54680d3473f649c9db86fece88434d097c7834475c1c72d2f8c429215",
+        "size": 4395
+      },
+      {
+        "file": "RobotoMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/robotomono/RobotoMono%5Bwght%5D.ttf",
+        "hash": "66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b",
+        "size": 183700
+      },
+      {
+        "file": "RobotoMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/robotomono/RobotoMono-Italic%5Bwght%5D.ttf",
+        "hash": "49ac343bb7b070071e53f0a8a501d68d140ed98ebd0a43b6b8fb96cf22f09ff7",
+        "size": 196792
+      }
+    ]
+  },
+  {
+    "name": "Share Tech Mono",
+    "id": "sharetechmono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sharetechmono/OFL.txt",
+        "hash": "9d96f445b6e9c701428811d0177f894874f8d6f07ecc30d568c506542368f3ff",
+        "size": 4429
+      },
+      {
+        "file": "ShareTechMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sharetechmono/ShareTechMono-Regular.ttf",
+        "hash": "9ceab1f87414829af259c0f537573ae03ef7dd3147c0b27a36a1a0beb6732677",
+        "size": 43272
+      }
+    ]
+  },
+  {
+    "name": "Sometype Mono",
+    "id": "sometypemono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sometypemono/OFL.txt",
+        "hash": "495a16e8214dd38dec1b569224d3a740c8f646336877794c492638e3172e8e9c",
+        "size": 4400
+      },
+      {
+        "file": "SometypeMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sometypemono/SometypeMono%5Bwght%5D.ttf",
+        "hash": "4095fd328c988392fb00ab867134e69beff0fc16de66ecdd9e7e232c16f16f25",
+        "size": 64308
+      },
+      {
+        "file": "SometypeMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sometypemono/SometypeMono-Italic%5Bwght%5D.ttf",
+        "hash": "c1f25acdc7125e74e3f5bce7bda0d5053553c7a574513ecd2247ca30e5170bb3",
+        "size": 65968
+      }
+    ]
+  },
+  {
+    "name": "Sono",
+    "id": "sono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sono/OFL.txt",
+        "hash": "19d06d19f1720e1873105ce859318099f1a5322361007ce8f5a2b48463c33ad7",
+        "size": 4377
+      },
+      {
+        "file": "Sono[MONO,wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sono/Sono%5BMONO%2Cwght%5D.ttf",
+        "hash": "247ca641ca7066e3addc8081d89613c06a79e4276cd4f2164d07a6493530010f",
+        "size": 154620
+      }
+    ]
+  },
+  {
+    "name": "Source Code Pro",
+    "id": "sourcecodepro",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sourcecodepro/OFL.txt",
+        "hash": "cb30d3086a8b3ce0b9e3690bf48d6620402b61160bc658076f95180ccd9e9dae",
+        "size": 4622
+      },
+      {
+        "file": "SourceCodePro[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf",
+        "hash": "b400fc584e10aff25d0e775ce181b4fc1c5ea1b5dc37b81aeb2084375b945790",
+        "size": 212340
+      },
+      {
+        "file": "SourceCodePro-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sourcecodepro/SourceCodePro-Italic%5Bwght%5D.ttf",
+        "hash": "6db77d25aa7b30eff449305b5c998e475694c74d398421127ea5a60f536413cd",
+        "size": 174852
+      }
+    ]
+  },
+  {
+    "name": "Space Mono",
+    "id": "spacemono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/spacemono/OFL.txt",
+        "hash": "8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f",
+        "size": 4392
+      },
+      {
+        "file": "SpaceMono-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/spacemono/SpaceMono-Regular.ttf",
+        "hash": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18",
+        "size": 99356
+      },
+      {
+        "file": "SpaceMono-Italic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/spacemono/SpaceMono-Italic.ttf",
+        "hash": "eca264c8690a91fe837d19a6badf2d88961610c4c8aafcb196526192a9f258c5",
+        "size": 121396
+      },
+      {
+        "file": "SpaceMono-Bold.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/spacemono/SpaceMono-Bold.ttf",
+        "hash": "405e73d41afb7e5906efce206a326af5c956f38e255f35421c260e861e599c59",
+        "size": 98232
+      },
+      {
+        "file": "SpaceMono-BoldItalic.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/spacemono/SpaceMono-BoldItalic.ttf",
+        "hash": "cdcc95eddee312879a9728494e595f591cb159f3f276d79bc58673dec7e57138",
+        "size": 111904
+      }
+    ]
+  },
+  {
+    "name": "VT323",
+    "id": "vt323",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/vt323/OFL.txt",
+        "hash": "27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298",
+        "size": 4367
+      },
+      {
+        "file": "VT323-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/vt323/VT323-Regular.ttf",
+        "hash": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
+        "size": 153116
+      }
+    ]
+  },
+  {
+    "name": "Victor Mono",
+    "id": "victormono",
+    "files": [
+      {
+        "file": "OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/victormono/OFL.txt",
+        "hash": "493589852331b4ea83f1d6b0cbdc157b002ffdb995cf2429acf0c9863bc8f3df",
+        "size": 4395
+      },
+      {
+        "file": "VictorMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/victormono/VictorMono%5Bwght%5D.ttf",
+        "hash": "6fab3abe37b456f56d180987e04a3a0c326bace2cb825bc638b6be1eb03edf8f",
+        "size": 194312
+      },
+      {
+        "file": "VictorMono-Italic[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/victormono/VictorMono-Italic%5Bwght%5D.ttf",
+        "hash": "e393afee873d56e052c10bdfcbf67053c429895bd73a4f8e59100a09ffb9d8ec",
+        "size": 242872
+      }
+    ]
+  }
+]

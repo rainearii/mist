@@ -1,0 +1,2612 @@
+{
+  "revision": "f2715c28a05324840d8a300457d0f4cc395e4d9e",
+  "items": [
+    {
+      "file": "AbandonedRealms -  Gui Add-on - Tick, affects and map.mpackage",
+      "version": "1",
+      "sha256": "01ee527e2c78ed59176dee08d2f571bb53573bee4fe525c520d64d15b67d0e25",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AchaeaBeckon.mpackage",
+      "version": "0.2.3",
+      "sha256": "549a9d401cab7b2651f127bf6cad0d14189d5dde83c09de400df2171283b85fb",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AchaeaChatTabs.mpackage",
+      "version": "1.3.3",
+      "sha256": "521ab47b1116b335b4c2ad185ed233881f65f0797931c0d654b922dcb358b859",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AchaeaHidden.mpackage",
+      "version": "0.4.2",
+      "sha256": "386ea0842d945ec4f1ac8d57e98331c5a36975f84a1c8d953ddffdea200e3912",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AchaeaRestock.mpackage",
+      "version": "0.3.2",
+      "sha256": "c480201127e87233787c52a907746549570f4f9013ff8e2f10290b12c9397740",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AchaeaTalismans.mpackage",
+      "version": "0.4.6",
+      "sha256": "06b6741824189cb206c07f0126c526fa73b78b10924c5f3e246713b96e697b92",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Achaean System.mpackage",
+      "version": "2.0.183",
+      "sha256": "9f8565f5dc2ce1e4b24e34db18f43be80b2782d877850200ccfb7484b5dd17a4",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "Achaean Time Tracker.mpackage",
+      "version": "v1.00.07",
+      "sha256": "cfbbb4d86fa8c296eecf96634ddf5ebb9bebc5f837179190635d56e8080c60e7",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Afflet.mpackage",
+      "version": "1.0.0",
+      "sha256": "7f1eb39d8dc366ead8b62218c97948f2a174869d5975332b13910a62946da8bb",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Ansalon_Mudlet_Mapper_1.0.4.mpackage",
+      "version": "1.0.4",
+      "sha256": "abbd65b9734fd01b8220d61e367ab97ce2419c705af04b7cf0c40ae56659f363",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Apocalypse6GUI.mpackage",
+      "version": "1",
+      "sha256": "b4646aff2d798bcae2c2b85f52a92aa2959bcee01d1209a5855db54f72db2da8",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ApocalypseMudletGUI.mpackage",
+      "version": "1",
+      "sha256": "99320818a819b2d46a699c1d0db033c98efb9009692f077b4c98ebfad6e0d70d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ArkadiaInstaller.mpackage",
+      "version": "1.0.0",
+      "sha256": "56620c81c7c6449c395a339c85c9a1becb4d1fcce39ddc9b642a33f9bed4def4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "AutoWalkVisualizer.mpackage",
+      "version": "1.0.0",
+      "sha256": "129c1bc823116093cb129d17dfb7d4bbda3e6b81eab631262cc8188795210dd2",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "BatMap.mpackage",
+      "version": "1.0.2",
+      "sha256": "580888f424e8f738079476a3501829cd7df8a921a592598ce2709cba9286d775",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "BatSpells.mpackage",
+      "version": "1.0.0",
+      "sha256": "5bcc173273f1ff9f029c79460986f32d9fe8ca484c08c4c3f17c39064029f58e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "BestiaryV2.mpackage",
+      "version": "3",
+      "sha256": "1423083ed70f3ac2c3b95872697df01adab34807983b6a12716e5ee3d9f4b4ab",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "CK.mpackage",
+      "version": "25.01.27",
+      "sha256": "c964b88d5ae72a68241675a0c64e5a23589bed65dba68cc05e5c1dc5405105d0",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "Caffeine.mpackage",
+      "version": "1.7.0",
+      "sha256": "1b3557dd691ca1303561b4880b5457d9111b280fa2f7febb65d6ebabbe270d87",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Carto.mpackage",
+      "version": "1.5.0",
+      "sha256": "080be5d49cdaad3e1825547c8400a3324bb3d7e648b629eaef8dfdbf3ad8e1df",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ChannelHistory.mpackage",
+      "version": "1.0.0",
+      "sha256": "66d3c00db240283d57e6ac60ed88b2ab5db72edc69fef46556f271da223b7f88",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Chatter.mpackage",
+      "version": "2.5.0",
+      "sha256": "bd56d1e0af2588f278b11af4f5597555474ffd19ae701e10fb142f662430bdd3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Clicker.mpackage",
+      "version": "2.0.4",
+      "sha256": "3b49e2f2a4b6da4fe11a74d292af340ed6b90b20091d8b5582059ff20621ec64",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Clicklet.mpackage",
+      "version": "1.0.0",
+      "sha256": "b96f8d33e6f1365ba9431ed3fa139e1cc921c705228469631a8890b621595ba3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Color copy with mouse for AE Reboot.mpackage",
+      "version": "1",
+      "sha256": "8cccdaf92115c63d3fdf13e8599683cc87f9ebbd162496373069c4c28167ce7e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Conjuration.mpackage",
+      "version": "1",
+      "sha256": "17804057f6f96f0cb60564b0ebdaeb80d198df3235c19dc9c61fb953034321e6",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Copier.mpackage",
+      "version": "2.0.1",
+      "sha256": "1d238edfb87c58425fd4e2527f6f90ad9d2b043da1b2296840c48995c5a237c9",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Crisol.mpackage",
+      "version": "1.5",
+      "sha256": "b2bcfd17b6e4b6aa4f1840dda2b138628ddfc9b2a915123e33c950c807129d74",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "DSL PNP 4.mpackage",
+      "version": "1",
+      "sha256": "bd0a3b4211c2de5cd7dd31fd9d70c167868655d0ad40e415ee18bdc6eb36a734",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "DarkMistsCompanion.mpackage",
+      "version": "1.6.2",
+      "sha256": "b89d37adeca3d5d1880b06638564303b11eb551926a4395aac06353c78a50180",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "EMCOChat.mpackage",
+      "version": "2.9.0",
+      "sha256": "d139ae466aeb2e554d8d3da719dbb5d1cdf40b694bfd4343e1eb0dc0e52adf86",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Edge of Midnight.mpackage",
+      "version": "0.5",
+      "sha256": "b69e9740f25ef03062e80c1bfea10507934560504732df97f82e6d49f2eca1fc",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Emojis.mpackage",
+      "version": "1.7",
+      "sha256": "5179f987ba79d0974f472c96c85fe0c52cf896ad4089795020e7ab78d8ad8ae8",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ErionMud-UI.mpackage",
+      "version": "1.3",
+      "sha256": "4118ad921b0c70ff816d8b74fed368737740b50531c436bc9f45de2cb0599602",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ErionUI 1.0.mpackage",
+      "version": "1.0",
+      "sha256": "2f65c4c72c1403ea02ca690e23c92503f7ac9a44cf99326c431a6e1259916829",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Explorer.mpackage",
+      "version": "1.4.3",
+      "sha256": "7e3fef6d73ff45d31441dbd7c0ef3ffd5f505b1c426380ead21a1e50ce09acfe",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "FaeCalc v1.00.mpackage",
+      "version": "1.00",
+      "sha256": "3db20057a4681277969fa144bf422dd39c688103780cfbe802630dabe321466f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "GUIFlex.mpackage",
+      "version": "1.2",
+      "sha256": "f44c863b8530ec5298d08d94c6fcf3e3d8614de7074f3a7a9457010ebcb31d41",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Haven Colour Copy.mpackage",
+      "version": "1",
+      "sha256": "d995642fd633f240c66312ac6ba428036bcab52c5572907cb0aefdb64c2a12ec",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "HelpBrowsinator.mpackage",
+      "version": "1.0.1",
+      "sha256": "70518ea0dba9b9e1140f99a63c0bab8825e0cd05031361221c3f78deb8c4fb5e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Highlighter.mpackage",
+      "version": "1.7.0",
+      "sha256": "a4a4fe931f331a95db740c265c113f9469da79bd395061fce9609b592bd6ef3d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Icesus.mpackage",
+      "version": "1.0.3",
+      "sha256": "82bbfd654ebfe301ffb9ca3f9813707b5d9b12f40f30a30f273841a2a98db920",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Ishar.mpackage",
+      "version": "1.17.0",
+      "sha256": "225fc1e4c4915d1317522227a6f8b3baa85a81ed509956fdbfa330dee966f23c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "LichConnect.mpackage",
+      "version": "2.0",
+      "sha256": "302bd573b6e69545977cfe8f9e5786ec78d3d730aa9afd23caf777fe5de3453f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "LusterniaChatTabs.mpackage",
+      "version": "2.1.0",
+      "sha256": "82698598d09db49c5ad277bd299b2fb59d6072956d21385e4b28b36b0362c769",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MCVP.mpackage",
+      "version": "2.1.0",
+      "sha256": "04943a34293a896f4c3f9728dc4d3d536ed91f708adefe8795f775053a7c8a3f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MDK.mpackage",
+      "version": "2.10.0",
+      "sha256": "8feba03cd1f2adc5e09d60c024601c30b8e746a8096bc243a029553884cd8c75",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MMChat.mpackage",
+      "version": "1.1.0",
+      "sha256": "e6fac59cd35eee1078231d32727b9152abde91c1797941cc43a5dfd33453ac8b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MUDKIP_Mud2.mpackage",
+      "version": "1.3.7",
+      "sha256": "cdb8c81e6b824d420294452335796df92f7447543cc0e51f1924f6da3365e213",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MapRebalance.mpackage",
+      "version": "1.7.1",
+      "sha256": "81492ff302cd38b03f1e7ca0c0de83d180d0b777cd31d83fc52099e18be6aa15",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MedTrade.mpackage",
+      "version": "1.0.1",
+      "sha256": "ca4f0ceb87da9e6906d590becd7960dc211f8217335920cc6c2eccccd4ca5886",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MedUI.mpackage",
+      "version": "2.1.0",
+      "sha256": "2dc48ac4b16541c298230e996e2c18082b48942f9a7f54557b89f032c0277e22",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Mejevsavelnel Database (Aetolia).mpackage",
+      "version": "1.0",
+      "sha256": "5472fa477fba55d73ed93c813f636c7fa159073d582d12e1c1c16a82911b5b01",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MoralDecay-GUI.mpackage",
+      "version": "1.0.10",
+      "sha256": "a1ab477c179cb2de53d19b62a4dd8cebbfb8e3c0d18276d46f344b620abed1fa",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Muddler.mpackage",
+      "version": "1.0.2",
+      "sha256": "a0fd1100b96ca94838b2020ac8653bea33e63a0710a94d6940d4d717916b7bb6",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Muddy.mpackage",
+      "version": "1.1.2",
+      "sha256": "0b6dc774a4b8e997ae5030219b458cc3628c8f257fd595f5a3950d6895249100",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MudletBusted.mpackage",
+      "version": "2.0.0",
+      "sha256": "be8e967345d6aec1ed7871b0fe7c0b04d3cde32ebc1c4d2f8fcd1663aff71e6f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MudletWTTR.mpackage",
+      "version": "1.0.0",
+      "sha256": "1bf18ef77c2ec88211b3577ead2159b5ed3d1cfb1c9a9f32a1e432fd7e227367",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MultiBot Core v1.02.mpackage",
+      "version": "1.02",
+      "sha256": "47af7cccbc21d367b67a6310881b44f1e958a572918ee6437cc9bed81919eade",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MultiBot Core v1.11.mpackage",
+      "version": "1.11",
+      "sha256": "a37bacfc142230191464593ca632e5a7cebe2cabcf347977e9415ca835a0ea80",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "MumeSpellTimers.mpackage",
+      "version": "1.1.2",
+      "sha256": "7a42abbb0ada2947438aa78044331b045455a5fb70ee8d3fb0099a106523adb6",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Muxlet.mpackage",
+      "version": "2.5.0",
+      "sha256": "e93f38a67a346a3c184f78424b9f71d3478944712fb9c966f649c0cd4ee67978",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Myhaven browser.mpackage",
+      "version": "1",
+      "sha256": "551b94a1c5672f7964db56024a23ac447511d611fd2fcb8db49856fbcc917aa8",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "NumPad.mpackage",
+      "version": "1",
+      "sha256": "074c0bca3536efe124c0307f2b8fe129c72fb1efc29f7a69db9bbe3aeab3f2dd",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Orblet.mpackage",
+      "version": "1.0.0",
+      "sha256": "8efa8da8dd8022f5c0467913c837956d68d0108694faa4862915ac13236fca2a",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "PRS.mpackage",
+      "version": "1.8.0",
+      "sha256": "19048eb8bd8c7f8b1d14d47ab95173812702d1c0ac25f9e9e0311048903158af",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "PasteAsMUSH.mpackage",
+      "version": "1.0",
+      "sha256": "28af6073b1c8e53c1c321fe4b7b4ce93d3dc10598c71f1625f2a34df75ff9185",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "PetriaMapper.mpackage",
+      "version": "2.24",
+      "sha256": "133329c97034a342f19a3d21a7778d3a325cd0a068fdbd7978bf59d3033818d0",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ProfileWindow.mpackage",
+      "version": "1.0.0",
+      "sha256": "77a555dc0301c959ee2b334ff7bec7a69fa6c80773f8aeaa1335e183925a4474",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ProgressDisplayinator.mpackage",
+      "version": "1.0.0",
+      "sha256": "b4dbb7e7e464a8f3d16741ee1b15391e57aece5e2800d1a3ebf58742f419f656",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "QuickOutput.mpackage",
+      "version": "1.0.0",
+      "sha256": "8307ccf8eacaac68a89c867523b3ccfa36308efe92e41f18f5f3f1dcbf6dd81c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "REPLet.mpackage",
+      "version": "1.1.1",
+      "sha256": "b80dcd0ec80ad8d23bde931ed2b1126a17b7cad34a51d52b782b777a1be5ab0f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ROTD_GUI.mpackage",
+      "version": "2.505112026",
+      "sha256": "3a596ab7711d59b38ff5e36bf953827bf42ecfc232ba8ad3e5319e9e1f9da5be",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Recoginator.mpackage",
+      "version": "1.0.0",
+      "sha256": "9b07dff7ccf23c59fe723ecf41cc0ed63ccb6b327c4b32fbf012e6ceeda0419b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Repeater.mpackage",
+      "version": "2.0.2",
+      "sha256": "d4b61caf1a263b47fddca46576ba8997d4ecc8c5ddcb552227fbd3593770baf4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "RetroBootstrap.mpackage",
+      "version": "1",
+      "sha256": "415a1cdaa4d5841ffc0d59876e171aad54740e52380151472ec0536830e1ad30",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "RoMMapper.mpackage",
+      "version": "1.1.8",
+      "sha256": "8185d0f97e7e0acbf5d2b2eea62cf26ffccc582638e071c01a756b55e40ffec0",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "STT.mpackage",
+      "version": "1.6.2",
+      "sha256": "cf5aebdf0797744d34cd3ea6aee6eb854acff60d1ec2a4cd1578595ac34bd421",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Sampler.mpackage",
+      "version": "0.1.0",
+      "sha256": "b0663f6d22afc1d2c1809b331d5e567eb6af46c97f78eac228f0adbd4517d59a",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ShipDB.mpackage",
+      "version": "1.0.7",
+      "sha256": "c2a7f7360590c8a78f8952bef4b34daabb473126ccc1a5e64ac6cee75c28f0f6",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "SpeedWalk.mpackage",
+      "version": "1.0.0",
+      "sha256": "f3b908dd078b49e7f7ab674b903f90f11b22c8a03e963d35db16666132e6d3df",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Standard-Keypad-Keymap.mpackage",
+      "version": "1",
+      "sha256": "665ec1f940c1c1de959d22e94ccdf044603a3561ca83311c677f0f94f37139c3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Stressinator.mpackage",
+      "version": "2.0.1",
+      "sha256": "6932b18e6d782a9888b1dadf2c3b3dc52ef0475fdabcf20a7f1c5fb37ce4e8da",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "SunderBashpathinator.mpackage",
+      "version": "1.1.0",
+      "sha256": "4ba6afcd505f38628d21ab5b92d072e169228d8c1b1e591e405a465e0b0fad90",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Sunder_Dashboard.mpackage",
+      "version": "1.2.0",
+      "sha256": "fb2e816788e17ca5f9dfebffbfec298cdd9a047b7bbea20e9cafb6b67723aa69",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "SvgLabelsDemo.mpackage",
+      "version": "1.0",
+      "sha256": "c9edf665c0053039ffe0301f9198cce7d80387d4def79b72e80d68d182ee789c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "TelegramConnector.mpackage",
+      "version": "1",
+      "sha256": "5a5a1924f8cf58c442f3c9f334336c462128b560f38481e47251752a682cb8e2",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ThreshBuff.mpackage",
+      "version": "2.2.0",
+      "sha256": "8da12e3019edac8964f5e83d55585c6a024bcfd11dcce4f6e213ae92819b15bc",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ThreshColourPercent.mpackage",
+      "version": "3.0.3",
+      "sha256": "c53da2c94e9d33881eff624af0a7508e1857f756e7e0b19eb3d1c496838c3a15",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ThresholdUI.mpackage",
+      "version": "4.6.1",
+      "sha256": "baf2553918029833f4779d4056ae5e591254cf613add6595054b521e0a9be725",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-butterfly-counter.mpackage",
+      "version": "1",
+      "sha256": "3b689d42ddfe6e117a28746c24d84d0deaf2e2374a3625f8099ccef6a95d2e90",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-crit-counter.mpackage",
+      "version": "1",
+      "sha256": "e4693ab29845cfe7a098b9ff61897ff96ad76b532e1e174cb2cebd6db2a78ded",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-experience-script.mpackage",
+      "version": "1",
+      "sha256": "8b34869030bda0999d7be1e2bd8d2b0b0b8f655593e73764e633245e6f0187aa",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-fancy-gui.mpackage",
+      "version": "1",
+      "sha256": "7bd47d63854ffe196abb18728f0e8df36ffdc46839a20cfdfeec437767841a0d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-gag-smileys-from-weed.mpackage",
+      "version": "1",
+      "sha256": "357bac8c5266621626b27042310f6f3c6f734ffe398befddf99f6353ca467e3f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-inventory-organizer.mpackage",
+      "version": "1",
+      "sha256": "f2ef7a504bec12feb0eae4840a62da0575adea9b38d946bb7bb7e33bfa334cdb",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-iron-realms-map-downloader.mpackage",
+      "version": "1",
+      "sha256": "301dbadf1f854c449da0c659433f4792a797de273d43bc67747383910eb8a38b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-mapper-capture-window.mpackage",
+      "version": "1",
+      "sha256": "14bf18072f0c1b8db5c47fb124c43ee2a439bb7d27206a802fffccb1688856dc",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-offer-all-script.mpackage",
+      "version": "1",
+      "sha256": "9cf340f01df017462ebc2bbc4ab954be9aafc704159a23db8fa0d9635be6bfd4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-rat-counter.mpackage",
+      "version": "1",
+      "sha256": "3ae190a718d516b519476bc20a2218f3c0e1507a5c9cc6ed261482a2cfcddf3e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-room-tracking.mpackage",
+      "version": "1",
+      "sha256": "08d9b1e766e8fd07147df069282331d1c24500d1fea95a76858088b1c868c32c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-roulette-counter.mpackage",
+      "version": "1",
+      "sha256": "5348350725be0917a4e170ddd9d3d8f29a82d8a0426dc55a28d8ce716745aa06",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-shard-counter.mpackage",
+      "version": "1",
+      "sha256": "feef3285b619654766c71fdcd9e302e487bb385b6efb5fedd9e7d8d0cbc72cba",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-subdivisions-data-collecter.mpackage",
+      "version": "1",
+      "sha256": "db53f2931ef25bf36b45ad7aaf76cad2a5372c1b5a5433ea6d79633caaa6431b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-svo-inkmiller.mpackage",
+      "version": "1",
+      "sha256": "2bc0f91e1ac63dc5e6ac9576dba6857acbd0a62a6d146f877c0b41a1049fd838",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-svo-tarot-inscribing-script.mpackage",
+      "version": "1",
+      "sha256": "50c2a01e5b788db6431c68d9ae6ea98ceb0082496b205f2dc8496df32225d638",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-travel-script.mpackage",
+      "version": "1",
+      "sha256": "a16d3b579f7764eb55a28e9fac8d45477a386ecc52998b4fabf4a97bd356f2a3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaea-vodun-fashion-counter.mpackage",
+      "version": "1",
+      "sha256": "19918ee2a2a2f2256f9562569a18da2baf7b4ae83c5b70f4c8e45b5774ad8629",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "achaean-rewear-script.mpackage",
+      "version": "1",
+      "sha256": "de8aafe02e8b626737ee3de097e3683daf3882d5f9d8a2f341f3d648b5207b21",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "adjustable-tabwindows.mpackage",
+      "version": "1",
+      "sha256": "f2646630992ceaee0e42dc52673b9aaa403234cadec8be9e9ce232c2f2065fc7",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "agnosticDB.mpackage",
+      "version": "1.0.2",
+      "sha256": "e28b20a6af3b471988cbfc2414a9f80b9efed297a06645a76d41fca61ca8add7",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "akayan-geyser-scripts.mpackage",
+      "version": "1",
+      "sha256": "d2a578e747a28e860ee1b68b1b6a2bec42a18501381369b1726f43c04adde504",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "akayan-gui-creator.mpackage",
+      "version": "1",
+      "sha256": "4683ecd7133a1cb0e8a5801a84150fc0fdde73ae7eff025c684ab6524003668a",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "akayan-ui.mpackage",
+      "version": "1",
+      "sha256": "f08347030df031766bad75fd85e5b2e789aa1af64519bfeda02810d0a6158699",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "alchemy-transmuter-for-svo-achaea.mpackage",
+      "version": "1",
+      "sha256": "3918b8755e3b84c0d329ea50cb6d72acdb1a706b69e98f214cf12b93e8a0b858",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "alertness-parsing-gmcp.mpackage",
+      "version": "1",
+      "sha256": "caebcf44de877099066eecc3f529ea4bca03d1e22da3427f5b75db56f10e5905",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "alertness-with-mudlet-mapper-and-gmcp.mpackage",
+      "version": "1",
+      "sha256": "94dc65cdc54d62e885f55b139903089cf28a1b71c76488f2f1ec00b5e5a4837c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "aligned-copy.mpackage",
+      "version": "1",
+      "sha256": "8c414810ed2d1ddd7090291fe810752cfe05193230675474bf3c801d5c14c730",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "arkadia.mpackage",
+      "version": "4.115",
+      "sha256": "b70059faa616bfe9649c21de28b2245738106cc4c46c2f7a06eca57d4daa2fe2",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "asciiexitcompass.mpackage",
+      "version": "1",
+      "sha256": "72a6a351ac36458f78f6d3f9b0e83b89189780c8393e397af8935fe1bd060bf6",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "auto_retype.mpackage",
+      "version": "1.0.1",
+      "sha256": "ae6d37bffbc5ae56c8b5aa1750ca232e9377ea64bebb11e5a419a1025aac8a32",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "autowalker2.mpackage",
+      "version": "1",
+      "sha256": "341a943e5ce633e10f87578f6e48747794d62b3f297854f5ebe5855013e240d7",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "avatar-mud-package.mpackage",
+      "version": "1",
+      "sha256": "13df6653f2f149ddb84ba568d28576bc78bfeadb22eb7938c3f374cea0d14767",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "basic-archery-for-a-newb.mpackage",
+      "version": "1",
+      "sha256": "4781ef341f0b8e697becf53eacc72e4ecee2622be773a12d1ef5e6b3be9d77ed",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "basic-gathering_refining_cooking-package-achaea.mpackage",
+      "version": "1",
+      "sha256": "1837d693fed7418627dae1be99533c3f8ad15dbd6d7ac8f9ef8fba32e2759bd3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "basic-materia-magica-ui-and-gmcp-mapper.mpackage",
+      "version": "1",
+      "sha256": "d80e44ada84a9b3d0d864e300538afc8fadc46756617c9c6868beff36b185793",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "bfind-scroll-buffer-find.mpackage",
+      "version": "1",
+      "sha256": "3cbf6e5969999d23425220376e52e4e72a28e67e78623cdb9480a604b1dd01ff",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "calendar-for-achaea.mpackage",
+      "version": "1",
+      "sha256": "6afbb7e60853639ec270c275a3d2700c2edf2a01e3399b0d7cabb9b6cf1d3404",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "calendar-todo-list.mpackage",
+      "version": "1",
+      "sha256": "3db0eac6caf2669969af010a9bdc2c1c4bb8a954e3657a49fb31b13144b9ea13",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "car-animation.mpackage",
+      "version": "1",
+      "sha256": "f40968a7c58e16905f883f63e0d5332dd76506c9b760ce7d7e8469468baba0ae",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "cleftofdimensions.mpackage",
+      "version": "16",
+      "sha256": "33945ef79a8dcd84a3e9f709e4df067440f14f447fc35d2f08688ee186ee921f",
+      "required": [
+        "inspect",
+        "module"
+      ]
+    },
+    {
+      "file": "clickable-urls.mpackage",
+      "version": "1",
+      "sha256": "a15dce8de7b703e6f5dd6d1925935586a7267ba235b6aa26ef6158129a65ef12",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "clientside-mxp-demo-scripts.mpackage",
+      "version": "1",
+      "sha256": "91a1c375e940e73eec37818c6cbb278b6ab38b29dd500f90bb42265973b604ae",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "cmud-map-importer.mpackage",
+      "version": "1",
+      "sha256": "e49dfbc36521cc72105201ac573689c305fbcc9c8c56f8d3033a2e45058e75bd",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "coding-minipackage.mpackage",
+      "version": "1",
+      "sha256": "62da85db35c8583a522accbb5a1c21d52b14b2fbac72eb3f52c5e809d521d91e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "cofudlet.mpackage",
+      "version": "1.0.30",
+      "sha256": "b9b41694610482fc13220d0d50a2d1c3dcd7ddb69fc8d7ea430590df860f25fa",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "command-line-api.mpackage",
+      "version": "1.1",
+      "sha256": "f791df0ff1635e7ed1ad1244e42911518a2780a39a0f39afa4601ed35ae74f20",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "convert-arbitrary-string-to-color-consistently.mpackage",
+      "version": "1",
+      "sha256": "aadb061eb4a8b2baad3454af38f3cb603e55fdce7c924158ae6dd82e2b861b92",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "convertToUserWindow.mpackage",
+      "version": "1",
+      "sha256": "1b1ebf18260c245a8d6d82a06c868a671d40bd03aea66d191d0cbee856b9df2a",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "copyToAda.mpackage",
+      "version": "1.0.0",
+      "sha256": "380928889773062880ab4b51b8c2985fd3713abc14e8afe8d06636730616dbc1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "copyWithoutNewlines.mpackage",
+      "version": "1.0.0",
+      "sha256": "39e59cb14add857d0dcde0bc30b12b316769f88eca1746419c58cb5cc437c413",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "cpc.mpackage",
+      "version": "1",
+      "sha256": "43882927b3af61bcf21087c48940d974cf6559f5fe37152e41bb65b40de51df9",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "cron-daemon.mpackage",
+      "version": "2",
+      "sha256": "a4b015043cec01708b4a1554bcf72af8f6726c5dad2ea2808d925a4c3701d30b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "cssman.mpackage",
+      "version": "1",
+      "sha256": "46987215844441f8efcdccecf64181334beadad9b9de5bf45f8ac8764be3e108",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "custom-mudlet-speedwalking-package.mpackage",
+      "version": "1",
+      "sha256": "e617bceba5f029c4fd89b06155121340d2ce8356353461cd438eff465d2b5ea4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "dark-theme-for-mudlet.mpackage",
+      "version": "1",
+      "sha256": "ba994b562ef2cc7fcbd8d7c5bb71fa1b631c8a73f907d51f65ed20c89fa3895e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "darmirs-speech-type-package.mpackage",
+      "version": "1",
+      "sha256": "480a454d8f042aa8968d3b93c9896a810932feeabb1ca826e123338de6a42665",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "dartmudlet-1.11.1.zip",
+      "version": "1.11.1",
+      "sha256": "34b8035c732105112123e2f2ee272e298920e724f69dfeb35574559856ce6a35",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ddesc_window.mpackage",
+      "version": "1",
+      "sha256": "5fa357db6747502b2ec974aceeb5c77417d3d22e010db2646d4610e38150df87",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "define-english-word-plugin.mpackage",
+      "version": "1",
+      "sha256": "3f042a52cb7580b9169b2cda4fa6216d38ce221c089f52b3111e8a78348809e2",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "delay-scrolling.mpackage",
+      "version": "1.1",
+      "sha256": "a682a2225ffd7014eb603ea653da5b1e1cc18aa5f9c885eb3ca5079e6b34c2b3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "deleteOldProfiles.mpackage",
+      "version": "5",
+      "sha256": "4fdb8a3eeed9c9dd87fdd811eb3890ad4b42de0354d5a2c0b4506f3fb4c844ca",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "demonhighlighter.mpackage",
+      "version": "1.3.1",
+      "sha256": "5f269df24f0bb84a2f66e1f72c3a290caae67bcf2314e1e376e3846b1e409055",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "demonnicAutoWalker.mpackage",
+      "version": "3.5",
+      "sha256": "9c2004ad4159999b26cd3208b497a99f9a606c587544d36f2be5396993546b2d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "dice.mpackage",
+      "version": "1",
+      "sha256": "7d20a60a26737db4992860fd307f07ed35f625c809ee56f4ddbecdb7e593a9c1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "diku-prompt-handler.mpackage",
+      "version": "1",
+      "sha256": "c33accb8f68490e94d93a6767c1b92b36005da610c02850ee19533ffb88813cd",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "discworldquowmaps.mpackage",
+      "version": "1.2",
+      "sha256": "2e8a3cf5fa24f69ee5d08bfb44a6776d46093f2d4375476bb0ecd7694d013581",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "dpstest.mpackage",
+      "version": "0.3.0",
+      "sha256": "fc8bd1f0a7c1b956ae6b9e5a7cbcc7dcf2785bbee3359b27721553302cedae05",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "earthshaker-aetolian-curing-system.mpackage",
+      "version": "1",
+      "sha256": "eab42bf6dae4dbcc0b879fbab6ef42f2d976d7e6876557bc3b0908c3b2dbee4e",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "echo.mpackage",
+      "version": "2",
+      "sha256": "0ed20939ff5620efcf7940c950a4f93d158e6853613e8f7d874b27c5c6cd3486",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "elist-and-vlist-summary-for-achaea.mpackage",
+      "version": "1",
+      "sha256": "61091137f6c5a9cd1f3c83a628354e473d491a62637f4076db3d0b2400c433e9",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "enable-accessibility.mpackage",
+      "version": "4",
+      "sha256": "a53704b8f97223cf8f8752d08d10c6345e82021b15eb7cad2a7c25e63e911fe2",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "enemy-highlighter.mpackage",
+      "version": "1",
+      "sha256": "f4e80bca2f939a8a70e21e9e1c1fd4cb0a0fd068105da3235e23edc834bc350c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "exchange-walker-live-3.0.0-live.mpackage",
+      "version": "3.0.1-live",
+      "sha256": "a677a275f12d6a6f7555d2f2ede03e2c3147ecfa58cf59482785eea9357b291f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "f2ce-tools.mpackage",
+      "version": "3.4.0",
+      "sha256": "973fa00a4366b2ad917bcc13931b9ad135daba8b79e7ba3dc58df7f9f0b39652",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "favmenu.mpackage",
+      "version": "1",
+      "sha256": "50363531917dae1c9155ea21d5b481c518b2c2f01ede1c1de302b36311c108c4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "fed2ui.mpackage",
+      "version": "3",
+      "sha256": "c5b28067af279fb622e86b2d1dd7a4d86c0d90cc81e2cc17f91b20175519ba67",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "figinator.mpackage",
+      "version": "1.2.0",
+      "sha256": "6700dcb2008a06cffd630216fc93725e3bfdb703f106af1f34116a43011baf26",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "find-alias.mpackage",
+      "version": "1",
+      "sha256": "fb17b953dee295eeb9bc0e092170a73413c1bb8348ed7aef75210ab1537ef890",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "find-rgb-color-of-mud-text.mpackage",
+      "version": "1",
+      "sha256": "03595c7b5d7291fd4243f37941b20c40e1c36f73307cf3f488d95779beb80894",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "fishing.mpackage",
+      "version": "1",
+      "sha256": "58a2a00b22f871824a1ad940b997fae2de61ec75ac0353e243ffe0300e1b134e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "fix-backspaces-in-mud-output.mpackage",
+      "version": "1",
+      "sha256": "5ad77a881e73782d5cbb9bd2e0b1b27d9fc3fddd703429828c8c06e275084a66",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "fix-tabs.mpackage",
+      "version": "1",
+      "sha256": "89e9162f6aa80a6099b4122e6c95f6f462c7a410b0da9984881cf2a2bbf3356b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "generic_mapper.mpackage",
+      "version": "2.1.33",
+      "sha256": "5bce222038841dbce1450a42ad7b4edb10424d9b302a58c552606cf879db0974",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "get-wildcards-by-color.mpackage",
+      "version": "1",
+      "sha256": "6f3ad563d0b599bba9e073c06dd6526a612a9fb98dbc76af052cb4361d93e7a4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "getvalueat.mpackage",
+      "version": "1",
+      "sha256": "d6130f334e1281bb8c0560683193f3fdf63c669a62f5d2330570d11d0d31569e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "git-updater.mpackage",
+      "version": "1",
+      "sha256": "05b50192f697dc643f36293ca79c76ea66ba99bd476261cf30db97ccf0ab272a",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "gmcp-item-tracker.mpackage",
+      "version": "1",
+      "sha256": "6604103a82671c26d261beb25e7c514e8b7b210f6969d2625bd06aa5edd35cc0",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "grep.mpackage",
+      "version": "1.0.0",
+      "sha256": "f6a3aee909365ae62556313e9af0bede530d1db4c65178767f1bcbd67d5237e9",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "guages-a-collection-of-styled-progress-bars.mpackage",
+      "version": "1",
+      "sha256": "5902317ce8a194503618e4e0408f67203d73379212e7b1d297ad26a1974aa00e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "gui-drop.mpackage",
+      "version": "1",
+      "sha256": "5f24bb5175ed813a2c0503d61afc65c43ca68c589ed1e5b2aa527d34ad2621bc",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "i18n-support-for-mudlet-scripts.mpackage",
+      "version": "1",
+      "sha256": "09e74d0655634f243a410a6fdfdc498d1dd452d2a1f8cb9dcac20f70ed157d4b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "imperium_cal.mpackage",
+      "version": "1.8.32",
+      "sha256": "9fa055ae02a5d8e1288226ecc68112764713cdb72a4bcc7daed2882b18f8e88f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "import-maps-generated-by-mapexplorer.mpackage",
+      "version": "1",
+      "sha256": "7c57e90fe24a1bcec1129c19bd23273d3a23d4e1c7d89a7d9854f60bab5e4c22",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "info-here-table.mpackage",
+      "version": "1",
+      "sha256": "a9678f23b1bf527653cf82e8a3c45371abfe4a829d603cf9ffa8f299e913895e",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "inventory-lister.mpackage",
+      "version": "1",
+      "sha256": "1b46c384b1dbe91ae72c34d3137a66152bac3de98eab61d74a2009781fbf87d8",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ire-ab-plus.mpackage",
+      "version": "1",
+      "sha256": "948c223615a14bcd99bfc1efaed85c772a33ee1701a5f43deb15bb1bf58c1f25",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ire-map-display.mpackage",
+      "version": "1",
+      "sha256": "3e4702f2010224b2a69be09e3d788162f6feea2290e29725d841455c38b4cf7b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "ishtar_cal.mpackage",
+      "version": "1.8.25",
+      "sha256": "3e595b6632d0c71737a7ef3a23e521cd4289da44eeb5f12f045e986b864af10c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "keypad-keybindings.mpackage",
+      "version": "1",
+      "sha256": "e981b0b16ed50981e3264a9b6083f35f5649b761633cb8cc131de37034467d01",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "logonall_v5.8.2_ClessidraMUD.mpackage",
+      "version": "5.8.2",
+      "sha256": "bc316405ee280dd31caa620af473e3dc8f45de09294be4d68f3a2d1ab4451d52",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "luaunit-for-mudlet.mpackage",
+      "version": "1",
+      "sha256": "051c0cbdd2fae7d60fc31cdc9973f0a2afb47db77dec063de8ab1f83d23b6099",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "lusternia-auto-learner.mpackage",
+      "version": "1",
+      "sha256": "92c2e05b2e56b51e5a7aa3f0b179bbb581c9484a8eb026946d8bef792b95e4f4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "lusternia-fancy-gui.mpackage",
+      "version": "1",
+      "sha256": "ad7ad3c3c6c17582f4ad141dddaf65c15cd3d4581c4a8df08b323c3de469b5fa",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mag-mudlet-aardwolf-gui.mpackage",
+      "version": "1",
+      "sha256": "9976543d79aec251ca57112771418079377cfd4de17076ae5e1711dda6cb32cd",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mapaddons-safe-delete.mpackage",
+      "version": "1",
+      "sha256": "5ddd9bc1b3364f5d6d640912e6a611bbdeff5e881b9fed1cceaaa6f493887068",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "master-spam.mpackage",
+      "version": "1",
+      "sha256": "bf4f7d997954066825216c5ff9eafe8ea3f8e803f69d6a1f5d71df4f1f1a211c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "materia-magica-gui.mpackage",
+      "version": "1",
+      "sha256": "440f7e3a862602349353dc4d727a08470f0f30e3ff8fe516077e0a8889c59c3c",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "merentha-paths.mpackage",
+      "version": "1.1.3",
+      "sha256": "16d5b0608f67dea67de5a6605e67a362391fac5635a1df0ca2c12fe4bed08fa1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "merentha-songs.mpackage",
+      "version": "1.2.5",
+      "sha256": "4b4f7f8879d360ae263685f6d5b8273c661632b0fe2e8f2ae9368211ff29cdc3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "merentha-ui.mpackage",
+      "version": "2.9.10",
+      "sha256": "7cff4cf4f077d32dd41547698235aa3fb52368b433a09b96d2ee5b9124e00b51",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "monk-combo-script-achaea.mpackage",
+      "version": "1",
+      "sha256": "ce9e1a629342cf246d3f762d9aeba1c8ba6028befee295ae24f1f57c402b0139",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "monk-custom-tekura-combos-achaea.mpackage",
+      "version": "1",
+      "sha256": "29927241c37d4cfcd41162b24ea2fe22355c35190fbb2d85631981c17bd15eba",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "moving-label-demo.mpackage",
+      "version": "1",
+      "sha256": "444c3d8e4fd98743c52b49b3c150c73105be085c4945984708ab7ee5d99a4fed",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mp3-player-playlist-manager.mpackage",
+      "version": "1",
+      "sha256": "7b2432a8105c2aafc1b0d607d89f56caba4f31af887e1719573b7d05ee328d0b",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "mpkg.mpackage",
+      "version": "3.5",
+      "sha256": "585f9efdc456a3f8fc6a394e999b407569d7244ad78accb93feefbbbf75b8e73",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mudlet-base-ui.mpackage",
+      "version": "1.9.14",
+      "sha256": "4a764fb32b5056bb391b082306ef252386b9f79fe069cf3582a30446deb1e002",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "multilingual-keyboad-movement-script.mpackage",
+      "version": "1",
+      "sha256": "7550c8f17144a7b031b0e7b7fd910c480ca9c455e137a6d61bf80a70bc551d7a",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mush_to_mudlet.mpackage",
+      "version": "1.1",
+      "sha256": "2eecd1e036651df0be7c13f07339908b6a9c04c08b462c27d614e770994b0242",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "name-highlighter-v3.mpackage",
+      "version": "1",
+      "sha256": "1084108cd4cbe978b230c4fc0e60d1ff668684956f053eee4a4c539439a98981",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "named-patterns-demo.mpackage",
+      "version": "1",
+      "sha256": "87ce47eed9b73e358c2d6c8a5ef929a17214d8e4dcca9b7be8f807619b27f34f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "nannymud-starter-module.mpackage",
+      "version": "1",
+      "sha256": "9705afec1d6862d78ec6ea27a256eac36049f58dda66f7c4917b9911eb7b150b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "oo-wrapper-for-mudlet-trigger-objects.mpackage",
+      "version": "1",
+      "sha256": "90f91b375b2358d312bccc389db9d3203bbc88c940730a7fe9da9f9bde6a9442",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "pasek_kalendarz_arkadia.mpackage",
+      "version": "1.6.15",
+      "sha256": "063cbf91e4a53c1c96bd6fac843043a932b09c5de39e37597a1087ba435ae3fb",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "performance-package.mpackage",
+      "version": "1",
+      "sha256": "d9bb315464343fd415c5f0a0fd2598528e923de72ab6477ab8103b099a5d0cfe",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "plant-harvester-achaea.mpackage",
+      "version": "1",
+      "sha256": "1b0f29c65489fa8b797db908e908d9957e3f907b69d876650da17fe1d667229c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "qemistry-queue-manager.mpackage",
+      "version": "1",
+      "sha256": "b8632f95ea0451844197ece4d147267e9a1e879fb676b1490cb8bc767f47457c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "quickly-download-packages.mpackage",
+      "version": "1",
+      "sha256": "0574c3fbd24c1a6f77c3f5f148c7fe28c20b98d666a180dc077a66f2089758e3",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "realms-of-despair-ui.mpackage",
+      "version": "1",
+      "sha256": "d65253ed9f622875346236788bb2a6cdf976722242e4c56759364f0af982bb1f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "repeat-alias.mpackage",
+      "version": "1",
+      "sha256": "f46f83ec3abf9ff04fea1113c00935615c76dc7cd6fe36dd591db724fd401005",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "retromud-gui.mpackage",
+      "version": "0.0.12",
+      "sha256": "6873c2afe838dd5b40a76e59e33ceb5b6fefb6055ce1dc8502bb38654c4c74a1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "retromud-mapper.mpackage",
+      "version": "0.0.28",
+      "sha256": "3238cb8a91bece62601c2e53694f6c053129168fff5d460d5cd4ce4a867b5bd6",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "retromud-qol.mpackage",
+      "version": "0.0.10",
+      "sha256": "4fc53fdf0f58a4a0496e0fb45a4ed9c3986713731b38974f245482850c5c0fb4",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "roleplaything.mpackage",
+      "version": "1",
+      "sha256": "72aac8c596eb89e92c5399df611415b7704478fa4b786dcf077747cb4b3462fd",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "rop-mudlet-v.1.6.0.mpackage",
+      "version": "1.6.0",
+      "sha256": "2105f2b17fc9c049a7f9bb14b71b9ea282b429395177fc6d455bb9167ccd2a7f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "run-lua-code.mpackage",
+      "version": "6",
+      "sha256": "1731918a5180ecfb7763e29c21a60b6f9b4aa1a4778c89d5f2c068a2954930a1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "screendump-function.mpackage",
+      "version": "1",
+      "sha256": "03326920e694d08b8f20eae30029a3581aa775ddd80a1fe634bdaa6330eace11",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "shattered-isles-mapper.mpackage",
+      "version": "1",
+      "sha256": "f1e4cef52408099bef14bce78748288dfade08ded2c5eb2750c7b143a5f48d4d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "shaxamm.mpackage",
+      "version": "1.0",
+      "sha256": "160379844c59dc4c2c621ffa7a60c492fa51b1cdb902c53b6fb10a9a2be0ca28",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "silmaril.mpackage",
+      "version": "1",
+      "sha256": "a855c2497fbc1d9bd8f2c129c392aa6e991699b41f755c6d4be7dc8d2ecc9044",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "simple-arithmetic-function.mpackage",
+      "version": "1",
+      "sha256": "bc435adf51814589cf0d75039e4a2695cb96bc38fcb5e567cf4317cc18863f68",
+      "required": []
+    },
+    {
+      "file": "simple-logger.mpackage",
+      "version": "1",
+      "sha256": "c6931f81b24d79b609abcc6c6e75b7582a5cd081d73a200602cf8cf80aa4f394",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "simple-mapper.mpackage",
+      "version": "2.1",
+      "sha256": "173491545533530d098650d03ec9da7fb68482cdb8679c82531dea73639ca708",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "simple-script-for-slothmud-ships.mpackage",
+      "version": "1",
+      "sha256": "01845650c3acac18704ad11089eab92287db573cb3c5f9f2486196dd225a804c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "simutronics-login-for-mudlet-3_0_0-delta.mpackage",
+      "version": "1",
+      "sha256": "c0bd0bbb1bdc69037bda12e9ed26e731db9f3dc808c13733f1d4c3ed2cad918b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "some-gmcp-events-for-ire-muds.mpackage",
+      "version": "1",
+      "sha256": "61ec6a1831711efe5f490b759855dcc805786e9e3d4379b4ec77fb1cbff99daa",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "speedWalkRecorder.mpackage",
+      "version": "2.3",
+      "sha256": "e99b93216a9cdd3612800cade4ca548a6e65652bbf1a445cbadc4839c5bf46ea",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "stopinator.mpackage",
+      "version": "1",
+      "sha256": "3a30f83bbf38b43a6cef247af3e6d459e2392995587f4fc9bb1f5604d522a716",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tab-chat-and-bars-for-t2t.mpackage",
+      "version": "1",
+      "sha256": "417e683630262b2830b7da90fc0f32d1e74e7dd558e0cbddbc0d9c4f8d1b37ea",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tabbed-chat-script.mpackage",
+      "version": "1",
+      "sha256": "d4db9d918cdc1be7725c76706668070264c87f0d393dd378d5377bf285483eff",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "table-save-load-helper.mpackage",
+      "version": "1",
+      "sha256": "a21376834f7f95f36122cdc6eaedc9ad5932af7c68ba462e51110d6c01a46ded",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tapestries-wixxx-sorter.mpackage",
+      "version": "1",
+      "sha256": "f31d723a457c98aa1c605deb8f6ce66e3d2ddc7be2a8ebd8b8b7a9db0c40f4fb",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "text-map-tile-map.mpackage",
+      "version": "1.1",
+      "sha256": "ebefaff8b7e0d50591dd8b4db90faf94d641fe4d27e5b43382dc732c51f04a7c",
+      "required": [
+        "inspect"
+      ]
+    },
+    {
+      "file": "the-two-towers-exits-window.mpackage",
+      "version": "1",
+      "sha256": "fac53884779e61e4a1249232b6f9218a58cd21002037ae665b188df661ae0b6b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "timing-framework.mpackage",
+      "version": "1",
+      "sha256": "c2626bbb6662788c45988c04dd614c7a9db464fafa3d8d1cc2292b4c8f1fee8b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tls-mud-chat.mpackage",
+      "version": "1",
+      "sha256": "c24e6b2cb8c9e97eebc4de170c59dc3c77c00b10771ec52bb847dea89a317960",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tracking-script.mpackage",
+      "version": "1",
+      "sha256": "c38e626267e52ad2c8a0d1f85f28703ce74fb1bff3f55c88c991af758e6a5bd1",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "transmutation-calculator.mpackage",
+      "version": "1",
+      "sha256": "2d962eca828aba50c4433a2e165137452829634df60f23d7672ae1b66d87e93f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "treningi.mpackage",
+      "version": "1.0.12",
+      "sha256": "fd380cbd2c5ecee4404e360ae9ace7234bafaaddfbf3effe8cc215f37455d846",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "truwer.mpackage",
+      "version": "1.0.12",
+      "sha256": "fd1e37f6af32039b881dd5205d4e53523a23a33cb019cb51ffc2e8715c8c5370",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tts-for-cities-of-mdhoria.zip",
+      "version": "1",
+      "sha256": "11445909da71a5a61379970889f332bbf3358be3c668e4e8ac0631ea6dd1c253",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "tts-text-to-speech-demo-by-tim.mpackage",
+      "version": "1",
+      "sha256": "32e9ae327e38e982d88338435edcc3e8221f21f77c9d4f4e28e1ac4bc9d0440d",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "updated-screendump.mpackage",
+      "version": "1",
+      "sha256": "4cf87224511d05805405fc58b36b7180af99ef039215738c1bbac96989404985",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "venom-milker.mpackage",
+      "version": "1",
+      "sha256": "14d2cd8989ccdc0a398d8f2df077dc38317ae0fc2826dda81258cc0a059f3c3b",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "wait-and-wait-line.mpackage",
+      "version": "1",
+      "sha256": "7a1f4db9f50c2a176330f2a27314375b2391225f8fa3092003ce1efb6be8c752",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "wayfinder-an-alternate-route-finder-package.mpackage",
+      "version": "1",
+      "sha256": "8879ce9c7896785ec076a3387c728c1083165d0d233bbccdfd88daec3aafc49c",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "wisr-reporter.mpackage",
+      "version": "1",
+      "sha256": "113e946e602d7fc525cc68c56652704bd8addbd0d839e156bb1f684f7817b0ce",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "xamm-for-coffeemud.mpackage",
+      "version": "1",
+      "sha256": "3afdb24db647b032a8032675dae7418b96242055cb505c20ce0891791131b52f",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Discworld-0.2.3.zip",
+      "version": "0.2.3",
+      "sha256": "1ba370e66fedd338c70660cd92f6da724844aa48130bbcb79f07d1e30dc911cb",
+      "url": "https://wiki.mudlet.org/images/6/62/Discworld-0.2.3.zip",
+      "wiki": "https://wiki.mudlet.org/w/DiscworldUI",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "mudlet-mapper.xml",
+      "version": "26.12.1",
+      "sha256": "201c27c07ce1686991ffec6acba5812c6bc32ccd0f4736c75b5f57008711a9b3",
+      "url": "https://ire-mudlet-mapping.github.io/ire-mapping-script/downloads/mudlet-mapper.xml",
+      "wiki": "https://wiki.mudlet.org/w/IRE_mapping_script",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "Logger.mpackage",
+      "version": "0.6.6",
+      "sha256": "af8ec28316fc2223feda26b3514a58d15613984c0233a937cda8fd7b909cdd82",
+      "url": "https://github.com/Kairuni/MudletLogger/releases/download/v0.6.6/Logger.mpackage",
+      "wiki": "https://wiki.mudlet.org/w/Mudet_logger_package",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "translator.mpackage",
+      "version": "",
+      "sha256": "d995e50b025d1dbaffe7fc8b94164c2e2e8e9c83c2d3fea69d46d097591c76a3",
+      "url": "https://forums.mudlet.org/download/file.php?id=1470",
+      "wiki": "https://wiki.mudlet.org/w/MUD_Translator_package",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    },
+    {
+      "file": "vyzor.mpackage",
+      "version": "4.1.0",
+      "sha256": "439d063dbc945ad2f9c50553d3601ee98ca1b31d82ac0ef023c110e9b1f565e7",
+      "url": "https://github.com/Etomyutikos/Vyzor/releases/download/v4.1.0/vyzor.mpackage",
+      "wiki": "https://wiki.mudlet.org/w/Vyzor",
+      "required": [
+        "inspect",
+        "package",
+        "module"
+      ]
+    }
+  ]
+}

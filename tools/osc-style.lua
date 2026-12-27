@@ -1,0 +1,16 @@
+-- Run offline as a startup script in an empty profile.
+local function checkStyle(value, sgr, expected)
+  clearWindow()
+  feedTriggers("\27[0m\27]8;;https://example.org/?config={\"style\":{\"color\":\"red\",\"underline\":" .. value .. "}}\27\\" .. sgr .. "link\27]8;;\27\\\n")
+  moveCursor(0, 0)
+  assert(selectString("link", 1) == 0)
+  local format = getTextFormat()
+  assert(format.underline and format.underlineStyle == expected, format.underlineStyle)
+  assert(format.foreground[1] == 255 and format.foreground[2] == 0)
+  local r, g = getFgColor()
+  assert(r == 255 and g == 0)
+end
+checkStyle("true", "", "solid")
+checkStyle('"wavy"', "\27[4:4m", "wavy")
+print("OSC style checks passed")
+os.exit(0)

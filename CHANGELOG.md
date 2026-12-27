@@ -1,0 +1,73 @@
+# Changes
+
+## 0.5.0 (December 2026)
+
+The first public version. It is a preview: 1.0 waits for a checked list of games to
+choose from.
+
+- Runs on 64-bit Windows and Linux, in a desktop window or a terminal.
+- Has a [Windows Setup](docs/windows.md) that needs no administrator rights. The ZIP
+  still runs without installing.
+- Connects over Telnet, TLS and SSH, also [through a proxy](docs/terminal.md#proxy).
+- Explains why a game's certificate is not accepted and lets you
+  [trust it for that game](docs/terminal.md#when-the-certificate-is-not-accepted).
+- Runs Mudlet scripts and packages with Lua 5.1. [PORTING.md](PORTING.md) lists
+  what is missing or different.
+- Has a map with route previews and walking,
+  [extra map views](docs/views.md#secondary-map-views) that float or dock, in 2D or 3D, and an editor for triggers, aliases,
+  timers, keys and buttons.
+- Imports [highlight colours](docs/highlights.md#mudlet-highlights) from MUSHclient worlds and Mudlet
+  packages or profiles.
+- Leaves out [empty trigger patterns](docs/automation-editor.md), as Mudlet does, and
+  marks them in the editor.
+- Keeps a package uninstalled when a [script removes it](docs/runtime-packages.md#uninstall-and-reload).
+  You can enable it again in the Package Manager.
+- Has a [container image](server/README.md#run-it-with-docker) for hosting the browser
+  version for your own game.
+- Tries again when Windows says a file is in use while it saves.
+- Opens a game even if its rules file or package list is damaged, says which file it is and
+  [keeps a copy](docs/backup.md#a-damaged-file).
+- Can open a game in [safe start](docs/automation-editor.md#safe-start), without your scripts and
+  packages, so you can repair one that breaks or freezes it.
+- Keeps [dated copies](docs/backup.md#go-back-to-earlier-rules) of your rules and package list,
+  and can restore one under **Toolbox → Backups**.
+- Can [test a trigger on a recording](docs/automation-editor.md#test-a-trigger-on-a-recording)
+  before you save it, and shows which lines it matches.
+- Ends a stuck script with [Emergency stop](docs/automation-editor.md#emergency-stop),
+  without closing the game. If one script is the cause, a bar names it and can
+  [stop only that one](docs/automation-editor.md#stop-one-script). If a script cannot be
+  stopped, a second Emergency stop or closing the game
+  [ends M\*st for that game](docs/automation-editor.md#if-a-script-does-not-stop).
+- Shows the [tab strip](desktop/README.md#profile-tabs) only when a window has two or more
+  tabs. **Games → Connections…** opens another profile.
+- Has one connection button on the toolbar and in the Games menu: Disconnect while connected,
+  Reconnect when the connection is gone.
+- Lets scripts restyle the 3D map and draw markers and paths on it. See the
+  [functions only M\*st has](docs/api.md#only-in-mst).
+- Lists an error in a `doSpeedWalk` script under **Log → Show errors**.
+- Shows, changes and saves the [variables](docs/variables.md) your scripts hold.
+- Shows what a game connection is using, and what to change when SSH opens the plain
+  shell, under [Help → Connection health](docs/troubleshooting.md).
+- Keeps trying for about 15 minutes when a game restarts, and stays open when a game
+  sends [data that cannot be read](docs/telnet.md#failed-connections).
+- Counts down to the [next try](docs/terminal.md#reconnect) after a lost connection, with
+  **Try now** and **Stop trying**, and tells you when the game is back.
+- Asks before it installs a [package that a game offers](docs/game-packages.md), and
+  can make packages from your own rules. Before anything runs, it shows the package's real
+  name and says if it replaces one you have, even a disabled one.
+- Shows the command of a [link in a script's label](docs/html.md#clickable-text-inside-a-label)
+  before you click it. Scripts can use `escapeHtml` for text from the game.
+- Can move script windows and map views to
+  [windows of their own](docs/user-windows.md#move-a-window-out-of-the-game), for example on a second monitor.
+- Opens games in tabs, with up to four [side by side](desktop/README.md) in one window. Each game can
+  have a window of its own instead.
+- Keeps the newest output in view below while you [read back](docs/scroll.md).
+- Can open chosen games when it starts, and open `telnet://` links from websites if
+  you [turn that on](desktop/README.md).
+- Can give an [AI assistant](docs/mcp.md) access to a game. Choose Claude Code, Claude Desktop,
+  Codex or another one in Preferences and copy one command.
+- Can save a game's password in the Windows Credential Manager.
+- Can install later versions from GitHub after checking their signature.
+- A [browser version](docs/browser.md) that a game can host for its players, and
+  an [Android version](mobile/android/README.md). Both are new and less tested.
+- There is no built-in game list. You enter the address of your game.

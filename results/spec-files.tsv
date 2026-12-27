@@ -1,0 +1,141 @@
+spec	pass	fail	skip	a	b	c	d	job8_a	job8_b	job8_c	job8_d	mode_pass	mode_fail	mode_skip	mode_a	mode_b	mode_c	mode_d	mode_new_a	mode_new_b	mode_new_c	mode_new_d	a_reason	b_rule	b_conversion	c_reason	d_reason
+AFreshProfile_spec.lua	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+AProfileStyleSheetReach_spec.lua	2	14	0	0	0	0	14	0	0	0	14	2	14	0	0	0	0	14	0	0	0	0	-	-	-	-	[14/14/14] Native style, font metrics or window geometry
+Actions_spec.lua	2	1	1	1	0	0	0	1	0	0	0	2	11	0	1	10	0	0	0	10	0	0	[1/1/1] Toolbar state and return values	[0/0/10] Local or server-proposed packages require explicit trust	[0/0/10] Review the archive and preinstall it through the launcher	-	-
+AddonCommand_spec.lua	28	19	0	19	0	0	0	19	0	0	0	28	19	0	19	0	0	0	0	0	0	0	[19/19/19] Shortcut validation, reservations and key lifetimes	-	-	-	-
+Alias_spec.lua	72	3	7	0	2	1	0	26	0	1	0	73	9	0	0	8	1	0	0	6	0	0	[26/0/0] Alias dispatch depth, command scope and nested calls	[0/2/2] Alias recursion must not send unexpanded private input | [0/0/6] Local or server-proposed packages require explicit trust	[0/2/2] Limit expansion and explicitly send the reviewed final command | [0/0/6] Review the archive and preinstall it through the launcher	[1/1/1] Requires command echo	-
+ApiArgFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+BeforeMapWidget_spec.lua	0	8	0	0	0	8	0	0	0	8	0	0	8	0	0	0	8	0	0	0	0	0	-	-	-	[8/8/8] Requires a profile without a mapper	-
+BlinkTextTeardown_spec.lua	0	0	1	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+BufferManipFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+BufferTrimCursor_spec.lua	0	4	0	4	0	0	0	4	0	0	0	0	4	0	4	0	0	0	0	0	0	0	[4/4/4] Buffer edits, cursor or line boundaries	-	-	-	-
+CommandLine_spec.lua	50	12	0	10	2	0	0	11	2	0	0	50	12	0	10	2	0	0	0	0	0	0	[11/10/10] Hidden input, missing names and argument validation	[2/0/0] History opt-in belongs to the host | [0/2/2] Scripts cannot enable history without host consent	[2/0/0] Use host-configured main-line history or keep commands transient | [0/2/2] Configure the history path and positive limit before using the main line	-	-
+ConsoleClearByName_spec.lua	14	5	0	5	0	0	0	5	0	0	0	14	5	0	5	0	0	0	0	0	0	0	[5/5/5] Named console operations and return values	-	-	-	-
+ConsoleClipboardByName_spec.lua	40	4	0	2	0	2	0	5	0	2	0	40	4	0	2	0	2	0	0	0	0	0	[5/2/2] Named console operations and return values	-	-	[2/2/2] Requires unavailable debug introspection	-
+ConsoleCursorByName_spec.lua	22	6	0	6	0	0	0	6	0	0	0	22	6	0	6	0	0	0	0	0	0	0	[6/6/6] Named console operations and return values	-	-	-	-
+ConsoleCursorPastLineEnd_spec.lua	3	2	0	2	0	0	0	2	0	0	0	3	2	0	2	0	0	0	0	0	0	0	[2/2/2] Named console operations and return values	-	-	-	-
+ConsoleEdges_spec.lua	23	16	0	16	0	0	0	17	0	0	0	23	16	0	16	0	0	0	0	0	0	0	[17/16/16] Named console operations and return values	-	-	-	-
+ConsoleFontsByName_spec.lua	11	24	0	17	0	0	7	17	0	0	7	11	24	0	17	0	0	7	0	0	0	0	[17/17/17] Named console operations and return values	-	-	-	[7/7/7] Qt stylesheet font metrics and installed fonts
+ConsoleHorizontalScroll_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+ConsoleLinksByName_spec.lua	0	1	0	0	0	1	0	0	0	1	0	0	1	0	0	0	1	0	0	0	0	0	-	-	-	[1/1/1] Requires unavailable debug introspection	-
+ConsoleScrollByName_spec.lua	15	12	0	9	0	0	3	9	0	0	3	15	12	0	9	0	0	3	0	0	0	0	[9/9/9] Named console operations and return values	-	-	-	[3/3/3] Visible scrollbar geometry
+ConsoleSelectionByName_spec.lua	22	0	0	0	0	0	0	0	0	0	0	22	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+ConsoleSelectionStyle_spec.lua	5	0	0	0	0	0	0	0	0	0	0	5	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+ConsoleSizeEvent_spec.lua	3	9	0	0	0	0	9	0	0	0	9	3	9	0	0	0	0	9	0	0	0	0	-	-	-	-	[9/9/9] Native style, font metrics or window geometry
+ConsoleWrap_spec.lua	56	3	0	3	0	0	0	3	0	0	0	56	3	0	3	0	0	0	0	0	0	0	[3/3/3] Named console operations and return values	-	-	-	-
+ConsoleWrapByName_spec.lua	23	10	0	10	0	0	0	10	0	0	0	23	10	0	10	0	0	0	0	0	0	0	[10/10/10] Named console operations and return values	-	-	-	-
+CursorShapes_spec.lua	5	0	0	0	0	0	0	0	0	0	0	5	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+DB_spec.lua	460	2	0	2	0	0	0	2	0	1	0	460	2	0	2	0	0	0	0	0	0	0	[2/2/2] Database and cursor semantics	-	-	[1/0/0] Runner treated Lua source locations as part of error messages	-
+DateTime_spec.lua	48	0	0	0	0	0	0	0	0	0	0	48	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+DebugTools_spec.lua	30	2	0	0	0	2	0	0	0	2	0	30	2	0	0	0	2	0	0	0	0	0	-	-	-	[2/2/2] Stack metadata and spy observations	-
+DeleteOldProfiles_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+Discord_spec.lua	0	0	62	0	0	0	0	0	0	0	0	0	0	62	0	0	0	0	0	0	0	0	-	-	-	-	-
+EchoLineFeeds_spec.lua	4	5	0	5	0	0	0	5	0	0	0	4	5	0	5	0	0	0	0	0	0	0	[5/5/5] Buffer edits, cursor or line boundaries	-	-	-	-
+EditorFont_spec.lua	0	10	0	0	0	0	10	0	0	0	10	0	10	0	0	0	0	10	0	0	0	0	-	-	-	-	[10/10/10] Native style, font metrics or window geometry
+EmptyBufferOps_spec.lua	38	0	0	0	0	0	0	0	0	0	0	38	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+EnableDisableByName_spec.lua	5	1	0	1	0	0	0	1	0	0	0	5	1	0	1	0	0	0	0	0	0	0	[1/1/1] Automation names, state or scheduling	-	-	-	-
+GMCP_spec.lua	24	7	0	6	0	1	0	6	0	1	0	24	7	0	6	0	1	0	0	0	0	0	[6/6/6] Missing merge helper	-	-	[1/1/1] Restricted function introspection blocks registration	-
+GUIUtils_spec.lua	382	6	0	4	0	2	0	15	0	4	0	382	6	0	4	0	2	0	0	0	0	0	[15/4/4] Helper results and error contracts	-	-	[2/2/2] Requires unavailable debug introspection | [2/0/0] Runner treated Lua source locations as part of error messages	-
+GenericMapperEditGate_spec.lua	0	0	2	0	0	0	0	0	0	0	0	0	0	2	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperHelp_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperLabels_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperLines_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperMapLoad_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperMapWindow_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperMoves_spec.lua	0	0	4	0	0	0	0	0	0	0	0	0	0	4	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperPath_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperPrompt_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperSpeedwalk_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperStartMapping_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperSwedish_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GenericMapperUtf8_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserAdjustableContainer_spec.lua	273	7	0	0	0	0	7	2	0	0	7	273	7	0	0	0	0	7	0	0	0	0	[2/0/0] Geyser callback, styling or widget API	-	-	-	[7/7/7] Border attachment and nested panel geometry
+GeyserButton_spec.lua	33	1	0	1	0	0	0	1	0	2	0	33	1	0	1	0	0	0	0	0	0	0	[1/1/1] Geyser callback, styling or widget API	-	-	[2/0/0] Spy observations inside protected calls	-
+GeyserColor_spec.lua	29	0	0	0	0	0	0	0	0	0	0	29	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserCommandLine_spec.lua	24	1	2	1	0	0	0	1	0	0	0	24	1	2	1	0	0	0	0	0	0	0	[1/1/1] Geyser callback, styling or widget API	-	-	-	-
+GeyserContainer_spec.lua	129	5	6	0	0	5	0	0	0	5	0	129	5	6	0	0	5	0	0	0	0	0	-	-	-	[5/5/5] Requires unavailable debug introspection	-
+GeyserGauge_spec.lua	261	1	0	0	0	1	0	0	0	2	0	261	1	0	0	0	1	0	0	0	0	0	-	-	-	[1/1/1] Requires unavailable debug introspection | [1/0/0] Runner treated Lua source locations as part of error messages	-
+GeyserHBox_spec.lua	31	0	0	0	0	0	0	0	0	0	0	31	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserLabel_spec.lua	339	13	6	8	0	0	5	23	0	4	5	339	13	6	8	0	0	5	0	0	0	0	[23/8/8] Geyser callback, styling or widget API	-	-	[4/0/0] Runner treated Lua source locations as part of error messages	[5/5/5] Native label sizing and installed fonts
+GeyserList_spec.lua	61	0	0	0	0	0	0	0	0	0	0	61	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserListItem_spec.lua	25	1	0	1	0	0	0	1	0	0	0	25	1	0	1	0	0	0	0	0	0	0	[1/1/1] Geyser callback, styling or widget API	-	-	-	-
+GeyserMapper_spec.lua	24	0	3	0	0	0	0	0	0	0	0	24	0	3	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserMiniConsole_spec.lua	77	3	1	0	0	0	3	0	0	0	3	77	3	1	0	0	0	3	0	0	0	0	-	-	-	-	[3/3/3] Graph layout or platform font selection
+GeyserScrollBox_spec.lua	49	1	2	1	0	0	0	1	0	0	0	49	1	2	1	0	0	0	0	0	0	0	[1/1/1] Geyser callback, styling or widget API	-	-	-	-
+GeyserStyleSheet_spec.lua	28	0	0	0	0	0	0	0	0	0	0	28	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserTextEdit_spec.lua	21	0	1	0	0	0	0	0	0	0	0	21	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserUserWindow_spec.lua	57	4	2	0	0	0	4	0	0	0	4	57	4	2	0	0	0	4	0	0	0	0	-	-	-	-	[4/4/4] Dock title, geometry and font selection
+GeyserVBox_spec.lua	26	0	0	0	0	0	0	0	0	0	0	26	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+GeyserWindow_spec.lua	20	0	0	0	0	0	0	0	0	0	0	20	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+HostApi_spec.lua	9	6	0	6	0	0	0	6	0	0	0	9	6	0	6	0	0	0	0	0	0	0	[6/6/6] Widget properties, type checks or events	-	-	-	-
+IDManager_spec.lua	130	0	2	0	0	0	0	3	0	0	0	132	0	0	0	0	0	0	0	0	0	0	[3/0/0] Automation names, state or scheduling	-	-	-	-
+IngestSgrFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+InsertTextNewline_spec.lua	9	1	0	1	0	0	0	1	0	0	0	9	1	0	1	0	0	0	0	0	0	0	[1/1/1] Buffer edits, cursor or line boundaries	-	-	-	-
+KeyBinds_spec.lua	33	7	0	3	0	4	0	3	0	4	0	33	7	0	3	0	4	0	0	0	0	0	[3/3/3] Shortcut validation, reservations and key lifetimes	-	-	[4/4/4] Requires host profile-save completion	-
+LegacyEncodingFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+LuaApiContracts_spec.lua	196	3	1	2	0	1	0	22	0	1	0	196	3	1	2	0	1	0	0	0	0	0	[22/2/2] Global functions, module surface and diagnostics	-	-	[1/1/1] Requires unavailable debug introspection	-
+LuaErrorObjects_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	1	0	0	0	1	0	0	0	1	0	-	-	-	[0/0/1] No second profile or recording fixture	-
+LuaGlobal_spec.lua	11	23	2	6	17	0	0	4	21	0	0	11	23	2	6	17	0	0	0	0	0	0	[0/3/3] Archive input validation and missing zip interface | [4/2/2] Global functions, module surface and diagnostics | [0/1/1] Missing zip interface and archive close error reporting	[0/17/17] Extract into a fresh directory without partial publication or replacement | [21/0/0] No arbitrary synchronous archive extraction	[0/17/17] Use unzipAsync with a fresh destination and wait for completion | [21/0/0] Use unzipAsync on trusted local archives in a fresh directory and handle completion events	-	-
+MSP_spec.lua	0	0	31	0	0	0	0	0	0	0	0	0	0	31	0	0	0	0	0	0	0	0	-	-	-	-	-
+MXP_spec.lua	16	34	0	33	0	0	1	38	0	0	1	16	34	0	33	0	0	1	0	0	0	0	[38/33/33] Markup parsing, events, frames and rendering	-	-	-	[1/1/1] Missing platform font
+MXPLinks_spec.lua	2	192	0	9	183	0	0	0	194	0	0	2	192	0	9	183	0	0	0	0	0	0	[0/7/7] Decoded visible captions in MXP send events | [0/2/2] Spoiler masking and underline metadata	[0/183/183] Server links cannot produce executable Lua | [194/0/0] Server links cannot produce executable Lua	[0/183/183] Treat targets as data and review each command or URL before acting | [194/0/0] Use inert link metadata and manual review. No Lua action-string adapter exists	-	-
+MXPTags_spec.lua	22	36	0	11	25	0	0	21	21	0	0	22	36	0	11	25	0	0	0	0	0	0	[21/11/11] Markup parsing, events, frames and rendering	[0/8/8] MXP tags cannot solicit automatic identity or capability disclosures | [21/0/0] No executable SEND or URL action text and no automatic capability replies | [0/1/1] Server SEND tags may supply reviewable data but never executable Lua action strings. | [0/13/13] Server links cannot produce executable Lua | [0/3/3] Server links cannot publish executable openUrl actions through a probe element.	[0/8/8] Handle local formatting without automatic VERSION or SUPPORT replies | [21/0/0] Use inert link metadata and manual review. Negotiate capabilities explicitly | [0/1/1] Use a secure SEND tag with a complete visible label on one physical line. Let the player review and submit the suggested command. Check caption rendering separately. | [0/13/13] Treat targets as data and review each command or URL before acting | [0/3/3] Review explicit HTTP or HTTPS addresses in the graphical console. Test link expiry separately with inert metadata. Named EXPIRE handling remains a gap.	-	-
+MainCommandLineGeometry_spec.lua	17	5	2	0	0	0	5	0	0	0	5	19	5	0	0	0	0	5	0	0	0	0	-	-	-	-	[5/5/5] Native style, font metrics or window geometry
+MainConsoleEcho_spec.lua	8	2	0	2	0	0	0	2	0	0	0	8	2	0	2	0	0	0	0	0	0	0	[2/2/2] Buffer edits, cursor or line boundaries	-	-	-	-
+MainWindowInfo_spec.lua	9	0	0	0	0	0	0	0	0	0	0	9	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+MapAreaHierarchy_spec.lua	21	0	0	0	0	0	0	5	0	0	0	21	0	0	0	0	0	0	0	0	0	0	[5/0/0] Map data, options, persistence and events	-	-	-	-
+MapEmptinessChecks_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+MapEnvironmentKit_spec.lua	19	0	0	0	0	0	0	0	0	0	0	19	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+MapEvents_spec.lua	6	0	0	0	0	0	0	5	0	0	0	6	0	0	0	0	0	0	0	0	0	0	[5/0/0] Map data, options, persistence and events	-	-	-	-
+MapFileAudit_spec.lua	24	5	0	5	0	0	0	5	0	0	0	24	5	0	5	0	0	0	0	0	0	0	[5/5/5] Map data, options, persistence and events	-	-	-	-
+MapFileFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+MapRoomTables_spec.lua	7	2	0	2	0	0	0	2	0	0	0	7	2	0	2	0	0	0	0	0	0	0	[2/2/2] Map data, options, persistence and events	-	-	-	-
+MapStyle_spec.lua	18	0	0	0	0	0	0	12	0	0	0	13	5	0	5	0	0	0	5	0	0	0	[12/0/0] Map data, options, persistence and events | [0/0/5] Missing map style configuration	-	-	-	-
+MapSymbolPrivateUse_spec.lua	0	3	0	0	0	0	3	0	0	0	3	0	3	0	0	0	0	3	0	0	0	0	-	-	-	-	[3/3/3] Graph layout or platform font selection
+MapSymbolVariationSelector_spec.lua	0	2	0	0	0	0	2	0	0	0	2	0	2	0	0	0	0	2	0	0	0	0	-	-	-	-	[2/2/2] Graph layout or platform font selection
+MapViewportLimits_spec.lua	6	2	0	0	0	0	2	0	0	0	2	6	2	0	0	0	0	2	0	0	0	0	-	-	-	-	[2/2/2] Exported label bounds and font rendering
+Mapper_spec.lua	571	43	12	27	0	9	7	48	0	9	7	574	45	7	28	0	10	7	1	0	1	0	[48/27/27] Map data, options, persistence and events | [0/0/1] Missing panel visibility setting prevents dock checks	-	-	[9/9/9] Full-map fixture requires lua-zip | [0/0/1] No second profile or recording fixture	[7/7/7] Paint callbacks or glyph rasterization
+MatchesUnsetGroups_spec.lua	2	6	0	6	0	0	0	6	0	0	0	2	6	0	6	0	0	0	0	0	0	0	[6/6/6] Regex captures and module names	-	-	-	-
+Media_spec.lua	86	15	171	11	1	0	3	79	5	0	3	86	15	171	11	1	0	3	0	0	0	0	[0/4/4] Error events for rejected media URLs | [79/7/7] Media parameter validation and return values	[0/1/1] Ignore unnegotiated protocol data before it reaches scripts or download handlers | [5/0/0] No automatic remote media retrieval	[0/1/1] Negotiate the option before testing a payload and require consent for downloads | [5/0/0] Supply trusted local media through the host	-	[3/3/3] Graphical playback, speech backend or hardware decoder
+Miscallaneous_spec.lua	160	64	33	36	15	13	0	42	18	22	0	160	96	1	37	28	31	0	1	13	18	0	[0/2/2] Bundled game description lookup | [0/1/1] Discovery of an unloaded profile directory | [0/1/1] Profile lookup diagnostic for omitted offline mode | [0/3/3] Profile save directory and XML filename compatibility | [42/28/29] Profile, logging, replay and automation contracts | [0/1/1] Unknown command line diagnostic	[0/9/9] Failed sends must not disclose private command arguments | [18/0/0] One profile per process, optional main-line history and JSON snapshots | [0/0/11] One startup replay per session | [0/0/2] Only opt-in main-line history is persisted | [0/6/6] Scripts cannot enable history without host consent	[0/9/9] Check delivery with synthetic loopback input and keep diagnostics redacted | [18/0/0] Use the active profile, launcher selection and a .json snapshot. Configure history on the host | [0/0/11] Select one recording at startup and open another session to switch recordings | [0/0/2] Configure main-line recall on the host. Keep secondary history in memory | [0/6/6] Configure the history path and positive limit before using the main line	[0/0/3] Fixture needs link creation in LuaFileSystem | [22/13/13] No run-tests package or connected outbound send observer | [0/0/7] No second profile or recording fixture | [0/0/8] The Lua timer pump cannot deliver host file events	-
+MoveCursorPastEnd_spec.lua	9	1	0	1	0	0	0	1	0	0	0	9	1	0	1	0	0	0	0	0	0	0	[1/1/1] Buffer edits, cursor or line boundaries	-	-	-	-
+MudletBusted_spec.lua	4	16	0	0	0	16	0	0	0	16	0	20	0	0	0	0	0	0	0	0	0	0	-	-	-	[15/15/0] Helper functions require test mode | [1/1/0] Runner treated Lua source locations as part of error messages	-
+MudletObjectsApi_spec.lua	62	2	0	0	0	2	0	0	0	2	0	62	2	0	0	0	2	0	0	0	0	0	-	-	-	[2/2/2] Requires unavailable debug introspection	-
+MxpParsing_spec.lua	19	27	1	14	13	0	0	37	1	0	0	19	27	1	14	13	0	0	0	0	0	0	[37/14/14] Markup parsing, events, frames and rendering	[0/1/1] An MXP VERSION tag cannot trigger unsolicited client identification. | [0/3/3] An empty MXP subnegotiation cannot enable unnegotiated markup after withdrawal. | [0/1/1] MXP tags cannot solicit automatic identity or capability disclosures | [1/0/0] No automatic capability replies | [0/1/1] Server PROMPT tags cannot generate executable printCmdLine actions. | [0/6/6] Server SEND tags may supply reviewable data but never executable Lua action strings. | [0/1/1] Unnegotiated server escapes cannot switch on forced MXP in a profile.	[0/1/1] Test reset and secure line behavior with formatting alone. Do not depend on a VERSION reply. | [0/3/3] Negotiate Telnet option 91 with WILL or DO before sending MXP data. Test line modes separately after negotiation. | [0/1/1] Handle local formatting without automatic VERSION or SUPPORT replies | [1/0/0] Negotiate capabilities explicitly | [0/1/1] Use the graphical SEND review to let the player choose a suggestion and edit it before submitting. | [0/6/6] Use a secure SEND tag with a complete visible label on one physical line. Let the player review and submit the suggested command. Check caption rendering separately. | [0/1/1] Negotiate option 91 or explicitly set specialForceMXPProcessorOn in a trusted profile.	-	-
+Networking_spec.lua	132	26	141	14	10	2	0	85	4	4	0	132	27	140	14	10	3	0	0	0	1	0	[85/14/14] Offline validation, MMCP API and IRC configuration	[0/5/5] Download URLs must not read local files or network shares | [0/2/2] IRC passwords must stay out of generic configuration access | [0/3/3] IRC passwords require TLS and single-line input | [4/0/0] IRC secrets require TLS and remain private	[0/5/5] Use HTTP or HTTPS for downloads and handle refusal before waiting for events | [0/2/2] Configure secrets separately and never retrieve them with getConfig | [0/3/3] Use TLS and validate credentials before changing settings | [4/0/0] Configure secrets through the host over TLS. Do not read passwords from Lua	[0/0/1] No second profile or recording fixture | [4/2/2] No socket completion or local service fixture	-
+Other_spec.lua	365	46	4	31	1	14	0	82	1	26	0	391	34	0	31	2	1	0	0	1	1	0	[82/31/31] Configuration, timers, translations and utility contracts	[0/1/1] Installing executable packages requires explicit trust | [1/0/1] Local or server-proposed packages require explicit trust	[0/1/1] Review and authorize the local archive before installation | [1/0/1] Review the archive and preinstall it through the launcher	[0/0/1] No second profile or recording fixture | [12/0/0] Runner treated Lua source locations as part of error messages | [14/14/0] Timer callback requires helper loop	-
+Package_spec.lua	0	0	1	0	0	0	0	0	0	0	0	47	328	10	92	231	5	0	92	231	5	0	[0/0/92] Package diagnostics, return values, lifecycle and helper surface	[0/0/4] Broken module scripts prevent installation | [0/0/200] Local or server-proposed packages require explicit trust | [0/0/4] Malformed package XML cannot be partially installed | [0/0/3] Module and package names must be distinct | [0/0/18] No unattended download and installation from a URL | [0/0/2] Profile snapshots use JSON	[0/0/4] Correct the script errors before installation | [0/0/200] Review the archive and preinstall it through the launcher | [0/0/4] Repair the complete module archive before installation | [0/0/3] Use a unique name per package or module | [0/0/18] Review a local package and install it through the launcher | [0/0/2] Use supported profile APIs and JSON snapshots, not Mudlet XML editing	[0/0/1] Fixture needs link creation in LuaFileSystem | [0/0/4] No second profile or recording fixture	-
+ParentWindowChildren_spec.lua	24	0	0	0	0	0	0	11	0	0	0	24	0	0	0	0	0	0	0	0	0	0	[11/0/0] Widget properties, type checks or events	-	-	-	-
+ProfileFocus_spec.lua	0	0	4	0	0	0	0	0	0	0	0	0	4	0	0	0	4	0	0	0	4	0	-	-	-	[0/0/4] No second profile or recording fixture	-
+Regex_spec.lua	49	3	0	3	0	0	0	3	0	0	0	49	3	0	3	0	0	0	0	0	0	0	[3/3/3] Regex captures and module names	-	-	-	-
+ReversedSelection_spec.lua	4	0	0	0	0	0	0	0	0	0	0	4	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+RoomDB_spec.lua	41	1	0	1	0	0	0	1	0	0	0	41	1	0	1	0	0	0	0	0	0	0	[1/1/1] Map data, options, persistence and events	-	-	-	-
+STT_spec.lua	36	0	2	0	0	0	0	0	0	0	0	36	0	2	0	0	0	0	0	0	0	0	-	-	-	-	-
+ServerEncoding_spec.lua	19	0	0	0	0	0	0	4	0	0	0	19	0	0	0	0	0	0	0	0	0	0	[4/0/0] Encoding coverage, conversion and error handling	-	-	-	-
+ServerWrap_spec.lua	23	8	0	4	0	4	0	20	0	4	0	31	0	0	0	0	0	0	0	0	0	0	[20/4/0] Server line joining and flush boundaries	-	-	[4/4/0] Helper loop disabled	-
+Spawn_spec.lua	0	7	18	4	3	0	0	0	7	0	0	0	25	0	4	16	5	0	0	13	5	0	[0/4/4] Argument validation before process authorization	[7/0/13] No process execution without opt-in | [0/3/3] Starting processes requires explicit host permission	[7/0/13] Keep execution disabled or explicitly opt in for trusted scripts and pass separate arguments | [0/3/3] Authorize process execution only for trusted scripts and avoid exposing PATH	[0/0/5] No second profile or recording fixture	-
+StarterUiChatWelcome_spec.lua	0	2	0	0	2	0	0	0	2	0	0	0	2	0	0	2	0	0	0	0	0	0	-	[0/2/2] Installing executable packages requires explicit trust | [2/0/0] Local or server-proposed packages require explicit trust	[0/2/2] Review and authorize the local archive before installation | [2/0/0] Review the archive and preinstall it through the launcher	-	-
+StringUtils_spec.lua	110	4	0	4	0	0	0	4	0	4	0	110	4	0	4	0	0	0	0	0	0	0	[4/4/4] Helper results and error contracts	-	-	[4/0/0] Runner treated Lua source locations as part of error messages	-
+SubConsoleEcho_spec.lua	24	1	0	1	0	0	0	1	0	0	0	24	1	0	1	0	0	0	0	0	0	0	[1/1/1] Buffer edits, cursor or line boundaries	-	-	-	-
+SubConsoleGeometry_spec.lua	8	0	0	0	0	0	0	0	0	0	0	8	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+TBufferEncoding_spec.lua	72	6	33	6	0	0	0	28	0	0	0	72	7	32	7	0	0	0	1	0	0	0	[28/6/7] Encoding coverage, conversion and error handling	-	-	-	-
+TBufferOSC_spec.lua	66	19	7	19	0	0	0	25	0	0	0	71	21	0	21	0	0	0	2	0	0	0	[25/19/21] Terminal sequence handling, palette and link styling	-	-	-	-
+TableUtils_spec.lua	140	1	0	1	0	0	0	1	0	10	0	140	1	0	1	0	0	0	0	0	0	0	[1/1/1] Helper results and error contracts	-	-	[10/0/0] Runner treated Lua source locations as part of error messages	-
+Telnet_spec.lua	89	118	24	22	84	12	0	47	74	12	0	90	119	22	23	96	0	0	1	0	0	0	[47/22/23] Option state, charset handling, markup modes and text ingestion	[7/0/0] Corrupt or nested MCCP ends the stream | [0/1/1] Drop interrupted Telnet subnegotiations before dispatching script events | [0/66/66] Ignore unnegotiated protocol data before it reaches scripts or download handlers | [0/1/1] Limit each offline feed to 1 MiB to bound resource use | [6/0/12] Local or server-proposed packages require explicit trust | [1/0/0] Offline input is capped at 1 MiB | [0/7/7] Reject nested or corrupt compressed streams | [9/0/0] Unnegotiated server text cannot enable MXP | [51/0/0] Unnegotiated subnegotiations are ignored | [0/9/9] Unnegotiated text must not activate MXP	[7/0/0] Discard the stream. Reconnect or start a fresh offline recording | [0/1/1] Negotiate GMCP and terminate the subnegotiation with IAC SE before sending another command | [0/66/66] Negotiate the option before testing a payload and require consent for downloads | [0/1/1] Split oversized offline input into bounded calls | [6/0/12] Review the archive and preinstall it through the launcher | [1/0/0] Split scripted input below the cap and keep the session offline | [0/7/7] End a failed stream and start a fresh session | [9/0/0] Negotiate MXP or explicitly enable forced processing in the profile | [51/0/0] Enable the option and exchange WILL or DO before sending its data | [0/9/9] Negotiate MXP or explicitly enable it for a trusted feed	[12/12/0] Event pump disabled	-
+TelnetTriggerFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+TempItemOrder_spec.lua	2	0	0	0	0	0	0	0	0	0	0	2	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+TextEdit_spec.lua	33	2	0	2	0	0	0	2	0	0	0	33	2	0	2	0	0	0	0	0	0	0	[2/2/2] Widget properties, type checks or events	-	-	-	-
+TextEditSelection_spec.lua	14	1	0	1	0	0	0	1	0	0	0	14	1	0	1	0	0	0	0	0	0	0	[1/1/1] Widget properties, type checks or events	-	-	-	-
+TreeIndex_spec.lua	0	0	28	0	0	0	0	0	0	0	0	0	28	0	0	28	0	0	0	28	0	0	-	[0/0/28] Local or server-proposed packages require explicit trust	[0/0/28] Review the archive and preinstall it through the launcher	-	-
+TreeLinkage_spec.lua	4	1	0	1	0	0	0	1	0	0	0	4	1	0	1	0	0	0	0	0	0	0	[1/1/1] Automation names, state or scheduling	-	-	-	-
+Trigger_spec.lua	350	71	9	59	0	12	0	137	16	12	0	351	106	1	59	34	13	0	0	34	2	0	[0/15/15] Lazy capture globals and metatable behavior | [0/1/1] Missing Lua write barrier capability report | [137/43/43] Trigger selection, highlighting, dispatch and capture lifetime	[16/0/0] Capture globals are eager tables without Mudlet VM hooks | [0/0/32] Local or server-proposed packages require explicit trust | [0/0/2] Profile snapshots use JSON	[16/0/0] Read the globals normally and copy needed captures during the callback. Avoid metatable and lazy-mode dependencies | [0/0/32] Review the archive and preinstall it through the launcher | [0/0/2] Use the buffer settings API or inspect the profile JSON instead of parsing Mudlet XML	[11/11/10] Limited debug APIs or collector timing and No connected socket, deterministic finalizer timing or test hook | [0/0/2] Mudlet trigger matching instrumentation unavailable | [1/1/1] Requires unavailable debug introspection	-
+TriggerFlood_spec.lua	0	1	18	1	0	0	0	1	0	0	0	0	1	18	1	0	0	0	0	0	0	0	[1/1/1] Automation names, state or scheduling	-	-	-	-
+UI_spec.lua	586	89	25	74	0	7	8	116	2	7	15	589	118	21	74	29	7	8	0	29	0	0	[116/72/72] Console and widget state, names, effects and diagnostics | [0/2/2] Shared window layout path and write failure handling	[2/0/0] Layout state belongs to the Mist profile | [0/0/29] Local or server-proposed packages require explicit trust	[2/0/0] Use profile layout APIs instead of accessing shared Qt files | [0/0/29] Review the archive and preinstall it through the launcher	[7/7/7] Requires unavailable debug introspection	[15/8/8] Native font metrics, GIF playback or resize callbacks
+WindowGeometry_spec.lua	8	11	0	0	0	0	11	0	0	0	11	8	11	0	0	0	0	11	0	0	0	0	-	-	-	-	[11/11/11] Native style, font metrics or window geometry
+WindowSize_spec.lua	2	3	0	0	0	0	3	0	0	0	3	2	3	0	0	0	0	3	0	0	0	0	-	-	-	-	[3/3/3] Native style, font metrics or window geometry
+WindowVisible_spec.lua	9	10	0	0	0	0	10	0	0	0	10	9	10	0	0	0	0	10	0	0	0	0	-	-	-	-	[10/10/10] Window visibility and dock or tab stacking
+WrapIndentBounds_spec.lua	4	0	0	0	0	0	0	0	0	0	0	4	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+WrapWidth_spec.lua	3	0	0	0	0	0	0	0	0	0	0	3	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-
+XmlImportFuzz_spec.lua	0	0	1	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	-	-	-	-	-
+zz_Mapper3DView_spec.lua	6	0	0	0	0	0	0	1	0	0	0	6	0	0	0	0	0	0	0	0	0	0	[1/0/0] Mapper settings	-	-	-	-
+zz_MapperAreaGraph_spec.lua	18	2	0	0	0	0	2	0	0	0	2	18	2	0	0	0	0	2	0	0	0	0	-	-	-	-	[2/2/2] Graph layout or platform font selection

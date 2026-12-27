@@ -1,0 +1,8 @@
+#ssh-prompt {background:#101a22;color:inherit;border:1px solid var(--line);border-radius:12px;padding:24px;max-width:min(490px,94vw);overflow-wrap:anywhere}
+#ssh-prompt::backdrop {background:#030a10bf}
+#ssh-prompt .actions {margin-top:20px;flex-wrap:wrap}
+#ssh-prompt [hidden] {display:none}
+#ssh-fingerprint {color:var(--sea);user-select:text}
+:root[data-theme="light"] #ssh-prompt {background:#f8fafc}
+#ssh-problem {white-space:pre-line}
+#certificate-reasons {margin:8px 0;padding-left:20px;font-size:13px}

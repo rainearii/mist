@@ -1,0 +1,17 @@
+{
+  "name": "mist-server",
+  "private": true,
+  "description": "Serves the browser version of M*st and connects it to games",
+  "license": "GPL-3.0-or-later",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,414 @@
+// Connected package review. Only a confirmed candidate can reach install.
+// Package metadata is untrusted text, including descriptions and diagnostics.
+namespace PackageManager {
+  type Tab = "installed" | "explore" | "updates" | "choices";
+  // What the player asked to be remembered about packages games offer.
+  type Remembered = {game:string; name:string; choice:"ask"|"always"|"never"; site?:string};
+  // Not a package: the switch for every game reached through a proxy.
+  const viaProxy:Remembered = {game:"",name:"Games through a proxy",choice:"ask"};
+  type Entry = {
+    name:string; sha256:string; version?:string; description?:string; author?:string;
+    scripts?:number; triggers?:number; aliases?:number; timers?:number; keys?:number; files?:number; buttons?:number;
+    skipped?:string[]; file?:string;
+    // The name to read, with hidden characters written out. Requests use `name`.
+    label?:string; replaces?:string|null;
+  };
+  type View = {
+    packages:Entry[]; available:Entry[]; revision:string; candidate?:Entry; message?:string;
+  };
+  const get = (key:string) => document.getElementById("pm-"+key)!;
+  const button = (key:string) => get(key) as HTMLButtonElement;
+  const open = document.getElementById("package-manager-open") as HTMLButtonElement;
+  const dialog = document.getElementById("package-manager") as HTMLDialogElement;
+  const search = get("search") as HTMLInputElement;
+  const file = get("file") as HTMLInputElement;
+  const trust = get("trust") as HTMLInputElement;
+  const tabs:Tab[] = ["explore","installed","updates","choices"];
+  let tab:Tab = "installed", generation:number, request = 0, busy = false;
+  let view:View, selected:Entry|undefined, catalogue:Entry[] = [];
+  let reviewing = false, removing = false;
+  let remembered:Remembered[] = [], choice:Remembered|undefined;
+  let reopen = window.mistBoot?.packages === true;
+  const key = (item:Entry) => item.name.trim().toLowerCase();
+  // A package that is switched off: the profile keeps its file but does not load it.
+  const disabled = (item:Entry) => view.available.some(other=>key(other)===key(item) && other.sha256===item.sha256);
+  const installed = (item:Entry) => view.packages.find(other=>key(other) === key(item));
+
+  // Guess only exact filename stems and unambiguous numeric version pairs.
+  function newer(candidate:Entry) {
+    const before = installed(candidate);
+    if (!before || candidate.sha256 === before.sha256) return false;
+    const versions = [candidate.version,before.version];
+    if (!versions.every(v=>v && /^v?\d+(\.\d+)*$/i.test(v))) return false;
+    const [a,b] = versions.map(v=>v!.replace(/^v/i,"").split(".").map(Number));
+    if (![...a,...b].every(Number.isSafeInteger)) return false;
+    for (let i=0;i<Math.max(a.length,b.length);i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+  function updates() {
+    return catalogue.filter(item=>newer(item) &&
+      catalogue.filter(other=>key(other)===key(item)).length===1 &&
+      view.packages.filter(other=>key(other)===key(item)).length===1);
+  }
+  // A name in right-to-left letters must not reorder the words around it.
+  function isolate(name:string) {
+    const node = document.createElement("bdi");
+    node.textContent = name;
+    return node;
+  }
+  const title = (item:Entry) => item.label ?? item.name;
+  function say(text:string,error=false) {
+    get("message").textContent = text;
+    get("message").classList.toggle("error",error);
+  }
+  function actions() {
+    button("make").disabled = reviewing || removing;
+    const off = tab === "installed" && !!selected && !selected.file && disabled(selected);
+    button("preview").hidden = tab === "choices" || tab === "installed" && (!off || reviewing);
+    button("preview").disabled = !selected || reviewing || removing;
+    button("preview").textContent = off ? "Enable" : "Review";
+    button("install").hidden = !reviewing;
+    button("install").disabled = !reviewing || !selected || !trust.checked;
+    button("install").textContent = selected && disabled(selected) ? "Enable" : "Install";
+    button("remove").disabled = !selected || removing || reviewing || tab !== "installed" || off;
+  }
+  function description(item:Entry) {
+    if (view.available.includes(item)) return "Disabled";
+    return item.description?.trim().split("\n")[0] ||
+      [item.file ? "Community catalogue" : item.author,
+        item.version && "Version "+item.version].filter(Boolean).join(" · ") || "Profile package";
+  }
+  function detail() {
+    actions();
+    const item = selected;
+    const info = get("info");
+    info.replaceChildren();
+    info.scrollTop = 0;
+    function line(tag:string,text:string) {
+      const child = document.createElement(tag);
+      child.textContent = text;
+      info.append(child);
+    }
+    get("name").textContent = item ? title(item) : (search.value ? "No matches" : "Package Manager");
+    get("name").title = item ? title(item) : "";
+    get("author").textContent = item?.author || (item?.file ? "Community catalogue" : "");
+    get("version").textContent = item?.version ? "Version "+item.version : "";
+    get("subtitle").textContent = reviewing ? "Ready for review" : item ? description(item) : "";
+    get("review").hidden = !reviewing && !removing;
+    trust.closest("label")!.hidden = !reviewing;
+    button("confirm").hidden = !removing;
+    if (!item) {
+      line("h4",search.value ? "Try a different search" : tab==="installed" ? "No packages installed" :
+        tab==="updates" ? "No matching updates" : "No packages available");
+      line("p", tab==="updates" ? "Updates compares matching names and numeric versions against a bundled catalogue snapshot. Other packages may have updates elsewhere." :
+        "Choose Explore to browse community packages or Install from file to review a local .mpackage, .zip or .xml file.");
+      return;
+    }
+    const prior = installed(item);
+    if (reviewing || removing) {
+      const old = removing ? null : item.replaces;
+      const action = removing ? "Disable " : old ? "Replace the "+(prior ? "installed" : "disabled")+" copy of " : disabled(item) ? "Enable " : "Install ";
+      const renamed = old && old!==title(item) ? [" with ",isolate(title(item))] : [];
+      get("warning").replaceChildren(action,isolate(old ?? title(item)),...renamed,(current?.safeStart ? "? This reloads your profile. Nothing in it runs until you open the game without safe start." :
+        "? This reloads your profile and runs its startup scripts. The game stays connected.") +
+        (removing ? " Its file stays in this profile, so you can enable it again here." : ""));
+    }
+    line("h4",title(item));
+    if (item.description) line("p",item.description);
+    if (view.available.includes(item)) line("p","This package is disabled. Its file is kept but its scripts do not run. Choose Enable to review it and turn it on again.");
+    if (item.file) {
+      line("p",item.file);
+      if (prior) line("p","Installed version "+(prior.version || "unknown"));
+      line("p","Choose Review to download this community package and verify its checksum against the bundled catalogue. A matching checksum does not guarantee safe code.");
+    } else {
+      const counts = (["scripts","triggers","aliases","timers","keys","buttons","files"] as const)
+        .filter(k=>item[k]!=null).map(k=>item[k]+" "+k);
+      if (counts.length) line("p",counts.join(" · "));
+      if (item.skipped?.length) line("p","Skipped\n"+item.skipped.join("\n"));
+    }
+    if (item.sha256) line("code","SHA-256 "+item.sha256);
+  }
+  function choiceDetail() {
+    actions();
+    const info = get("info"), item = choice;
+    info.replaceChildren();
+    get("name").textContent = item?.name ?? "Game choices";
+    get("name").title = item?.name ?? "";
+    get("author").textContent = get("version").textContent = "";
+    get("subtitle").textContent = item ? "Offered by "+item.game : "";
+    get("review").hidden = true;
+    const line = (text:string) => {
+      const child = document.createElement("p");
+      child.textContent = text;
+      info.append(child);
+    };
+    if (!item) {
+      line("Games can offer you packages. When you answer “always” or “never”, your choice is listed here and you can change it.");
+      return;
+    }
+    if (item===viaProxy) get("subtitle").textContent = "Every game that uses a proxy";
+    const label = document.createElement("label"), select = document.createElement("select");
+    label.className = "pm-choice";
+    label.append(item===viaProxy ? "When you use a proxy and a game offers a package" : "When "+item.game+" offers this package",select);
+    const answers = item===viaProxy ? [["ask","Do the same as without a proxy"],["never","Ignore it"]] as const
+      : [["ask","Ask me"],["always","Always install it"],["never","Never install it"]] as const;
+    for (const [value,text] of answers) {
+      // Trust starts in the question itself, where the site is shown.
+      if (value==="always" && !item.site) continue;
+      select.add(new Option(text,value,false,value===item.choice));
+    }
+    select.onchange = () => void choices(item,select.value);
+    info.append(label);
+    if (item.site) line("“Always” covers only downloads from "+item.site+" while your connection to the game is encrypted. Anything else asks you first.");
+    if (item===viaProxy) return line("Package downloads do not go through the proxy, so the website sees your own address. “Ignore it” also stops packages you chose to always install.");
+    line("This does not remove a package you already have. Use Installed for that.");
+  }
+  function renderChoices() {
+    const list = get("results"), match = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    const visible = remembered.filter(item=>(item.name+" "+item.game).toLowerCase().includes(match));
+    if (!visible.includes(choice!)) choice = visible[0];
+    for (const item of visible) {
+      const row = document.createElement("button");
+      const name = document.createElement("b"), summary = document.createElement("span");
+      name.textContent = item.name;
+      summary.textContent = item===viaProxy ? (item.choice==="never" ? "Offers are ignored" : "Offers are allowed") : (item.choice==="always" ? "Always from " : "Never from ")+item.game;
+      row.append(name,summary);
+      row.setAttribute("aria-pressed",String(choice===item));
+      row.onclick = () => { choice = item; renderChoices(); };
+      list.append(row);
+    }
+    if (!visible.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No results";
+      list.append(empty);
+    }
+    choiceDetail();
+  }
+  async function choices(item?:Remembered, value?:string) {
+    if (busy || !dialog.open || !current || open.disabled) return;
+    const id = ++request;
+    busy = true;
+    get("content").inert = true;
+    try {
+      const response = await fetch("/packages",{method:"POST",headers:{...auth,"Content-Type":"application/json"},
+        body:JSON.stringify(item===viaProxy ? {action:"offerproxy",generation,allow:value==="ask"}
+          : item ? {action:"choose",generation,game:item.game,name:item.name,choice:value} : {action:"choices",generation}),
+        signal:AbortSignal.timeout(30000)});
+      if (!response.ok) throw Error(await response.text());
+      const next:{proxy:boolean; choices:Remembered[]} = await response.json();
+      if (id!==request) return;
+      viaProxy.choice = next.proxy ? "ask" : "never";
+      remembered = [...next.choices,viaProxy];
+      choice = item && remembered.find(other=>other.game===item.game && other.name===item.name);
+      say(item ? "Choice saved." : "");
+    } catch (error) {
+      if (id===request) say(error instanceof Error && error.message || "Your choices are unavailable.",true);
+    } finally {
+      if (id===request) {
+        busy = false;
+        get("content").inert = open.disabled;
+        if (tab==="choices") renderChoices();
+      }
+    }
+  }
+  function render(preferred?:Entry) {
+    const available = updates();
+    button("updates").textContent = "Updates"+(available.length ? " ("+available.length+")" : "");
+    for (const t of tabs) button(t).setAttribute("aria-pressed",String(tab===t));
+    if (tab==="choices") return renderChoices();
+    const list = get("results");
+    list.replaceChildren();
+    const items = tab==="installed" ? [...view.packages,...view.available] : tab==="updates" ? available : catalogue;
+    const match = search.value.trim().toLowerCase();
+    const visible = items.filter(item=>[item.name,item.author,item.description,item.version]
+      .some(text=>text?.toLowerCase().includes(match)));
+    selected = reviewing ? view.candidate : preferred && visible.includes(preferred) ? preferred : visible[0];
+    for (const item of visible) {
+      const row = document.createElement("button");
+      const name = document.createElement("b"), summary = document.createElement("span");
+      name.textContent = title(item);
+      summary.textContent = description(item);
+      row.append(name,summary);
+      row.title = title(item);
+      row.setAttribute("aria-pressed",String(selected===item));
+      row.onclick = () => {
+        resetReview();
+        selected = item;
+        list.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+        row.setAttribute("aria-pressed","true");
+        detail();
+      };
+      list.append(row);
+    }
+    if (!visible.length) {
+      const empty = document.createElement("p");
+      empty.textContent = match ? "No results" : tab==="updates" ? "No updates found" : "No packages";
+      list.append(empty);
+    }
+    detail();
+  }
+  function discard(revision:string, profile:number) {
+    void fetch("/packages", {method:"POST", headers:{...auth,"Content-Type":"application/json"},
+      body:JSON.stringify({action:"discard",generation:profile,revision})}).catch(()=>{});
+  }
+  function resetReview(release=true) {
+    if (reviewing && release) discard(view.revision,generation);
+    reviewing = removing = trust.checked = false;
+    say("");
+  }
+  function switchTab(next:Tab) {
+    resetReview();
+    tab = next;
+    search.value = "";
+    render();
+    if (tab==="choices") void choices();
+  }
+  button("make").onclick = () => {
+    if (!current || open.disabled || busy) return;
+    dialog.close();
+    void PackageMaker.start(current.profileGeneration);
+  };
+  for (const t of tabs) button(t).onclick = () => switchTab(t);
+  search.oninput = () => { resetReview(); render(); };
+  button("cancel").onclick = () => { resetReview(); render(selected); };
+  trust.onchange = actions;
+  button("remove").onclick = () => {
+    removing = true;
+    detail();
+    button("cancel").focus();
+  };
+  button("browse").onclick = () => file.click();
+  file.onchange = () => {
+    const archive = file.files?.[0];
+    file.value = "";
+    if (!archive) return;
+    const limit = /\.(mpackage|zip)$/i.test(archive.name) ? 768 : 48;
+    if (archive.size > limit*1024*1024) {
+      resetReview();
+      render();
+      return say(`Choose a file of at most ${limit} MiB.`,true);
+    }
+    void run("review",archive);
+  };
+  button("install").onclick = () => {
+    if (reviewing && trust.checked && selected) void run("install");
+  };
+  button("preview").onclick = () => {
+    if (selected && !button("preview").disabled) void run(selected.file ? "catalogue" : "restore");
+  };
+  button("confirm").onclick = () => { if (removing) void run("remove"); };
+
+  function clear() {
+    resetReview();
+    remembered = [];
+    view = {packages:[],available:[],revision:""};
+    search.value = "";
+    tab = "installed";
+    render();
+  }
+  async function run(action:"list"|"review"|"restore"|"catalogue"|"install"|"remove", upload?:File) {
+    if (busy || !dialog.open || !current || open.disabled) return;
+    if (current.profileGeneration !== generation) return say("Profile changed. Reopen Package Manager.",true);
+    const id = ++request;
+    busy = true;
+    get("content").inert = true;
+    const changing = action==="install" || action==="remove";
+    button("close").disabled = changing;
+    say(action==="list" ? "Loading packages…" : action==="catalogue" ? "Downloading for review…" :
+      changing ? "Reloading profile…" : "Reading package…");
+    try {
+      const params = {action,generation};
+      const details = action==="catalogue" ? {file:selected!.file} : action==="install" ?
+        {revision:view.revision,sha256:selected!.sha256} : action==="remove" || action==="restore" ?
+        {revision:view.revision,name:selected!.name} : {};
+      const response = await fetch(upload ?
+        "/package-review?"+new URLSearchParams({generation:String(generation),filename:upload.name}) : "/packages", {
+        method:"POST", headers:{...auth,"Content-Type":upload ? "application/octet-stream" : "application/json"},
+        body:upload ?? JSON.stringify({...params,...details}), signal:AbortSignal.timeout(action==="list" || action==="catalogue" ? 120000 : 660000)
+      });
+      if (!response.ok) throw Error(await response.text() || "Package operation unavailable.");
+      const next:View = await response.json();
+      if (id!==request) {
+        if (next.candidate) discard(next.revision,params.generation);
+        return;
+      }
+      // A successful operation has already consumed or replaced the candidate.
+      resetReview(false);
+      view = next;
+      if (action==="list" || changing) {
+        const name = selected?.name;
+        tab = "installed";
+        search.value = "";
+        render([...view.packages,...view.available].find(p=>p.name===name));
+      } else {
+        if (!next.candidate) throw Error("Review did not return a package.");
+        reviewing = true;
+        render();
+      }
+      say(next.message || (changing ? "Profile reloaded." : ""));
+    } catch (error) {
+      if (id!==request) return;
+      resetReview();
+      render();
+      say(error instanceof Error ? error.message : "Request unconfirmed. Reopen Package Manager.",true);
+    } finally {
+      if (id===request) {
+        get("content").inert = open.disabled;
+        button("close").disabled = busy = false;
+        if (reviewing) trust.focus();
+        else search.focus();
+      }
+    }
+  }
+  async function loadCatalogue() {
+    try {
+      const response = await fetch("/package-catalogue",{headers:auth,signal:AbortSignal.timeout(10000)});
+      if (!response.ok) throw Error();
+      const entries:{file:string;version:string;sha256:string}[] = await response.json();
+      catalogue = entries.map(item=>({...item,name:item.file.replace(/\.(mpackage|zip|xml)$/i,"")}));
+      if (dialog.open) render(selected);
+    } catch {
+      if (dialog.open) say("Community catalogue unavailable. Local files are still supported.",true);
+    }
+  }
+  function reset() {
+    request++;
+    busy = false;
+    get("content").inert = button("close").disabled = false;
+    clear();
+  }
+  open.onclick = () => {
+    if (!current || open.disabled || dialog.open) return;
+    generation = current.profileGeneration;
+    get("profile").textContent = "· "+current.profile;
+    // The event of the last close may still be queued.
+    reset();
+    dialog.showModal();
+    void run("list");
+    if (!catalogue.length) void loadCatalogue();
+  };
+  button("close").onclick = () => dialog.close();
+  dialog.oncancel = e => { if (button("close").disabled) e.preventDefault(); };
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    reset();
+    field.focus();
+  };
+  export function update(enabled:boolean, transient=false) {
+    open.disabled = !enabled;
+    PackageMaker.update(enabled,transient);
+    // A large archive check can pause the game loop past the poll timeout.
+    // Keep the review visible but inert until a fresh status arrives.
+    if (dialog.open) {
+      if (!enabled && !transient) dialog.close();
+      else get("content").inert = busy || !enabled;
+    }
+    if (reopen && enabled) {
+      reopen = false;
+      open.click();
+    }
+  }
+}

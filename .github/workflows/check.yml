@@ -1,0 +1,109 @@
+# Builds and tests M*st. It publishes nothing.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Debug data fills the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  RUST_VERSION: 1.100.1
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libpcre2-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev libdbus-1-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            desktop
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Check the game listings
+        run: |
+          python3 tools/check_games.py
+          cd tools && python3 -m unittest test_check_games
+      - name: Check formatting
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path desktop/Cargo.toml
+      - name: Check that ui/dist matches its sources
+        run: |
+          npm ci --prefix ui
+          npm run build --prefix ui
+          git diff --exit-code -- ui/dist
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test the client
+        run: cargo test --locked --workspace --no-fail-fast
+      - name: Test the desktop window
+        run: cargo test --locked --manifest-path desktop/Cargo.toml --no-fail-fast
+      - name: Test the browser server
+        run: |
+          npm ci --prefix server
+          npm test --prefix server
+      - name: Test the pages in Chromium
+        run: |
+          cargo build --locked -p mud-client
+          npx --prefix ui playwright-core install --with-deps --only-shell chromium
+          export CHROMIUM="$(find ~/.cache/ms-playwright -name chrome-headless-shell -type f | head -n 1)"
+          failed=0
+          for suite in browser multiline highlights attention window own-window walk editor key graph toolbar svg mapinfo \
+            format speech history scroll scroll-rows views views-3d anchors buttons button-editor media replay reset server sharing style silence package-offer map-offer package-maker notepad map-games tour app-window variables health last-location emergency-stop; do
+            node "ui/$suite-test.mjs" || { echo "::error::$suite failed"; failed=1; }
+          done
+          for page in ui/launcher-*-test.mjs ui/desktop-tabs-test.mjs; do
+            node "$page" || { echo "::error::$page failed"; failed=1; }
+          done
+          exit "$failed"
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal
+          rustup default $env:RUST_VERSION
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            desktop
+      - name: Build the client and launcher
+        run: cargo build --locked -p mud-client -p mud-portable
+      - name: Build the desktop window
+        run: cargo build --locked --manifest-path desktop/Cargo.toml
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast

@@ -1,0 +1,113 @@
+<MudletPackage version="1.001">
+  <!-- From Mudlet e78d5751 src/packages/generic_mapper/generic_mapper.xml -->
+  <TriggerPackage>
+    <Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+      <name>onNewLine Trigger</name>
+      <script />
+      <triggerType>0</triggerType>
+      <conditonLineDelta>0</conditonLineDelta>
+      <mStayOpen>0</mStayOpen>
+      <mCommand />
+      <packageName />
+      <mFgColor>#ff0000</mFgColor>
+      <mBgColor>#ffff00</mBgColor>
+      <mSoundFile />
+      <colorTriggerFgColor>#000000</colorTriggerFgColor>
+      <colorTriggerBgColor>#000000</colorTriggerBgColor>
+      <regexCodeList>
+        <string>map.eventHandler("onNewLine")</string>
+      </regexCodeList>
+      <regexCodePropertyList>
+        <integer>4</integer>
+      </regexCodePropertyList>
+    </Trigger>
+  </TriggerPackage>
+  <!-- From Mudlet e78d5751 src/mudlet-mapper.xml -->
+  <TimerPackage>
+    <TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+      <name>Mudlet Mapper</name>
+      <script />
+      <command />
+      <packageName />
+      <time>00:00:00.000</time>
+      <Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+        <name>Check for updates periodically</name>
+        <script>mmp.checkforupdate()</script>
+        <command />
+        <packageName />
+        <time>01:00:00.000</time>
+      </Timer>
+    </TimerGroup>
+  </TimerPackage>
+  <!-- From Mudlet e78d5751 src/mudlet-lua/tests/fixtures/packages/sources/mudlet-spec-straynotes/mudlet-spec-straynotes.xml -->
+  <AliasPackage>
+    <Alias isActive="yes" isFolder="no">
+      <name>mudlet-spec-straynotes alias</name>
+      <script />
+      <command />
+      <packageName />
+      <regex>^mudlet-spec-straynotes$</regex>
+    </Alias>
+  </AliasPackage>
+  <!-- From Mudlet e78d5751 src/mudlet-lua/tests/fixtures/packages/sources/mudlet-spec-buttonskeystimers/mudlet-spec-buttonskeystimers.xml -->
+  <ActionPackage>
+    <ActionGroup isActive="yes" isFolder="yes" isPushButton="no" isFlatButton="no" useCustomLayout="no">
+      <name>fuzz side bar</name>
+      <packageName />
+      <script />
+      <css />
+      <commandButtonUp />
+      <commandButtonDown />
+      <icon />
+      <orientation>1</orientation>
+      <location>2</location>
+      <posX>0</posX>
+      <posY>0</posY>
+      <mButtonState>1</mButtonState>
+      <sizeX>0</sizeX>
+      <sizeY>0</sizeY>
+      <buttonColumn>2</buttonColumn>
+      <buttonFillerOffset>0</buttonFillerOffset>
+      <buttonRotation>0</buttonRotation>
+      <Action isActive="yes" isFolder="no" isPushButton="no" isFlatButton="no" useCustomLayout="no">
+        <name>fuzz side button</name>
+        <packageName />
+        <script />
+        <css />
+        <commandButtonUp>score</commandButtonUp>
+        <commandButtonDown />
+        <icon />
+        <orientation>0</orientation>
+        <location>2</location>
+        <posX>0</posX>
+        <posY>0</posY>
+        <mButtonState>1</mButtonState>
+        <sizeX>0</sizeX>
+        <sizeY>0</sizeY>
+        <buttonColumn>1</buttonColumn>
+        <buttonFillerOffset>0</buttonFillerOffset>
+        <buttonRotation>0</buttonRotation>
+      </Action>
+    </ActionGroup>
+  </ActionPackage>
+  <!-- From Mudlet e78d5751 src/mudlet-lua/tests/fixtures/packages/sources/mudlet-spec-brokenscripts/mudlet-spec-brokenscripts.xml -->
+  <ScriptPackage>
+    <Script isActive="yes" isFolder="no">
+      <name>mudlet-spec-brokenscripts first</name>
+      <packageName />
+      <script>mudletSpecBrokenScriptsMissing()</script>
+      <eventHandlerList />
+    </Script>
+  </ScriptPackage>
+  <!-- From Mudlet e78d5751 src/mudlet-lua/tests/fixtures/packages/sources/mudlet-spec-selfremove/mudlet-spec-selfremove.xml -->
+  <KeyPackage>
+    <Key isActive="yes" isFolder="no">
+      <name>mudlet-spec-selfremove key</name>
+      <packageName />
+      <script />
+      <command />
+      <keyCode>16777269</keyCode>
+      <keyModifier>134217728</keyModifier>
+    </Key>
+  </KeyPackage>
+</MudletPackage>

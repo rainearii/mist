@@ -1,0 +1,15 @@
+# Put your game's address here, then run: docker compose up -d
+services:
+  mist:
+    image: ghcr.io/rainearii/mist:latest
+    restart: unless-stopped
+    environment:
+      MIST_ONLY_GAME: tls://game.example:4000
+      MIST_ONLY_GAME_NAME: My Game
+      # Right only while players must come through your web server, as below.
+      MIST_BEHIND_PROXY: "yes"
+    ports:
+      - 127.0.0.1:8080:8080 # Your web server on this computer passes players on to it.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MudletPackage version="1.001">
+  <ScriptPackage>
+    <Script isActive="yes" isFolder="no">
+      <name>Arithmetic</name>
+      <script><![CDATA[
+local precedence = {["+"] = 1, ["-"] = 1, ["*"] = 2, ["/"] = 2, ["^"] = 4}
+
+local function finite(n)
+  if n ~= n or math.abs(n) == math.huge then
+    error("non-finite result", 0)
+  end
+  return n
+end
+
+local function calculate(text)
+  local pos = 1
+  local function peek()
+    pos = text:match("^%s*()", pos)
+    return text:sub(pos, pos)
+  end
+
+  local function expression(minimum, depth)
+    if depth > 32 then error("expression too deeply nested", 0) end
+    local token = peek()
+    local value
+    if token == "(" then
+      pos = pos + 1
+      value = expression(1, depth + 1)
+      if peek() ~= ")" then error("expected ) at byte " .. pos, 0) end
+      pos = pos + 1
+    elseif token == "+" or token == "-" then
+      pos = pos + 1
+      -- A leading sign binds less tightly than exponentiation.
+      value = expression(3, depth + 1)
+      if token == "-" then value = -value end
+    else
+      local number = text:match("^%d+%.?%d*", pos) or text:match("^%.%d+", pos)
+      if not number then error("expected number at byte " .. pos, 0) end
+      pos = pos + #number
+      value = finite(tonumber(number) + 0.0)
+    end
+
+    while true do
+      local op = peek()
+      local rank = precedence[op]
+      if not rank or rank < minimum then return value end
+      pos = pos + 1
+      -- Only powers can consume another operator of the same rank on the right.
+      local rhs = expression(op == "^" and rank or rank + 1, depth + 1)
+      if op == "+" then value = value + rhs
+      elseif op == "-" then value = value - rhs
+      elseif op == "*" then value = value * rhs
+      elseif op == "/" then
+        if rhs == 0 then error("division by zero", 0) end
+        value = value / rhs
+      else value = value ^ rhs end
+      finite(value)
+    end
+  end
+
+  local result = expression(1, 0)
+  if peek() ~= "" then error("unexpected input at byte " .. pos, 0) end
+  return result
+end
+
+function doMath(text, show)
+  if type(text) ~= "string" then return nil, "expected expression string" end
+  if #text > 512 then return nil, "expression exceeds 512 bytes" end
+  local ok, result = pcall(calculate, text)
+  if not ok then return nil, result end
+  if show then echo(tostring(result) .. "\n") end
+  return result
+end
+]]></script>
+    </Script>
+  </ScriptPackage>
+</MudletPackage>

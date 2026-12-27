@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "none",
+    "outDir": "dist",
+    "noEmitOnError": true
+  },
+  "files": ["boot.ts", "theme.ts", "locale.ts", "own-window.ts", "app.ts", "palette.ts", "room-data.ts", "variables.ts", "health.ts", "retry.ts", "stuck.ts", "tab-gap.ts", "notepad.ts", "tour.ts", "reader.ts", "highlight-paint.ts", "highlights.ts", "widgets.ts", "speech.ts", "media.ts", "mxp.ts", "exit-lines.ts", "map-pins.ts", "map3d.ts", "atlas.ts", "terrain.ts", "preferences.ts", "package-manager.ts", "package-offer.ts", "map-offer.ts", "safe-start.ts", "backups.ts", "package-maker.ts", "mcp.ts"]
+}

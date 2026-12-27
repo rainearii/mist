@@ -1,0 +1,12 @@
+{
+  "name": "mist-console",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}

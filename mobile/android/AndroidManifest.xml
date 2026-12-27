@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="me.qeepto.mist">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- extractNativeLibs: the client is a program, and Android only runs programs from the
+       folder where it unpacks an app's libraries. No backup: the files hold private keys. -->
+  <application
+      android:label="@string/app"
+      android:icon="@mipmap/icon"
+      android:theme="@style/Mist"
+      android:allowBackup="false"
+      android:extractNativeLibs="true"
+      android:enableOnBackInvokedCallback="false"
+      android:networkSecurityConfig="@xml/network">
+    <!-- Turning the device must not empty the form for a game. -->
+    <activity
+        android:name=".MainActivity"
+        android:exported="true"
+        android:launchMode="singleTop"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <activity
+        android:name=".ConsoleActivity"
+        android:exported="false"
+        android:launchMode="singleTop"
+        android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale" />
+    <service android:name=".Session" android:exported="false" android:foregroundServiceType="specialUse">
+      <property
+          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Keeps the player's connection to a text game open while they use another app" />
+    </service>
+  </application>
+</manifest>

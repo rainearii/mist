@@ -1,0 +1,6 @@
+/* Match the console's base colours. The URL fragment is the launch theme. */
+html {color-scheme:dark;height:100%;font:14px system-ui,sans-serif;background:#0b131b;color:#92a5ac}
+body {height:100%;margin:0;display:grid;place-items:center}
+@media (prefers-color-scheme:light) {html {color-scheme:light;background:#fff;color:#4c6170}}
+html:target {color-scheme:light;background:#fff;color:#4c6170}
+body:target {color-scheme:dark;background:#0b131b;color:#92a5ac}

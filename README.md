@@ -1,0 +1,114 @@
+# M\*st
+
+A modern MU\* client written in Rust. Pronounced **Mist**, the name
+combines M\* with the last two letters of Rust.
+
+It is based on [Mudlet](https://github.com/Mudlet/Mudlet) and runs Mudlet
+scripts and packages. It includes a desktop window, a terminal client, a
+Lua 5.1 scripting engine and a renderer for a subset of Geyser. M\*st is a
+separate project, not affiliated with or endorsed by Mudlet.
+
+It also runs [inside a web browser](docs/browser.md) and
+[on Android](mobile/android/README.md). Both are new and less tested.
+
+**Do you run a game?** You can [host M\*st for your players](server/README.md) and
+[allow only your game](server/README.md#allow-only-your-game).
+You can also [ask to have your game listed](games/README.md).
+
+This is a preview. Version 1.0 waits for a checked list of games to choose from.
+The port is unfinished too: [Porting notes](PORTING.md) list what works, what is
+missing and where M\*st differs from Mudlet on purpose.
+
+## Download
+
+[Releases](https://github.com/rainearii/mist/releases) has builds for 64-bit
+Windows and Linux.
+
+- On **Windows**, run the file that ends in `-setup.exe`. It installs M\*st for you
+  alone, adds it to the Start menu and needs no administrator rights.
+- On **Linux**, or on Windows without installing, unpack the archive to a folder you
+  can write to and run `mist` (`mist.exe` on Windows).
+
+Your games and settings stay in the `data` folder beside the program.
+
+- **Windows** needs the Microsoft Edge WebView2 Runtime, which most PCs already
+  have. The programs are not code-signed, so Windows may show a warning the
+  first time. See the [Windows guide](docs/windows.md).
+- **Linux** needs a 64-bit x86 system with glibc 2.39 or newer, such as Ubuntu 24.04,
+  Debian 13 or Fedora 40. It also needs GTK 3, WebKitGTK 4.1, D-Bus and the PCRE2
+  8-bit library.
+- **macOS** and iPhone have no build yet.
+
+Compare the file's SHA-256 checksum with the one on the release page. The
+launcher can install later versions itself. It checks their signature first.
+See [updates](docs/portable.md#updates-from-github).
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## Start playing
+
+Run `mist`, enter the game's address and port, choose TLS, SSH or Telnet, and choose
+**Connect**. [Playing in the desktop window](docs/getting-started.md) shows the rest.
+
+![Connection manager with a new game filled in](docs/launcher.png)
+
+![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
+
+## Guides for players
+
+- [Playing in the desktop window](docs/getting-started.md)
+- [When something goes wrong](docs/troubleshooting.md)
+- [Back up, move or restore your games](docs/backup.md)
+- [Settings, fonts and command history](docs/preferences.md)
+- [Maps](docs/map-tools.md) and [exploring areas](docs/atlas.md)
+- [Aliases, triggers, timers and keys](docs/automation-editor.md)
+- [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
+- [Recordings and replay](docs/replay.md)
+- [Connection manager: SSH keys, saved passwords, tabs](desktop/README.md)
+- [The portable folder and updates](docs/portable.md)
+- [Windows](docs/windows.md)
+- [Playing in a terminal](docs/terminal.md) or in
+  [a browser on your own computer](docs/local-browser.md)
+- [Coming from MUSHclient](docs/mushclient-world.md)
+- [Let an AI assistant read or test a live profile (MCP)](docs/mcp.md), off by default
+
+## Packages and scripts
+
+- [Packages and modules](docs/packages.md)
+- [Startup scripts and examples](docs/lua-examples.md)
+- [Script functions](docs/api.md)
+- [Named scripts and events](docs/scripts.md)
+- [Differences from Mudlet for scripts](docs/script-conversion.md)
+- [Which community packages work](docs/catalogue-results.md)
+
+## For developers
+
+- [Contributing](CONTRIBUTING.md)
+- [How the code is organized](docs/code-overview.md)
+- [Testing](docs/testing.md)
+- [Porting notes](PORTING.md)
+- [Security review](docs/security-audit.md)
+- [Changes](CHANGELOG.md)
+
+Two plans are not finished: [sign-in through a game's website](docs/oidc.md) and
+[Steam](docs/steam.md).
+
+## Licence and credit
+
+The code is GPL-3.0-or-later, see `COPYING`.
+
+The M\*st icon is not covered by the GPL. You may copy and share it unchanged as
+part of Mist, or to refer to it. A changed version of Mist must use its own icon.
+[brand/README.md](brand/README.md) lists the files.
+
+This is a derived work of Mudlet, copyright by Heiko Koehn, Vadim Peretokin,
+Stephen Lyons, Ahmed Charles and the other Mudlet authors, used under the GNU
+GPL version 2 or later. Ported from Mudlet commit `e78d575`. The original Lua
+library is under `crates/mud-lua/vendor/mudlet-lua/lua`.
+
+The [bundled Hack fonts](crates/mud-client/fonts/Hack.zip) are unmodified
+[Hack v3.003](https://github.com/source-foundry/Hack/tree/v3.003) typefaces.
+The archive includes the original [MIT and Bitstream Vera notices](https://github.com/source-foundry/Hack/blob/v3.003/LICENSE.md).
+Optional Google Fonts downloads retain their own SIL Open Font License
+and copyright notices. See the [font manifest](crates/mud-client/fonts/packs.json)
+for the exact source files and hashes.

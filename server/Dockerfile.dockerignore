@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/target
+# The client embeds two parts of the desktop app.
+desktop/*
+!desktop/icons
+!desktop/launcher
+docs
+mobile
+results
+server/site

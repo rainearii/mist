@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "config": {"enableGMCP": false},
+  "automation": {
+    "version": 1,
+    "aliases": [{"name": "walk", "parent": null, "enabled": true, "source": "send('north')", "data": "^walk$"}],
+    "triggers": [{"name": "harbour", "parent": null, "enabled": true, "source": "", "data": [{"substring": "Harbour"}]}],
+    "timers": [{"name": "tide", "parent": null, "enabled": false, "source": "", "data": 60000}],
+    "keys": [{"name": "north", "parent": null, "enabled": true, "source": "send('north')", "data": [0, 16777235]}],
+    "buttons": [
+      {"name": "Bar", "parent": null, "enabled": true, "source": "", "data": {"group": true, "location": 2, "vertical": false, "columns": 3, "offset": 0, "rotation": 0, "css": "", "icon": "", "toggle": false, "down": "", "up": ""}},
+      {"name": "Go", "parent": 0, "enabled": true, "source": "send('go')", "data": {"group": false, "location": 0, "vertical": false, "columns": 0, "offset": 0, "rotation": 0, "css": "", "icon": "", "toggle": false, "down": "go", "up": ""}}
+    ],
+    "scripts": [{"name": "greeting", "parent": null, "enabled": true, "source": "greeting = 'hello'", "data": null}],
+    "stopwatches": [{"id": 1, "name": "voyage", "elapsed_ms": 1500, "saved_at_ms": null}]
+  }
+}

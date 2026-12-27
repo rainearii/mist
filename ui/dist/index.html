@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>M*st</title>
+    <script src="/boot.js"></script>
+    <script src="/theme.js"></script>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/widgets.css" />
+    <link rel="stylesheet" href="/palette.css" />
+    <link rel="stylesheet" href="/automation.css" />
+    <link rel="stylesheet" href="/light.css" />
+    <script defer src="/automation.js"></script>
+    <script defer src="/own-window.js"></script>
+    <script defer src="/highlight-paint.js"></script>
+    <script defer src="/highlights.js"></script>
+    <script defer src="/widgets.js"></script>
+    <script defer src="/speech.js"></script>
+    <script defer src="/mxp.js"></script>
+    <script defer src="/media.js"></script>
+    <script defer src="/exit-lines.js"></script>
+    <script defer src="/map-pins.js"></script>
+    <script defer src="/terrain.js"></script>
+    <script defer src="/map3d.js"></script>
+    <script defer src="/atlas.js"></script>
+    <script defer src="/locale.js"></script>
+    <script defer src="/preferences.js"></script>
+    <script defer src="/mcp.js"></script>
+    <script defer src="/package-manager.js"></script>
+    <script defer src="/package-offer.js"></script>
+    <script defer src="/map-offer.js"></script>
+    <script defer src="/safe-start.js"></script>
+    <script defer src="/backups.js"></script>
+    <script defer src="/package-maker.js"></script>
+    <script defer src="/palette.js"></script>
+    <script defer src="/room-data.js"></script>
+    <script defer src="/variables.js"></script>
+    <script defer src="/health.js"></script>
+    <script defer src="/retry.js"></script>
+    <script defer src="/stuck.js"></script>
+    <script defer src="/tab-gap.js"></script>
+    <script defer src="/reader.js"></script>
+    <script defer src="/app.js"></script>
+    <script defer src="/notepad.js"></script>
+    <script defer src="/tour.js"></script>
+  </head>
+  <body>
+    <div class="screen-reader-only">
+      <div id="announcements" aria-live="polite" aria-atomic="true"></div>
+      <div id="urgent-announcements" aria-live="assertive" aria-atomic="true"></div>
+    </div>
+    <section id="notepad" role="dialog" aria-labelledby="notepad-title" hidden>
+      <div id="notepad-head"><h2 id="notepad-title">Notepad</h2><span id="notepad-status" role="status"></span><button id="notepad-close" type="button" aria-label="Close notepad">×</button></div>
+      <textarea id="notepad-text" aria-label="Notes for this game" placeholder="Notes for this game" readonly></textarea>
+    </section>
+    <div id="notifications" role="status" aria-label="Game notifications"></div>
+    <header id="menubar" aria-label="Game controls" aria-keyshortcuts="F10">
+      <details id="games-menu">
+        <summary title="F10 opens the game menu">Games</summary>
+        <div>
+          <span id="host"></span>
+          <span id="packages"></span>
+          <button id="connections-open" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v6H4z M4 14h16v6H4z M7 8h.1 M7 17h.1"/></svg>Connections…</button>
+          <button id="reconnect" data-shortcut="Alt+R" data-swapped disabled>Reconnect</button>
+          <button id="quit" data-shortcut="Alt+D" disabled>Disconnect</button>
+        </div>
+      </details>
+      <details id="tools-menu">
+        <summary>Toolbox</summary>
+        <div>
+          <div class="menu-group">
+            <button id="palette-open" data-shortcut="Ctrl+K" aria-haspopup="dialog" disabled>Find an action</button>
+            <button id="script-editor" data-automation="triggers" data-shortcut="Alt+E" aria-haspopup="dialog" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16"/></svg>Script editor</button>
+            <button id="automation-triggers" data-automation="triggers" aria-haspopup="dialog" disabled>Triggers</button>
+            <button id="automation-aliases" data-automation="aliases" aria-haspopup="dialog" disabled>Aliases</button>
+            <button id="automation-timers" data-automation="timers" aria-haspopup="dialog" disabled>Timers</button>
+            <button id="automation-scripts" data-automation="scripts" aria-haspopup="dialog" disabled>Scripts</button>
+            <button id="automation-keys" data-automation="keys" aria-haspopup="dialog" disabled>Keys</button>
+            <button id="variables-open" aria-haspopup="dialog" aria-controls="variables" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4c-3 0-1 7-4 8 3 1 1 8 4 8 M16 4c3 0 1 7 4 8-3 1-1 8-4 8 M10 10l4 4 M14 10l-4 4"/></svg>Variables</button>
+            <button id="highlights-open" aria-haspopup="dialog" aria-controls="highlights" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4l6 6-8 7-5-5z M7 12l-3 5h5l3 0 M4 21h16"/></svg>Highlights</button>
+          </div>
+          <div class="menu-group">
+            <button id="package-manager-open" data-shortcut="Alt+O" aria-haspopup="dialog" aria-controls="package-manager" disabled>Package Manager</button>
+            <button id="backups-open" aria-haspopup="dialog" aria-controls="backups" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v4H3z M5 9v10h14V9 M10 13h4"/></svg>Backups</button>
+            <button id="notepad-open" data-shortcut="Alt+N" aria-pressed="false" aria-controls="notepad">Notepad</button>
+            <button id="show-map" data-shortcut="Alt+M" aria-pressed="false">Show map</button>
+          </div>
+          <div class="menu-group">
+            <button id="emergency" data-shortcut="Ctrl+Alt+S" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z M9.5 9.5h5v5h-5z"/></svg>Emergency stop</button>
+          </div>
+        </div>
+      </details>
+      <details id="log-menu">
+        <summary>Log</summary>
+        <div>
+          <div class="menu-group">
+            <button id="review-output" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2z M12 6v14"/></svg>Review output</button>
+            <button id="show-errors" aria-haspopup="dialog">Show errors</button>
+            <button id="room-inspect" aria-haspopup="dialog" aria-controls="room-inspector" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 8h8v8H8z M12 2v6 M12 16v6 M2 12h6 M16 12h6"/></svg>Inspect room data</button>
+          </div>
+          <div class="menu-group">
+            <button id="record" aria-haspopup="dialog" aria-controls="record-dialog" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M8 9a2 2 0 1 0 .1 0z M16 9a2 2 0 1 0 .1 0z M8 16h8"/></svg>Record</button>
+            <button id="quick-replay" data-shortcut="Ctrl+Alt+R" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 .1 0z M10 8.5v7l6-3.5z"/></svg>Record replay</button>
+            <button id="quick-log" data-shortcut="Ctrl+Alt+L" disabled>Record log</button>
+            <button id="share" aria-haspopup="dialog" aria-controls="sharing" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 3a2.5 2.5 0 1 0 .1 0z M6 9.5a2.5 2.5 0 1 0 .1 0z M18 16a2.5 2.5 0 1 0 .1 0z M8.3 10.8l7.4-4.1 M8.3 13.2l7.4 4.1"/></svg>Share</button>
+          </div>
+        </div>
+      </details>
+      <details id="options-menu">
+        <summary>Options</summary>
+        <div>
+          <div class="menu-group">
+            <button id="display-open" data-shortcut="Alt+P" aria-haspopup="dialog" disabled>Preferences</button>
+            <button id="toggle-time" data-shortcut="Ctrl+Alt+T" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3a5 5 0 1 0 .1 0z M8 5.5V8l2 1 M16 5h5 M16 10h5 M3 16h18 M3 20h12"/></svg>Timestamps</button>
+          </div>
+          <div class="menu-group">
+            <button id="compactInput" data-shortcut="Alt+L" title="Hide the search box and buttons beside the command line" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9.5h18v5H3z M12 2v4 M9.5 4l2.5 2.5L14.5 4 M12 22v-4 M9.5 20l2.5-2.5 2.5 2.5"/></svg>Compact input line</button>
+            <button id="history" aria-haspopup="dialog" title="Search command history (Ctrl+R)" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2 M4 3v5h5 M12 8v4l3 2"/></svg>History</button>
+            <button id="multi-open" aria-haspopup="dialog" title="Compose multiple commands (Shift+Enter)" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3z M7 8h10 M7 12h10 M7 16h5"/></svg>Multiline</button>
+          </div>
+          <div class="menu-group">
+            <button id="mute" data-shortcut="Alt+K" aria-pressed="false">Mute all media</button>
+            <button id="muteApi" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9h3l4-4v14l-4-4H2z M16 8l-3 4 3 4 M19 8l3 4-3 4"/></svg>Mute sounds from scripts</button>
+            <button id="muteGame" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9h3l4-4v14l-4-4H2z M13 8h9v8h-9z M16 11h.1 M19 13h.1"/></svg>Mute sounds from the game</button>
+          </div>
+        </div>
+      </details>
+      <details id="window-menu">
+        <summary>Window</summary>
+        <div>
+          <button id="fullscreen" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg>Fullscreen</button>
+          <button id="on-top" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6l-1 7 4 4H6l4-4z M12 14v7"/></svg>Always on top</button>
+          <button id="tabs-open" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19V6h7l2 3h9v10z M12 6h4l2 3"/></svg>Tabs or separate windows…</button>
+          <button id="tab-move" aria-haspopup="menu" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5H3v14h7 M14 5h7v14h-7 M7 12h9 M13 9l3 3-3 3"/></svg>Move to another window…</button>
+          <button id="menu-find"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18 M3 10h6 M3 15h5 M14 10a4 4 0 1 0 .1 0z M17 17l4 4"/></svg>Find in console</button>
+          <button id="menu-console" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M7 9l3 3-3 3 M12 15h5"/></svg>Console only</button>
+          <button id="hide-package-map" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4l6 2 6-2v13 M3 6v14l6-2 6 2 M9 9v9 M15 6v6 M3 3l18 18"/></svg>Hide package map</button>
+          <button id="smaller"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 19L8 5l6 14 M4.5 14h7 M16 9h6"/></svg>Decrease font size</button>
+          <button id="larger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 19L8 5l6 14 M4.5 14h7 M16 9h6 M19 6v6"/></svg>Increase font size</button>
+          <span id="panel-heading">Dockable script windows</span>
+          <div id="panel-choices" role="group" aria-labelledby="panel-heading"></div>
+        </div>
+      </details>
+      <details id="help-menu">
+        <summary>Help</summary>
+        <div>
+          <button id="help-open" aria-haspopup="dialog" aria-controls="game-help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 .1 0z M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8 M12 17v.1"/></svg>Getting started</button>
+          <button id="health-open" aria-haspopup="dialog" aria-controls="health-dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Connection health</button>
+          <button id="tour-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>Take a tour</button>
+          <button id="shortcuts-open" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14l2 2v14l-2 2H5l-2-2V5z M8 16l4-9 4 9 M9.5 13h5"/></svg>Keyboard shortcuts</button>
+        </div>
+      </details>
+      <details id="about-menu">
+        <summary>About</summary>
+        <div><button id="about-open" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 .1 0z M12 11v6 M12 7.5v.1"/></svg>About M*st</button></div>
+      </details>
+      <button id="toggle" aria-controls="side" aria-expanded="false" title="Toggle map, vitals and movement">Map</button>
+      <button id="find-open" aria-controls="find-panel" title="Find in console (Ctrl+F)" disabled>Find</button>
+      <button id="focus-log" aria-controls="workspace" aria-pressed="false" title="Temporarily hide package panels and expand game output" hidden>Console only</button>
+      <div id="scroll-pages" role="group" aria-label="Console scrollback" hidden>
+        <button id="scroll-older" aria-label="Jump to the oldest output" aria-controls="log" disabled>↑</button>
+        <button id="scroll-newer" aria-label="Jump to the newest output" aria-controls="log" disabled>↓</button>
+      </div>
+      <div class="space"></div>
+      <span id="profile"></span>
+      <span id="transport"></span><span id="gmcp"></span>
+      <span id="status" role="status">Connecting</span>
+    </header>
+    <div id="toolbar" role="toolbar" aria-label="Main toolbar" hidden>
+      <span class="swap">
+      <button type="button" data-for="reconnect"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6 M20 5v6h-6"/></svg><span>Reconnect</span></button>
+      <button type="button" data-for="quit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v8 M7 6a8 8 0 1 0 10 0"/></svg><span>Disconnect</span></button>
+      </span>
+      <span class="divider"></span>
+      <button type="button" data-for="automation-triggers"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span>Triggers</span></button>
+      <button type="button" data-for="automation-aliases"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10l-3-3 M20 17H10l3 3"/></svg><span>Aliases</span></button>
+      <button type="button" data-for="automation-timers"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5a8 8 0 1 0 .1 0z M12 9v4l3 2 M10 2h4"/></svg><span>Timers</span></button>
+      <button type="button" data-for="automation-scripts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7"/></svg><span>Scripts</span></button>
+      <button type="button" data-for="automation-keys"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18v11H3z M7 11h.1 M12 11h.1 M17 11h.1 M8 15h8"/></svg><span>Keys</span></button>
+      <span class="divider"></span>
+      <button type="button" data-for="show-map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14"/></svg><span>Map</span></button>
+      <button type="button" data-for="notepad-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z M14 20v-5h5 M8 9h8"/></svg><span>Notepad</span></button>
+      <button type="button" data-for="package-manager-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9"/></svg><span>Packages</span></button>
+      <button type="button" data-for="show-errors"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4L3 20h18z M12 10v5 M12 17.5v.1"/></svg><span>Errors</span></button>
+      <span class="divider"></span>
+      <button type="button" data-for="quick-log"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6a6 6 0 1 0 .1 0z M12 10a2 2 0 1 0 .1 0z"/></svg><span>Record log</span></button>
+      <button type="button" data-for="mute"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z M16 9l5 6 M21 9l-5 6"/></svg><span>Mute</span></button>
+      <button type="button" data-for="palette-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 .1 0z M15 15l6 6"/></svg><span>Find an action</span></button>
+      <button type="button" data-for="display-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16 M4 17h16 M9 4v6 M15 14v6"/></svg><span>Preferences</span></button>
+    </div>
+    <div id="tab-gap" hidden></div>
+    <dialog class="info-panel" id="panel-placement" aria-labelledby="placement-title">
+      <h2 id="placement-title">Position and size</h2>
+      <p id="placement-hint"></p>
+      <form>
+        <div class="placement-grid">
+          <label>Left<input name="left" type="number" min="0" required autofocus></label>
+          <label>Top<input name="top" type="number" min="0" required></label>
+          <label>Width<input name="width" type="number" required></label>
+          <label>Height<input name="height" type="number" required></label>
+        </div>
+        <div class="placement-actions">
+          <button type="button" id="placement-center">Center</button>
+          <button type="button" id="placement-fit">Fit workspace</button>
+          <button type="button" id="placement-cancel">Cancel</button>
+          <button type="submit">Apply</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="info-panel" id="lua-errors" aria-labelledby="errors-heading">
+      <h2 id="errors-heading">Lua errors</h2>
+      <p>Recent errors in this session, newest first</p>
+      <pre id="error-list"></pre>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog class="info-panel" id="health-dialog" aria-labelledby="health-heading">
+      <h2 id="health-heading">Connection health</h2>
+      <dl id="health-list"></dl>
+      <p id="health-status" role="status"></p>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog class="info-panel" id="search-review" aria-labelledby="search-review-title">
+      <h2 id="search-review-title"></h2>
+      <p dir="auto"></p>
+      <form method="dialog"><button autofocus>Cancel</button> <button type="button">Open in browser</button></form>
+    </dialog>
+    <dialog class="info-panel" id="about-dialog" aria-label="About M*st">
+      <img src="/icon.svg" alt="" width="96" height="96">
+      <h2>M*st</h2>
+      <p>A Rust client for text worlds</p>
+      <p>Distributed under the GNU General Public License, version 3 or later.</p>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog class="info-panel" id="shortcut-dialog" aria-label="Keyboard shortcuts">
+      <h2>Keyboard shortcuts</h2><dl id="shortcut-list"></dl>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <dialog id="package-maker" aria-labelledby="mk-title">
+      <div class="pm-caption">
+        <h2 id="mk-title">Make a package</h2>
+        <button id="mk-close" aria-label="Close make a package" title="Close (Esc)">×</button>
+      </div>
+      <form id="mk-form" autocomplete="off">
+        <div id="mk-content">
+          <div id="mk-choose">
+            <section>
+              <h3>What to include</h3>
+              <p>Tick what belongs in the package. Ticking a group takes everything in it.</p>
+              <div id="mk-rules" tabindex="0" role="group" aria-label="Rules to include"></div>
+              <p id="mk-count" aria-live="polite"></p>
+            </section>
+            <section id="mk-about">
+              <h3>About the package</h3>
+              <label>Package name <input id="mk-name" maxlength="100" required /></label>
+              <label>Title <input id="mk-package-title" maxlength="200" /></label>
+              <label>Version <input id="mk-version" maxlength="200" placeholder="1.0" /></label>
+              <label>Author <input id="mk-author" maxlength="200" /></label>
+              <label>Description <textarea id="mk-description" rows="3" maxlength="16000"></textarea></label>
+              <label>Icon (optional) <input type="file" id="mk-icon" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,.ico,.bmp" /></label>
+              <div>
+                <button type="button" id="mk-add">Add files</button> Pictures, sounds and other files your scripts use.
+                <input type="file" id="mk-files" multiple hidden />
+                <ul id="mk-file-list"></ul>
+              </div>
+            </section>
+          </div>
+          <div id="mk-check" hidden>
+            <h3>Check before you share it</h3>
+            <p>Scripts can contain private details, such as passwords, character names or messages. Anyone who gets the package can read everything below. Your saved logins, settings and logs are never added.</p>
+            <p id="mk-flagged"></p>
+            <div id="mk-contents"></div>
+          </div>
+        </div>
+        <p id="mk-message" role="status"></p>
+        <div id="mk-actions">
+          <label hidden><input type="checkbox" id="mk-agree" /> I have checked what is included.</label>
+          <button type="button" id="mk-back" hidden>Back</button>
+          <button type="button" id="mk-replace" hidden>Replace it</button>
+          <button type="button" id="mk-save" hidden disabled>Save package</button>
+          <button type="button" id="mk-download" hidden>Download a copy</button>
+          <button type="button" id="mk-review" disabled>Review</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="package-manager" aria-labelledby="pm-title">
+      <div class="pm-caption">
+        <h2 id="pm-title">Package Manager <span id="pm-profile"></span></h2>
+        <button id="pm-close" aria-label="Close package manager" title="Close (Esc)">×</button>
+      </div>
+      <div id="pm-content">
+        <div id="pm-tabs" role="group" aria-label="Package views">
+          <button id="pm-explore">Explore</button>
+          <button id="pm-installed" aria-pressed="true">Installed</button>
+          <button id="pm-updates">Updates</button>
+          <button id="pm-choices">Game choices</button>
+        </div>
+        <div id="pm-columns">
+          <div id="pm-library">
+            <input type="search" id="pm-search" aria-label="Search packages" placeholder="Search packages" autocomplete="off" />
+            <div id="pm-results" role="group" aria-label="Packages"></div>
+            <div id="pm-actions">
+              <button id="pm-preview" hidden disabled>Review</button>
+              <button id="pm-browse">Install from file</button>
+              <button id="pm-remove" disabled>Disable</button>
+              <button id="pm-make">Make a package</button>
+              <input type="file" id="pm-file" accept=".mpackage,.zip,.xml" hidden />
+            </div>
+          </div>
+          <div id="pm-detail">
+            <div id="pm-heading">
+              <svg aria-hidden="true" viewBox="0 0 72 72" width="76" height="76">
+                <path fill="#efce94" d="M4 19 36 3l32 16-32 16z"/>
+                <path fill="#cea362" d="M4 21l31 16v32L4 52z"/>
+                <path fill="#966931" d="M68 21 37 37v32l31-17z"/>
+                <path fill="#fae6bc" d="M17 12l8-4 32 16-8 4z"/>
+                <path fill="#e0c395" d="M49 31l8-4v13l-8 4z"/>
+                <path stroke="#684e2a" stroke-width="2" d="M10 45l11 6m-11-1 8 4"/>
+              </svg>
+              <div>
+                <h3 id="pm-name"></h3>
+                <div class="pm-byline"><b id="pm-author"></b><span id="pm-version"></span></div>
+                <p id="pm-subtitle"></p>
+              </div>
+            </div>
+            <div id="pm-info" tabindex="0"></div>
+            <div id="pm-review" hidden>
+              <p id="pm-warning"></p>
+              <label><input type="checkbox" id="pm-trust" /> I trust this package to run Lua on my computer.</label>
+              <div id="pm-decision">
+                <button id="pm-install" disabled>Install</button>
+                <button id="pm-confirm" hidden>Disable package</button>
+                <button id="pm-cancel">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p id="pm-message" role="status"></p>
+    </dialog>
+    <dialog id="game-help" aria-labelledby="help-heading">
+      <h2 id="help-heading">Playing in M*st</h2>
+      <p>Follow the game’s login prompts. Type in the line at the bottom of the window and press Enter to send.</p>
+      <h3 data-topic="first">First commands</h3>
+      <p>Once you’re in the game, try <kbd>look</kbd> to see the room, <kbd>north</kbd> to move through a north exit or <kbd>help</kbd> for the game’s own guide. Commands vary by game.</p>
+      <h3 data-topic="navigation">Finding your way around</h3>
+      <p><b>Map</b> shows the map, vitals and movement buttons. What you see depends on the information your game provides.</p>
+      <p>Choose <b>Toolbox</b> to edit triggers, aliases, timers, scripts, keys and highlights. Choose <b>Log</b> to read back or record your session. Choose <b>Options → Preferences</b> to adjust the text size.</p>
+      <p>To leave, follow your game’s logout instructions, then choose <b>Games → Disconnect</b>.</p>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </dialog>
+    <nav id="addon-actions" hidden aria-label="Package commands">
+      <details id="extensions"><summary>Extensions</summary><div id="addon-menu"></div></details>
+      <div id="addon-buttons"></div>
+    </nav>
+    <div id="buttons-0" class="button-strip"></div>
+    <main>
+      <div id="buttons-1" class="button-strip"></div>
+      <section id="console" aria-label="Game console">
+        <div id="workspace">
+        <div id="surface">
+          <div id="scroll-area">
+            <div id="log" role="log" aria-live="off" tabindex="0" aria-label="Game output"></div>
+            <div id="tail" role="log" aria-live="off" aria-label="Newest output" hidden></div>
+            <button id="latest" hidden>↓ Latest output</button>
+          </div>
+          <div id="widgets"></div>
+          <canvas id="embedded-map" aria-label="Package map" hidden></canvas>
+        </div>
+        <div id="panels"></div>
+        </div>
+        <div id="speech-caption" role="region" aria-label="Speech caption" aria-live="off" hidden></div>
+        <div id="retry-bar" role="group" aria-label="Connection" hidden>
+          <span id="retry-text"></span>
+          <button id="retry-now" type="button">Reconnect</button>
+          <button id="retry-stop" type="button" hidden>Stop trying</button>
+        </div>
+        <div id="stuck-bar" role="group" aria-label="Scripts" hidden>
+          <span id="stuck-text" role="alert"></span>
+          <button id="stuck-stop" type="button">Stop this script</button>
+          <button id="stuck-emergency" type="button">Emergency stop</button>
+          <button id="stuck-on" type="button">Turn on again</button>
+          <button id="stuck-close" type="button">Dismiss</button>
+        </div>
+        <div id="notice" role="alert" hidden></div>
+        <div id="replay-controls" role="group" aria-label="Replay controls" hidden>
+          <button id="replay-restart" aria-haspopup="dialog">Restart</button>
+          <button id="replay-toggle">Play</button>
+          <button id="replay-step" title="Pause and advance one packet">Step</button>
+          <button id="replay-forward10" aria-label="Forward 10 seconds">+10s</button>
+          <button id="replay-forward60" aria-label="Forward 1 minute">+1m</button>
+          <progress id="replay-progress" aria-label="Packets played"></progress>
+          <span id="replay-clock"></span>
+          <form id="replay-seek" autocomplete="off">
+            <input id="replay-time" aria-label="Jump to recorded time" aria-describedby="replay-help replay-error" placeholder="m:ss" maxlength="20" spellcheck="false">
+            <span class="screen-reader-only" id="replay-help">Enter seconds, minutes and seconds, or hours, minutes and seconds separated by colons.</span>
+            <button id="replay-jump" title="Jump to a time in this recording">Jump to</button>
+          </form>
+          <select id="replay-rate" aria-label="Playback speed"></select>
+          <select id="replay-idle-cap" aria-label="Maximum wait between packets" title="Limit idle time before playback speed is applied">
+            <option value="">Original gaps</option>
+            <option value="10000">Max gap 10s</option>
+            <option value="5000">Max gap 5s</option>
+            <option value="2000">Max gap 2s</option>
+            <option value="1000">Max gap 1s</option>
+            <option value="0">Skip all waits</option>
+          </select>
+          <span id="replay-error" role="alert"></span>
+        </div>
+        <form id="entry" autocomplete="off">
+          <input
+            id="line"
+            aria-label="Command"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Enter a command"
+            disabled
+          />
+          <button type="button" id="reveal-password" aria-label="Hold to show password" title="Hold to show password" aria-pressed="false" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+          <button id="send" disabled>Send ↵</button>
+          <div id="find-dock" role="search" hidden>
+            <input id="find-input" type="text" placeholder="Search" aria-label="Find in console" title="Find in console (Ctrl+F)" autocomplete="off" spellcheck="false" maxlength="128">
+            <button type="button" id="find-back" aria-label="Previous match" title="Previous (Shift+Enter)" disabled>↑</button>
+            <button type="button" id="find-next" aria-label="Next match" title="Next (Enter)" disabled>↓</button>
+            <div id="find-panel" hidden>
+              <output id="find-count" aria-live="polite"></output>
+              <button type="button" id="find-earlier" title="Search earlier pages (Ctrl+Enter)">Earlier</button>
+              <button type="button" id="find-return" title="Return to original page" hidden>Return</button>
+              <button type="button" id="find-case" aria-label="Match case" title="Match case" aria-pressed="false">Aa</button>
+              <button type="button" id="find-word" aria-label="Whole words" title="Whole words" aria-pressed="false">Word</button>
+              <button type="button" id="find-regex" aria-label="Simple regex" title="Simple regex as in Highlights, e.g. (HP|SP) [0-9]{3}" aria-pressed="false">.*</button>
+              <button type="button" id="find-close" aria-label="Close find" title="Close (Escape)">×</button>
+            </div>
+          </div>
+          <div id="console-foot">
+            <button type="button" id="foot-time" title="Toggle timestamps (Ctrl+Alt+T)" aria-label="Toggle timestamps" aria-pressed="false" disabled><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l4 2"/></svg></button>
+            <button type="button" id="foot-replay" title="Record replay (Ctrl+Alt+R)" aria-label="Record replay" aria-pressed="false" disabled><svg viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="11" rx="2"/><circle cx="7" cy="10" r="2"/><circle cx="13" cy="10" r="2"/></svg></button>
+            <button type="button" id="foot-log" title="Log game output (Ctrl+Alt+L)" aria-label="Log game output" aria-pressed="false" disabled><svg viewBox="0 0 20 20"><path d="M4 16V2h9l3 3v4M7 6h5M7 9h4M14 11v7m-3-3 3 3 3-3"/></svg></button>
+            <button type="button" id="foot-stop" title="Emergency stop (Ctrl+Alt+S)" aria-label="Emergency stop" aria-pressed="false" disabled><svg viewBox="0 0 20 20"><path d="M7 2h6l5 5v6l-5 5H7l-5-5V7Z"/><path d="M10 6v5m0 2v1"/></svg></button>
+            <span id="latency"></span>
+          </div>
+        </form>
+      </section>
+      <div id="buttons-2" class="button-strip"></div>
+      <div id="buttons-3" class="button-strip"></div>
+      <aside id="side" hidden>
+        <div class="bar">
+          <b id="map-title">Local map</b>
+          <div class="space"></div>
+          <span id="area"></span>
+          <span id="floor" hidden></span>
+        </div>
+        <button id="second-map" hidden aria-controls="chart" aria-expanded="false">Show second map</button>
+        <button id="map-download" hidden aria-haspopup="dialog" aria-controls="map-offer">Download map from the game</button>
+        <div id="chart">
+          <canvas id="map" tabindex="0" aria-description="Drag or use arrow keys to pan. Press Home to recenter." aria-label="Nearby rooms"></canvas><span id="empty">Waiting for a mapped room</span
+          ><span id="north">↑ N</span>
+          <button id="map-recenter" hidden title="Recenter map (Home)">Recenter</button>
+        </div>
+        <div id="map-details" hidden>
+          <span id="map-chip" aria-hidden="true"></span>
+          <span id="map-detail"></span>
+          <button id="open-room-tools" title="Room tools and map actions">Tools</button>
+          <button id="map-select" aria-pressed="false" title="Select rooms without moving, or Shift-click a room">Select</button>
+          <button id="map-clear" hidden>Clear</button>
+        </div>
+        <div id="map-footer" hidden>
+          <div><small id="room-stale" hidden>Last known location</small><div id="room"></div></div>
+          <button id="atlas-open" aria-haspopup="dialog" title="Explore areas and rooms" disabled>Explore</button>
+          <div id="zoom" role="group" aria-label="Local map zoom">
+            <button id="zoom-out" aria-label="Zoom out" disabled>−</button>
+            <button id="zoom-reset" title="Reset map zoom" aria-label="Reset map zoom">100%</button>
+            <button id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <section id="route" aria-label="Route planner" hidden>
+          <form id="route-form">
+            <input
+              id="destination"
+              type="number"
+              min="1"
+              max="2147483647"
+              required
+              autocomplete="off"
+              aria-label="Destination room ID"
+              placeholder="Room ID"
+            />
+            <button id="preview">Preview route</button>
+          </form>
+          <fieldset id="room-search" aria-label="Find a destination">
+            <form id="search-form" role="search">
+              <input id="room-query" type="search" maxlength="100" autocomplete="off"
+                aria-label="Room name or area" placeholder="Room name or area" />
+              <button>Find</button>
+              <button type="button" id="open-areas">Areas</button>
+            </form>
+            <div id="search-summary" role="status"></div>
+            <div id="search-results"></div>
+          </fieldset>
+          <div id="route-info" hidden>
+            <div id="route-status" role="status"></div>
+            <div id="directions" tabindex="0"></div>
+            <div id="route-actions">
+              <button id="walk">Start walk</button>
+              <button id="cancel-walk">Cancel</button>
+            </div>
+          </div>
+        </section>
+        <section class="block">
+          <b>Vitals</b>
+          <div id="vitals"></div>
+          <button type="button" id="vitals-health" aria-haspopup="dialog" hidden>Connection health</button>
+        </section>
+        <section class="block">
+          <b>Movement</b>
+          <div id="pad"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="display" aria-labelledby="display-title">
+      <div class="tool-heading">
+        <strong id="display-title">Profile preferences <span id="pref-profile"></span></strong>
+        <button id="display-close">Cancel</button>
+      </div>
+      <form id="display-form">
+        <nav id="pref-nav" aria-label="Settings">
+          <button type="button" id="pref-general" aria-controls="settings-general"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18 M3 12h18 M3 18h18 M7 3v6 M16 9v6 M9 15v6"/></svg>General</button>
+          <button type="button" id="pref-appearance" aria-controls="settings-appearance"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h12 M5 16l5-13 5 13 M7 12h6 M15 9h7 M18.5 9v11"/></svg>Appearance</button>
+          <button type="button" id="pref-main" aria-controls="settings-main"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v13H2z M12 17v4 M7 21h10"/></svg>Main display</button>
+          <button type="button" id="pref-input" aria-controls="settings-input"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2z M5 9l3 3-3 3 M11 15h6"/></svg>Input line</button>
+          <button type="button" id="pref-editor" aria-controls="settings-editor"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18"/></svg>Editor</button>
+          <button type="button" id="pref-map" aria-controls="settings-map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17"/></svg>Mapper</button>
+          <button type="button" id="pref-media" aria-controls="settings-media"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg>Media</button>
+          <button type="button" id="pref-connection" aria-controls="settings-connection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 0-20a10 10 0 0 1 0 20 M12 2c-6 4-6 16 0 20c6-4 6-16 0-20 M2 12h20"/></svg>Connection</button>
+          <button type="button" id="pref-privacy" aria-controls="settings-privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h16v12H4z M7 9V6a5 5 0 0 1 10 0v3 M12 13v4"/></svg>Privacy and sharing</button>
+          <button type="button" id="pref-access" aria-controls="settings-access"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a2 2 0 1 0 0 4 2 2 0 1 0 0-4 M2 7l10 2 10-2 M12 9v5 M7 22l5-8 5 8"/></svg>Accessibility</button>
+          <button type="button" id="pref-shortcuts" aria-controls="settings-shortcuts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2z M5 9h2 M9 9h2 M13 9h2 M17 9h2 M5 12h2 M9 12h2 M13 12h2 M17 12h2 M7 15h10"/></svg>Shortcuts</button>
+          <button type="button" id="pref-mcp" aria-controls="settings-mcp"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>AI access (MCP)</button>
+        </nav>
+        <div id="pref-content">
+          <div id="pref-filter">
+            <input id="pref-search" type="search" autofocus autocomplete="off" placeholder="Find in settings" aria-label="Find in settings">
+            <button type="button" id="pref-changes" aria-pressed="false" aria-controls="pref-pages" title="Review edits since opening Preferences">Changes (0)</button>
+          </div>
+          <div id="pref-pages">
+            <p id="pref-empty" role="status" hidden>No matching settings. Try a different search.</p>
+            <section id="settings-general" hidden>
+              <h2>General</h2>
+              <fieldset data-keywords="language idioma sprache español deutsch english">
+                <legend>Menu language</legend>
+                <select name="menuLanguage" aria-label="Menu language" aria-describedby="language-help">
+                  <option value="en" lang="en">English</option>
+                  <option value="es" lang="es">Español</option>
+                  <option value="de" lang="de">Deutsch</option>
+                </select>
+                <p id="language-help">Translates menus and settings. Some controls and help text remain in English.</p>
+              </fieldset>
+              <fieldset id="tab-options" data-keywords="tabs window separate detach" hidden><legend>Profile tabs</legend>
+                <label><input type="checkbox" name="openInTab" aria-describedby="tab-help"> Open this profile in a tab</label>
+                <p id="tab-help">Turn this off to give the profile a window of its own. Choose Save for profile; it applies the next time you open the profile.</p>
+              </fieldset>
+              <fieldset><legend>Notifications</legend>
+                <label><input type="checkbox" name="notifications"> Show script notifications</label>
+                <label><input type="checkbox" name="activity"> Mark background tabs on new game output</label>
+                <label><input type="checkbox" name="alerts"> Mark the window title on alerts</label>
+              </fieldset>
+              <fieldset data-keywords="logging record log"><legend>New transcripts</legend>
+                <label>File format<select name="logHtml"><option value="">Use current setting</option><option value="false">Plain text</option><option value="true">HTML</option></select></label>
+                <label>Include timestamps<select name="logTime"><option value="">Use current setting</option><option value="true">Yes</option><option value="false">No</option></select></label>
+                <label>Filename template<input name="logTemplate" maxlength="48" autocomplete="off" spellcheck="false" placeholder="hunt-%Y%m%d-%H%M%S" aria-describedby="log-name-help log-name-preview"></label>
+                <p id="log-name-help">Leave blank for the default. Use A–Z, a–z, digits, - and _. UTC date fields are %Y year, %m month and %d day. Use %H hour, %M minute and %S second. Each file keeps a unique ID.</p>
+                <p id="log-name-preview"></p>
+                <p>These defaults apply when you start logging from the toolbar or Log menu. Active logs keep their original format.</p>
+              </fieldset>
+            </section>
+            <section id="settings-appearance" hidden>
+              <h2>Appearance</h2>
+              <fieldset data-keywords="light dark automatic mode system theme">
+                <legend>Theme</legend>
+                <label>Interface mode<select name="theme">
+                  <option value="">Launcher default</option>
+                  <option value="auto">Auto (follow system)</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select></label>
+                <p>Auto follows your system as it changes. Custom colors stay in place.</p>
+              </fieldset>
+              <fieldset data-keywords="scale zoom accessibility header icons hide top"><legend>Menus and buttons</legend>
+                <label>Button and icon size (%)<input name="iconSize" type="number" min="100" max="200" required></label>
+                <p>Changes menus, script buttons and map controls.</p>
+                <label><input type="checkbox" name="toolbar"> Show toolbar</label>
+                <label><input type="checkbox" name="menuBar"> Show menu bar</label>
+                <p>Small windows have no toolbar. The menu bar stays while there is no toolbar. Press F10 to open the menus when the bar is hidden.</p>
+              </fieldset>
+              <fieldset data-keywords="text scale typography"><legend>Console font</legend>
+                <label>Font family<select name="family"><option value="default">Profile default</option><option value="system">System monospace</option><option value="courier">Courier New</option><option value="local">System font…</option><option value="portable" hidden disabled>Profile font</option></select></label>
+                <label>Text size in pixels<input name="font" type="number" min="11" max="26" required></label>
+                <label>Line height (%)<input name="spacing" type="number" min="100" max="200" required></label>
+                <label id="local-font-row" hidden>Installed family name<input name="localFont" type="text" maxlength="96" autocomplete="off" placeholder="JetBrains Mono"></label>
+                <p id="font-check" role="status" hidden></p>
+              </fieldset>
+              <fieldset id="font-library" data-keywords="programming monospace typography install download fonts"><legend>Find a monospace font</legend>
+                <label>Search Programming Fonts<input type="search" id="font-search" autocomplete="off" placeholder="Try JetBrains or Fira"></label>
+                <label>Matching fonts<select id="font-matches" aria-describedby="font-count"></select></label>
+                <p id="font-count" role="status">Loading font list…</p>
+                <label id="font-filter"><input type="checkbox" id="font-ready"> Show only fonts M*st can install</label>
+                <p id="font-license" hidden></p>
+                <div id="font-actions" hidden>
+                  <button type="button" id="font-install" hidden>Install for profile</button>
+                  <button type="button" id="font-remove" hidden>Remove from profile</button>
+                  <a id="font-source" target="_blank" rel="noopener noreferrer">Get font</a>
+                  <a id="font-preview" target="_blank" rel="noopener noreferrer">Programming Fonts</a>
+                  <button type="button" id="font-copy">Copy link</button>
+                  <button type="button" id="font-use">Try system font</button>
+                </div>
+                <p id="font-progress" role="status" hidden></p>
+                <p>Install for this profile, then save to keep your selection. For other fonts, visit the site and install on your computer first. Some require a purchase.</p>
+              </fieldset>
+              <fieldset data-keywords="colour colors palette text background"><legend>Default console colors</legend>
+                <label>Text<input type="color" name="foreground"></label>
+                <label>Background<input type="color" name="background"></label>
+                <button type="button" id="reset-colors">Reset colors</button>
+                <pre id="pref-sample">[Harbour]  Exits: north, west
+The tide is coming in.
+HP 100/100   SP 80/100</pre>
+              </fieldset>
+              <fieldset data-keywords="ansi palette contrast colour colors swatches"><legend>ANSI colors</legend>
+                <p>Change matching text and background colors in the main console. This includes exact RGB matches from scripts. The preview uses your default background.</p>
+                <div id="ansi-colors"></div>
+                <button type="button" id="reset-ansi">Reset ANSI colors</button>
+              </fieldset>
+            </section>
+            <section id="settings-input" hidden>
+              <h2>Input line</h2>
+              <fieldset data-keywords="command font size"><legend>Command entry</legend>
+                <label>Text size in pixels<input name="inputSize" type="number" min="11" max="32" required></label>
+                <label><input type="checkbox" name="inputConsoleFont"> Use the console font family for commands</label>
+                <label>Command rows (1–8)<input name="inputRows" type="number" min="1" max="8" required></label>
+                <label><input type="checkbox" name="inputGrow"> Grow from one row up to the chosen number of rows</label>
+                <p>Long commands wrap across rows. Enter sends one command. Shift+Enter opens the multiline editor. Passwords always use a single row.</p>
+                <label><input type="checkbox" name="compactInput"> Compact input line</label>
+                <label><input type="checkbox" name="autoClear"> Clear command after sending</label>
+                <p>When unchecked, Enter selects the command. Type to replace it or press Enter to repeat it. Hidden input always clears.</p>
+                <label><input type="checkbox" name="selectHistory"> Select commands recalled with ↑ and ↓</label>
+                <label><input type="checkbox" name="completion"> Complete commands with Tab</label>
+                <label>Show sent commands<select name="sentText"><option value="script">Respect script echo settings</option><option value="never">Never</option><option value="always" disabled>Always (set by Lua)</option></select></label>
+                <label><input type="checkbox" name="sendButton"> Show Send button</label>
+                <p>Press Enter to send a command or Shift+Enter to compose multiple lines.</p>
+              </fieldset>
+              <fieldset data-keywords="command colour colors cursor highlight"><legend>Input line colors</legend>
+                <label>Command text<input type="color" name="inputForeground"></label>
+                <label>Command background<input type="color" name="inputBackground"></label>
+                <label>Caret<input type="color" name="inputCaret"></label>
+                <label>Selected text<input type="color" name="inputSelected"></label>
+                <label>Selection background<input type="color" name="inputSelection"></label>
+                <button type="button" id="reset-input-colors">Reset input colors</button>
+                <div id="input-sample" aria-label="Command preview">look <span>north</span></div>
+                <p id="input-contrast" role="status" hidden></p>
+              </fieldset>
+            </section>
+            <section id="settings-editor" hidden>
+              <h2>Editor</h2>
+              <fieldset data-keywords="automation scripts font size"><legend>Lua source</legend>
+                <label>Text size in pixels<input name="editorSize" type="number" min="11" max="32" required></label>
+                <label>Tab width in spaces<input name="editorTab" type="number" min="1" max="8" required></label>
+                <label><input type="checkbox" name="editorNumbers"> Show line numbers</label>
+                <label><input type="checkbox" name="editorSyntax"> Highlight Lua syntax</label>
+                <label><input type="checkbox" name="editorWrap"> Wrap long lines</label>
+                <p>Tab width changes how tabs appear in the editor. It leaves your source unchanged.</p>
+              </fieldset>
+              <fieldset data-keywords="autocomplete suggestion scripts functions"><legend>Lua completion</legend>
+                <label><input type="checkbox" name="editorAuto"> Suggest names as I type</label>
+                <label>Minimum characters for automatic suggestions<input type="number" name="editorMin" min="2" max="8" required></label>
+                <label><input type="checkbox" name="editorApi"> Include common client functions alongside Lua names</label>
+                <p>Press Ctrl+Space in Lua source to request suggestions. Use ↑ or ↓ to select, Enter to insert, or Escape to dismiss.</p>
+              </fieldset>
+              <fieldset data-keywords="theme palette syntax highlighting colours scripts automation"><legend>Lua editor colors</legend>
+                <label>Text and caret<input type="color" name="luaText"></label>
+                <label>Background<input type="color" name="luaBackground"></label>
+                <label>Line numbers<input type="color" name="luaGutter"></label>
+                <label>Keywords<input type="color" name="luaKeyword"></label>
+                <label>Strings<input type="color" name="luaString"></label>
+                <label>Numbers<input type="color" name="luaNumber"></label>
+                <label>Function calls<input type="color" name="luaCall"></label>
+                <label>Comments<input type="color" name="luaComment"></label>
+                <button type="button" id="light-editor-colors">Use light palette</button>
+                <button type="button" id="reset-editor-colors">Reset editor colors</button>
+                <pre id="lua-sample" aria-label="Lua preview"><span class="lua-gutter">1  </span><span class="lua-comment">-- Check supplies</span>
+<span class="lua-gutter">2  </span><span class="lua-keyword">if</span> count &lt; <span class="lua-number">3</span> <span class="lua-keyword">then</span>
+<span class="lua-gutter">3  </span>&#9;<span class="lua-call">echo</span>(<span class="lua-string">"Running low"</span>)
+<span class="lua-gutter">4  </span><span class="lua-keyword">end</span></pre>
+                <p id="lua-contrast" role="status" hidden></p>
+              </fieldset>
+            </section>
+            <section id="settings-privacy" hidden>
+              <h2>Privacy and sharing</h2>
+              <fieldset><legend>Password prompts</legend>
+                <label><input type="checkbox" name="passwordButton"> Allow holding the eye button to reveal hidden input</label>
+                <p>Commands entered while the server requests hidden input stay out of command history. To limit a configured history file, open History (Ctrl+R) and choose Manage saved file separately.</p>
+              </fieldset>
+              <fieldset data-keywords="rich presence activity status"><legend>Discord status</legend>
+                <label><input type="checkbox" name="discord"> Let scripts show what you are playing in Discord</label>
+                <label>Discord application ID (optional)<input name="discordId" inputmode="numeric" pattern="\s*[0-9]{1,20}\s*" maxlength="24" autocomplete="off"></label>
+                <p>Every script and package in this profile can then set the status on the Discord account signed in on this computer. Nothing shows until one does. Leave the ID empty if your package brings its own.</p>
+              </fieldset>
+              <fieldset data-keywords="google bing duckduckgo selection"><legend>Web search</legend>
+                <label>Search engine<select name="webSearch"><option value="off">Off</option><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="bing">Bing</option></select></label>
+                <p>Review selected console text before sending it to the search engine in your browser.</p>
+              </fieldset>
+              <fieldset id="irc-options" data-keywords="chat script lua openirc server"><legend>IRC defaults for scripts</legend>
+                <p>Trusted scripts can connect to IRC only when M*st starts with <code>--irc</code>. These settings never start a connection.</p>
+                <label>Server<input name="ircHost" required maxlength="253" autocomplete="off" spellcheck="false"></label>
+                <label>Port<input name="ircPort" type="number" required min="1" max="65535"></label>
+                <label><input name="ircTls" type="checkbox"> Use TLS</label>
+                <p>Without TLS your messages are sent in plain text.</p>
+                <label>Nickname<input name="ircNick" maxlength="100" placeholder="Generate automatically" autocomplete="off" spellcheck="false"></label>
+                <label>Channels<input name="ircChannels" maxlength="3250" placeholder="#party, #friends" autocomplete="off" spellcheck="false"></label>
+                <p>Separate up to 32 channels with commas. Leave blank to skip joining channels. Do not enter passwords.</p>
+                <p>Changing these defaults clears the script’s IRC password and takes effect on the next IRC connection. Scripts can override these settings.</p>
+              </fieldset>
+            </section>
+            <section id="settings-access" hidden>
+              <h2>Accessibility</h2>
+              <fieldset><legend>Screen reader</legend>
+                <label><input type="checkbox" name="announcements"> Announce incoming console lines</label>
+                <p>This controls live announcements. Scrollback stays available for reading.</p>
+                <label>Output review shortcut<select name="reviewKey"><option value="off">Off</option><option value="f7">F7</option><option value="ctrlf7">Ctrl+F7</option></select></label>
+                <p>From the command line, open the reader at the latest output. Profile key bindings take priority. Escape returns to your draft.</p>
+              </fieldset>
+              <fieldset data-keywords="closed captions speech synthesis tts"><legend>Text to speech</legend>
+                <label><input type="checkbox" name="speechCaptions"> Show captions for speech from scripts</label>
+                <p>Displays the current spoken line below the console. Captions clear during password entry.</p>
+              </fieldset>
+              <fieldset><legend>Visual aids</legend>
+                <label><input type="checkbox" name="focusOutline"> High-contrast keyboard focus</label>
+                <label><input type="checkbox" name="reduceMotion"> Reduce interface animations</label>
+                <label><input type="checkbox" name="blink"> Animate blinking text</label>
+                <p>Blinking text fades slowly and stays still while animations are reduced.</p>
+              </fieldset>
+            </section>
+            <section id="settings-shortcuts" hidden>
+              <h2>Shortcuts</h2>
+              <fieldset data-keywords="hotkeys keyboard bindings"><legend>Menu shortcuts</legend>
+                <label><input type="checkbox" name="shortcuts"> Enable menu shortcuts</label>
+                <label><input type="checkbox" name="f3Search"> F3 and Shift+F3 find next and previous console matches</label>
+                <p>Find an action and Emergency stop have fixed keys. Emergency stop stays available when shortcuts are off. Bindings in Toolbox → Keys take priority.</p>
+                <button type="button" id="reset-menu-keys">Restore default bindings</button>
+                <p id="key-conflicts" role="status"></p>
+                <dl id="pref-keys"></dl>
+              </fieldset>
+            </section>
+            <section id="settings-mcp" hidden>
+              <h2>AI assistant access (MCP)</h2>
+              <fieldset data-keywords="security privacy permissions assistant token port secret authentication pairing key tailscale">
+                <legend>Connection</legend>
+                <p id="mcp-state" role="status">Checking access…</p>
+                <p id="mcp-origin"></p>
+                <p id="mcp-launch"></p>
+                <div id="mcp-controls" hidden>
+                  <label class="mcp-wide">Where the assistant runs
+                    <select id="mcp-peer"><option value="">On this computer</option></select>
+                  </label>
+                  <p class="mcp-wide" id="mcp-devices"></p>
+                  <label>Access level
+                    <select id="mcp-mode"><option value="read">Read only</option><option value="lua">Run Lua</option></select>
+                  </label>
+                  <label id="mcp-local-port">Local port<input id="mcp-port" inputmode="numeric" maxlength="5" autocomplete="off" value="47652"></label>
+                  <label class="mcp-wide"><input type="checkbox" id="mcp-remember"> Start automatically for this profile and server on this PC</label>
+                  <p class="mcp-wide" id="mcp-trust-local">Any program running under your user account can use this pairing to read private game text and profile data.</p>
+                  <p class="mcp-wide" id="mcp-trust-device" hidden>Anyone with the pairing key on that device can read private game text and profile data while it is connected.</p>
+                  <div class="mcp-wide" id="mcp-warning" hidden>
+                    <p>Lua can send game commands, read files and run code with your permissions. Only allow an assistant you trust.</p>
+                    <label>Type LUA to allow code execution<input id="mcp-confirm" autocomplete="off" spellcheck="false" maxlength="3"></label>
+                  </div>
+                </div>
+                <div id="mcp-actions">
+                  <button type="button" id="mcp-start" hidden>Start MCP</button>
+                  <button type="button" id="mcp-stop" hidden>Stop MCP</button>
+                </div>
+                <p id="mcp-result" role="alert"></p>
+              </fieldset>
+              <fieldset data-keywords="setup chatgpt claude code desktop codex stdio json command bridge">
+                <legend>Connect an assistant</legend>
+                <label>Your assistant
+                  <select id="mcp-app"><option value="claude">Claude Code</option><option value="desktop">Claude Desktop</option><option value="codex">Codex</option><option value="other">Other</option></select>
+                </label>
+                <p id="mcp-where-device" hidden>Do this on the other device. It needs M*st too.</p>
+                <p id="mcp-paste-terminal">Paste this into a terminal (PowerShell on Windows) and press Enter.</p>
+                <p id="mcp-paste-desktop" hidden>In Claude Desktop, open Settings → Developer → Edit Config. Paste this into the file, or add the “mist” part to the mcpServers already there. Then restart Claude Desktop.</p>
+                <p id="mcp-paste-other" hidden>Enter this as the command of a new server in your assistant’s MCP settings.</p>
+                <code id="mcp-command"></code>
+                <button type="button" id="mcp-copy">Copy</button>
+                <p>Start MCP before you open the assistant. Restart the assistant if you change the access level.</p>
+              </fieldset>
+              <fieldset data-keywords="tailscale remote computer laptop pair key terminal command line">
+                <legend>Pair another device</legend>
+                <p>You do this once per device, in a terminal. Both devices need Tailscale. On this computer, open a terminal in the M*st folder and run this with the Tailscale address of the other device:</p>
+                <code id="mcp-pair"></code>
+                <p>It shows a key. On the other device, run this and paste the key:</p>
+                <code id="mcp-import"></code>
+                <p>Then reopen Preferences and choose the device under “Where the assistant runs”. MCP.md has the details.</p>
+              </fieldset>
+            </section>
+            <section id="settings-main">
+              <h2>Main display</h2>
+              <fieldset data-keywords="line width wrap columns"><legend>Word wrapping</legend>
+                <label>Wrap lines at (columns)<input name="columns" type="number" min="20" max="500" placeholder="Fit window"></label>
+                <p>Leave blank to fit the window. The game is told this width.</p>
+                <label>Rejoin lines at column<input name="rejoin" type="number" min="20" max="500" placeholder="Off" aria-describedby="wrap-help"></label>
+                <p id="wrap-help">Use the server’s wrap width (20–500). Leave blank for separate lines. This affects triggers.</p>
+                <label>Ambiguous character width
+                  <select name="width"><option value="auto">Automatic</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select>
+                </label>
+              </fieldset>
+              <fieldset data-keywords="control characters empty spacing"><legend>Console</legend>
+                <label><input name="timestamps" type="checkbox"> Timestamps</label>
+                <label><input name="scrollbar" type="checkbox"> Show scrollbar</label>
+                <label>Blank lines<select name="blankLines"><option value="keep">Show all</option><option value="collapse">Collapse consecutive blanks</option><option value="hide">Hide empty lines</option></select></label>
+                <label><input name="controlPictures" type="checkbox"> Show symbols for control characters</label>
+              </fieldset>
+              <fieldset data-keywords="history buffer size split screen pane"><legend>Scrollback</legend>
+                <label>Lines to keep<input name="bufferLines" type="number" min="100" max="10000000" required></label>
+                <p>Default 10,000. Lowering this limit discards older lines as new output arrives. Large buffers use more memory.</p>
+                <label><input name="splitScroll" type="checkbox"> Split the screen when scrolling up</label>
+                <p>The newest output stays in view at the bottom while you read older lines above it.</p>
+              </fieldset>
+            </section>
+            <section id="settings-map" hidden>
+              <h2>Mapper</h2>
+              <fieldset data-keywords="embedded overlay overlap wrapping width"><legend>Package maps</legend>
+                <label><input name="avoidMap" type="checkbox"> Keep console text clear of the map</label>
+                <p>Wrap text in the largest space beside, above or below a package map as the window changes. If there’s too little room, the map shrinks to fit.</p>
+              </fieldset>
+              <fieldset data-keywords="click walk speedwalk route travel"><legend>Clicking a distant room</legend>
+                <label><input name="routePreview" type="checkbox"> Show the route before walking</label>
+                <p>Off: a click walks there at once. On: a click opens the route in the sidebar, where you start the walk. Sending any command stops a walk.</p>
+              </fieldset>
+              <fieldset><legend>Rooms and grid</legend>
+                <label><input name="grid" type="checkbox"> Grid</label>
+                <label><input name="ids" type="checkbox"> Room IDs</label>
+                <label><input name="round" type="checkbox"> Round rooms</label>
+                <label><input name="borders" type="checkbox"> Room borders</label>
+                <label><input name="perspective" type="checkbox"> 3D preview</label>
+                <label><input name="tiles" type="checkbox"> Use terrain tiles in 3D preview</label>
+              </fieldset>
+              <fieldset data-keywords="3d perspective levels elevation z"><legend>Perspective floors</legend>
+                <label><input name="above" type="checkbox"> Show floors above the current floor</label>
+                <label><input name="below" type="checkbox"> Show floors below the current floor</label>
+                <p>The current floor stays visible. Terrain tiles always show one floor at a time.</p>
+              </fieldset>
+              <fieldset data-keywords="3d perspective angle rotation direction zoom"><legend>Perspective camera</legend>
+                <label>Distance (0.05–5000)<input name="cameraDistance" type="number" min="0.05" max="5000" step="any" required></label>
+                <label>Tilt from overhead (0.01–82°)<input name="cameraTilt" type="number" min="0.01" max="82" step="any" required></label>
+                <label>Azimuth (0–360°)<input name="cameraAzimuth" type="number" min="0" max="360" step="any" required></label>
+                <label>Roll (0–360°)<input name="cameraRoll" type="number" min="0" max="360" step="any" required></label>
+                <label>Magnification<select name="cameraZoom"></select></label>
+                <button type="button" id="camera-defaults">Reset camera defaults</button>
+                <p>Turn and tilt the 3D preview before opening Preferences to capture its angles. Grid areas stay overhead. Terrain tiles use their own rotation.</p>
+              </fieldset>
+              <fieldset><legend>Sizes</legend>
+                <label>Room size<input name="size" type="number" min="1" max="9" required></label>
+                <label>Exit width<input name="exits" type="number" min="1" max="40" step="any" required></label>
+                <label>Border width<input name="stroke" type="number" min="1" max="40" step="any" required></label>
+              </fieldset>
+            </section>
+            <section id="settings-media" hidden>
+              <h2>Media</h2>
+              <fieldset data-keywords="audio music volume sounds mute"><legend>Playback</legend>
+                <label><input type="checkbox" name="muteApi"> Mute sounds from scripts and triggers</label>
+                <label><input type="checkbox" name="muteGame"> Mute game sounds (MSP)</label>
+                <p>Muting game sounds stops active MSP tracks. Alt+K toggles all media for this session.</p>
+              </fieldset>
+            </section>
+            <section id="settings-connection" hidden>
+              <h2>Connection</h2>
+              <fieldset data-keywords="charset"><legend>Character set</legend>
+                <label>Server encoding<select id="display-encoding" name="encoding"></select></label>
+                <span id="current-encoding"></span>
+              </fieldset>
+              <fieldset data-keywords="telnet newline crlf lf prompt"><legend>Server compatibility</legend>
+                <label><input type="checkbox" name="unixEndings"> Send Unix line endings (LF only)</label>
+                <label><input type="checkbox" name="ignoreGa"> Ignore Go Ahead (GA) and End of Record (EOR)</label>
+                <p>Ignoring prompt markers can affect prompt triggers and latency measurements.</p>
+              </fieldset>
+              <details id="protocol-options">
+                <summary>Telnet protocols</summary>
+                <p>The server chooses which allowed protocols to use. Choose <b>Save protocols</b> separately for the next launch. Scripts can change these settings.</p>
+                <div class="protocol-head"><span>Protocol</span><span>Current</span><span>Next launch</span></div>
+                <div id="protocol-rows"></div>
+                <button type="button" id="protocol-defaults">Reset selections</button>
+                <button type="button" id="protocol-save">Save protocols</button>
+                <p id="protocol-status" role="status"></p>
+              </details>
+            </section>
+          </div>
+        </div>
+        <div id="pref-footer">
+          <p id="display-status" role="status"></p>
+          <button id="display-apply">Apply for session</button>
+          <button id="display-save">Save for profile</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="record-dialog" aria-labelledby="record-title">
+      <div class="tool-heading"><strong id="record-title">Record session</strong><button id="record-cancel" autofocus>Close</button></div>
+      <p>Both files can contain private conversations. Keep them private.</p>
+      <fieldset>
+        <legend>Transcript</legend>
+        <p>Save console output from now on to a new file in this profile’s logs folder.</p>
+        <div class="transcript-options">
+          <label>Format <select id="transcript-format"><option value="text">Plain text</option><option value="html">Styled HTML</option></select></label>
+          <label><input id="transcript-timestamps" type="checkbox"> UTC timestamps</label>
+        </div>
+        <p id="transcript-path"></p>
+        <button id="transcript-toggle">Start transcript</button>
+      </fieldset>
+      <fieldset>
+        <legend>Replay</legend>
+        <p>Save incoming data, including server echoes and protocol messages, until you stop or disconnect. For the initial handshake, start recording in the launcher.</p>
+        <p id="record-last"></p>
+        <button id="record-start">Start recording</button>
+      </fieldset>
+    </dialog>
+    <dialog id="rewind" aria-labelledby="rewind-title">
+      <h2 id="rewind-title">Restart offline replay?</h2>
+      <p id="rewind-target"></p>
+      <p>This resets all views and discards unsaved session changes. The client reloads trusted scripts,
+      packages and automation from disk. Lua may repeat file writes, network requests and other actions.
+      Previous actions cannot be undone.</p>
+      <button id="rewind-cancel" autofocus>Cancel</button>
+      <button id="rewind-confirm">Restart replay</button>
+    </dialog>
+    <dialog id="multi" aria-labelledby="multi-title">
+      <strong id="multi-title">Multiple commands</strong>
+      <p id="multi-help">Enter one command per line. Blank lines are skipped. Ctrl+Enter sends all commands in order. Never include passwords.</p>
+      <textarea id="multi-text" aria-label="Commands" aria-describedby="multi-help" rows="8" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></textarea>
+      <div><span id="multi-status" role="status"></span>
+        <button id="multi-cancel">Cancel</button><button id="multi-send" disabled>Send all</button></div>
+    </dialog>
+    <dialog id="recall" aria-labelledby="recall-title">
+      <div class="tool-heading"><strong id="recall-title">Command history</strong>
+        <button id="recall-close">Close</button></div>
+      <input id="recall-filter" autocomplete="off" spellcheck="false" maxlength="256" role="combobox" aria-expanded="true" aria-controls="recall-list" aria-label="Search commands" placeholder="Search commands" autofocus>
+      <div id="recall-list" role="listbox" aria-label="Matching commands"></div>
+      <p>Choose a command or press Enter to replace your draft for editing.</p>
+      <label><input type="checkbox" id="recall-saved"> Manage saved file separately</label>
+      <div id="recall-policy" hidden>
+        <label>Saved command limit <input type="number" id="recall-limit" min="0" max="100" required aria-describedby="recall-note"></label>
+        <button id="recall-apply">Apply limit</button>
+        <p id="recall-note">Keep the newest 1–100 commands. Zero clears the file’s commands and stops saving. This window’s recall stays separate.</p>
+      </div>
+      <div id="recall-actions"><button id="recall-remove">Remove selected</button>
+        <button id="recall-clear">Clear all</button><span id="recall-message" role="status"></span></div>
+    </dialog>
+    <dialog id="sharing" aria-labelledby="share-title">
+      <div class="tool-heading"><strong id="share-title">Session clipboard &amp; links</strong>
+        <button id="share-close" autofocus>Close</button></div>
+      <section id="share-link" hidden>
+        <h3>A script suggested this site</h3>
+        <b id="share-origin"></b>
+        <textarea id="share-address" rows="3" readonly aria-label="Web address" dir="ltr"></textarea>
+        <div><button id="share-dismiss">Dismiss link</button>
+          <button id="share-copy-link">Copy link</button><button id="share-open">Open in new tab ↗</button></div>
+      </section>
+      <section id="share-invite" hidden>
+        <h3>Discord invite <bdi id="share-game"></bdi></h3>
+        <textarea id="share-invite-address" rows="2" readonly aria-label="Discord invite address" dir="ltr"></textarea>
+        <div><button id="share-copy-invite">Copy invite</button>
+          <button id="share-open-invite">Open invite in new tab ↗</button></div>
+      </section>
+      <section id="share-copy-area" hidden>
+        <h3>From scripts</h3>
+        <textarea id="share-out" rows="4" readonly aria-label="Script text"></textarea>
+        <button id="share-copy">Copy to clipboard</button>
+      </section>
+      <section>
+        <h3>To scripts</h3>
+        <p>Any script in this session can read what you share. Never share passwords or tokens.</p>
+        <textarea id="share-in" rows="4" aria-label="Text to share" placeholder="Paste text here" autocomplete="off" spellcheck="false"></textarea>
+        <div><button id="share-clear">Clear session clipboard</button>
+          <button id="share-import">Share with scripts</button></div>
+      </section>
+      <p role="status" id="share-result"></p>
+    </dialog>
+    <dialog id="game-link" aria-labelledby="game-link-title">
+      <h2 id="game-link-title">Switch game servers?</h2>
+      <strong id="game-destination"></strong>
+      <p id="game-security"></p>
+      <p>This ends your current connection. Your profile scripts will run on the new server.</p>
+      <div><button id="decline-game" autofocus>Stay here</button>
+        <button id="accept-game">Switch server</button></div>
+    </dialog>
+    <dialog id="atlas-dialog" aria-labelledby="atlas-title">
+      <div class="tool-heading"><strong id="atlas-title">Area map</strong>
+        <button id="atlas-close">Close</button></div>
+      <form id="atlas-world" autocomplete="off">
+        <input id="atlas-query" type="search" maxlength="120" placeholder="Area or room name, or #ID" aria-label="Search all areas and rooms">
+        <button id="atlas-go">Find</button>
+        <select id="atlas-matches" aria-label="Map matches" disabled><option>Leave blank to list areas</option></select>
+      </form>
+      <div id="atlas-bar">
+        <select id="atlas-floor" aria-label="Area map floor"></select>
+        <button id="atlas-out" aria-label="Zoom area out">−</button>
+        <button id="atlas-in" aria-label="Zoom area in">+</button>
+        <button id="atlas-fit">Fit floor</button><button id="atlas-here">Player</button>
+        <button id="atlas-refresh">Refresh</button>
+        <button id="atlas-labels" aria-pressed="false" hidden>Labels</button>
+        <button id="atlas-3d" aria-pressed="false">3D</button>
+        <span id="atlas-status" role="status"></span>
+      </div>
+      <div id="atlas-shaders" role="group" aria-label="Package shaders" hidden></div>
+      <div id="atlas-body">
+        <canvas id="atlas-canvas" tabindex="0" aria-label="Area map" aria-description="Drag or use arrow keys to pan, plus and minus to zoom, Home to fit."></canvas>
+        <div id="atlas-panel">
+          <input id="atlas-filter" type="search" autocomplete="off" aria-label="Search area by room name or ID" placeholder="Search all floors" autofocus>
+          <span id="atlas-count"></span>
+          <select size="8" id="atlas-list" aria-label="Area rooms"></select>
+          <div id="atlas-detail"></div>
+          <button id="atlas-route" disabled>Preview route</button>
+        </div>
+        <form id="atlas-path" hidden>
+          <strong id="atlas-edge"></strong>
+          <small>Click the map to add bends before the final point. Drag to pan.</small>
+          <button type="button" id="atlas-back">Undo bend</button>
+          <button type="button" id="atlas-straight">Straight to destination</button>
+          <label>Color <input type="color" id="atlas-ink"></label>
+          <select id="atlas-pattern" aria-label="Exit line style"><option>Solid</option><option>Dashed</option><option>Dotted</option><option>Dash dot</option><option>Dash dot dot</option></select>
+          <label><input type="checkbox" id="atlas-arrow"> Arrowhead</label>
+          <button id="atlas-save-line">Apply line</button>
+          <button type="button" id="atlas-clear-line">Remove line</button>
+          <button type="button" id="atlas-cancel-line">Cancel</button>
+        </form>
+        <form id="atlas-editor" hidden autocomplete="off">
+          <select id="atlas-mark" aria-label="Map label"></select>
+          <textarea id="atlas-text" aria-label="Map label text" rows="3" placeholder="Label text" maxlength="512" required></textarea>
+          <small>Click the map to position this label.</small>
+          <div class="mark-fields">
+            <label>X <input type="number" step="any" id="atlas-x" required></label>
+            <label>Y <input type="number" step="any" id="atlas-y" required></label>
+            <label>Floor <input type="number" step="any" id="atlas-z" required></label>
+            <label>Points <input type="number" id="atlas-points" min="1" max="100" required></label>
+            <label>Text <input type="color" id="atlas-fg"></label>
+            <label>Fill <input type="color" id="atlas-bg"></label>
+          </div>
+          <label>Fill opacity <input type="range" id="atlas-alpha" min="0" max="255"></label>
+          <label><input type="checkbox" id="atlas-top"> Above rooms</label>
+          <label><input type="checkbox" id="atlas-fixed"> Fixed size</label>
+          <button id="atlas-apply">Apply label</button>
+          <button id="atlas-remove" type="button">Delete label</button>
+          <small>If this connection uses a map file, save a map copy to keep changes.</small>
+        </form>
+      </div>
+      <p>Gold ring · player &nbsp; Mint · selection &nbsp; Orange border · locked &nbsp; Drag to pan and scroll to zoom.</p>
+    </dialog>
+    <dialog id="area-browser" aria-labelledby="area-title">
+      <div class="tool-heading"><strong id="area-title">Area graph</strong>
+        <button id="area-home">My area</button><button id="area-close">Close</button></div>
+      <p id="area-status" role="status"></p>
+      <div id="area-overview"></div>
+      <div id="area-rooms"></div>
+      <div id="area-pages"><button id="area-prev">Previous rooms</button>
+        <button id="area-next">Next rooms</button></div>
+    </dialog>
+    <dialog id="room-inspector" aria-labelledby="room-inspector-title">
+      <form method="dialog"><h2 id="room-inspector-title">Room data</h2><button type="button" id="room-freeze">Freeze values</button><button autofocus>Close</button></form>
+      <p id="room-local"></p>
+      <div id="room-fields"></div>
+      <p>Latest recognized room fields per protocol. Server IDs can differ from local map IDs. This view makes no map changes.</p>
+    </dialog>
+    <dialog id="backups" aria-labelledby="backups-title">
+      <div class="vars-heading"><h2 id="backups-title">Backups</h2><button type="button" id="backups-close">Close</button></div>
+      <p>M*st keeps the last ten copies of each. It makes one before your first change of a day.</p>
+      <label for="backups-kind">Backups of</label>
+      <select id="backups-kind"><option value="rules">Scripts, triggers, aliases, timers, keys and buttons</option><option value="packages">Package list</option></select>
+      <label for="backups-list">Copies, newest first</label>
+      <select id="backups-list" size="10"></select>
+      <p id="backups-status" role="status"></p>
+      <button type="button" id="backups-restore" disabled>Restore…</button>
+    </dialog>
+    <dialog id="variables" aria-labelledby="variables-title">
+      <div class="vars-heading"><h2 id="variables-title">Variables</h2><button type="button" id="variables-close">Close</button></div>
+      <div class="vars-tools">
+        <input id="variables-search" type="search" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Find a variable by name" placeholder="Find by name">
+        <label><input type="checkbox" id="variables-builtin"> Show built-in</label>
+        <label><input type="checkbox" id="variables-hidden"> Show hidden</label>
+        <button type="button" id="variables-refresh">Refresh</button>
+        <button type="button" id="variables-add">Add variable</button>
+      </div>
+      <p id="variables-status" role="status"></p>
+      <div class="vars-body">
+        <div id="variables-tree" role="tree" aria-label="Variables"></div>
+        <div class="vars-side">
+          <p id="variables-none">Choose a variable to see or change it.</p>
+          <form id="variables-form" aria-labelledby="variables-heading" hidden>
+            <h3 id="variables-heading"></h3>
+            <p id="variables-note"></p>
+            <label for="variables-name">Name</label>
+            <div class="vars-pair">
+              <input id="variables-name" maxlength="256" autocomplete="off" spellcheck="false">
+              <select id="variables-key" aria-label="Kind of name"><option value="s">Text</option><option value="n">Number</option><option value="b">True or false</option></select>
+            </div>
+            <label for="variables-type">Type</label>
+            <select id="variables-type"><option value="string">text</option><option value="number">number</option><option value="boolean">true or false</option><option value="table">table</option></select>
+            <span id="variables-value-label">Value</span>
+            <textarea id="variables-value" rows="6" maxlength="262144" autocomplete="off" spellcheck="false" aria-labelledby="variables-value-label"></textarea>
+            <select id="variables-truth" aria-labelledby="variables-value-label" hidden><option value="true">true</option><option value="false">false</option></select>
+            <div class="vars-actions">
+              <button id="variables-apply">Apply</button>
+              <button type="button" id="variables-revert">Cancel</button>
+              <button type="button" id="variables-entry" hidden>Add entry</button>
+              <button type="button" id="variables-delete">Delete</button>
+            </div>
+            <div id="variables-marks">
+              <label><input type="checkbox" id="variables-save"> Save this variable</label>
+              <label><input type="checkbox" id="variables-hide"> Hide this variable</label>
+            </div>
+          </form>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="room-tools" aria-labelledby="room-tools-title">
+      <div class="tool-heading"><strong id="room-tools-title">Room tools</strong>
+        <button id="close-room-tools" aria-label="Close room tools">Close</button></div>
+      <button type="button" id="room-undo" hidden>Undo room edit</button>
+      <details id="map-copy">
+        <summary>Save map copy</summary>
+        <p>Save the entire loaded map in this profile. Apply any pending room edits first. Existing files are kept.</p>
+        <form id="copy-options">
+          <input required id="copy-name" maxlength="100" aria-label="Copy name" placeholder="Copy name">
+          <select id="copy-format" aria-label="Map format"><option value="dat">DAT</option><option value="json">JSON</option></select>
+          <button id="copy-save">Save copy</button>
+        </form>
+        <p id="copy-status" role="status"></p>
+      </details>
+      <details id="map-games">
+        <summary>Copy map to other games</summary>
+        <p>Give your other saved games this whole map. Each one uses the copy the next time it opens. Its old map stays in its map folder.</p>
+        <form id="games-form">
+          <div id="games-list" role="group" aria-label="Games"></div>
+          <button id="games-save">Copy map</button>
+        </form>
+        <p id="games-status" role="status"></p>
+      </details>
+      <select id="tool-room" aria-label="Target room"></select>
+      <div id="room-actions"></div>
+      <p id="tool-hint">Choose a room to edit its details.</p>
+      <details id="room-removal" hidden>
+        <summary>Delete selected rooms…</summary>
+        <ul id="remove-list"></ul>
+        <p id="remove-impact"></p>
+        <p>Room data and custom exit lines will be lost. Undo is limited. Save a map copy first.</p>
+        <label><input id="remove-check" type="checkbox"> I’ve reviewed these rooms and exits</label>
+        <button id="remove-apply" type="button" disabled>Delete selected rooms</button>
+      </details>
+      <details id="layout-review" hidden>
+        <summary>Repair layout</summary>
+        <p id="layout-summary"></p>
+        <ul id="layout-list"></ul>
+        <button type="button" id="layout-apply">Apply layout only</button>
+      </details>
+      <form id="batch-rooms" hidden>
+        <div class="tool-wide" id="batch-summary"></div>
+        <label>Shift east<input type="number" id="batch-x" value="0" required min="-8" max="8"></label>
+        <label>Shift north<input type="number" id="batch-y" value="0" required min="-8" max="8"></label>
+        <label>Weight<input type="number" id="batch-weight" min="1" max="2147483647" placeholder="Keep"></label>
+        <label>Environment<input type="number" id="batch-env" min="-2147483648" max="2147483647" placeholder="Keep"></label>
+        <label class="tool-wide">Route lock<select id="batch-lock">
+          <option value="">Keep current settings</option>
+          <option value="yes">Exclude all from routes</option>
+          <option value="no">Allow all on routes</option>
+        </select></label>
+        <div class="tool-wide" id="batch-hint" role="status"></div>
+        <button class="tool-wide" id="batch-apply">Apply to selected rooms</button>
+      </form>
+      <details id="create-room" hidden>
+        <summary>Add adjacent room</summary>
+        <label>New room name<input id="create-name" maxlength="160" autocomplete="off" /></label>
+        <label>Available position<select id="create-position"></select></label>
+        <label>Connection<select id="create-link"></select></label>
+        <div id="create-hint" role="status"></div>
+        <button id="create-apply">Add room only</button>
+      </details>
+      <details id="room-exits" hidden>
+        <summary>Directional exits</summary>
+        <label>Direction and current exit<select id="exit-direction"></select></label>
+        <label>New destination<select id="exit-destination"></select></label>
+        <label><input type="checkbox" id="exit-reverse" /> Add return exit</label>
+        <div role="status" aria-atomic="true">
+          <div id="exit-preview"></div>
+          <div id="exit-hint"></div>
+        </div>
+        <button id="exit-apply">Apply exit only</button>
+      </details>
+      <form id="edit-room" hidden>
+        <label class="tool-wide">Room name<input name="name" maxlength="160" /></label>
+        <label>Symbol<input name="symbol" maxlength="32" /></label>
+        <label>Environment<input type="number" required name="environment" min="-2147483648" max="2147483647" /></label>
+        <label>Weight<input type="number" required name="weight" min="1" max="2147483647" /></label>
+        <label>X<input type="number" required name="x" min="-2147483648" max="2147483647" /></label>
+        <label>Y<input type="number" required name="y" min="-2147483648" max="2147483647" /></label>
+        <label>Floor<input type="number" required name="z" min="-2147483648" max="2147483647" /></label>
+        <label class="tool-wide"><input name="locked" type="checkbox" /> Exclude from routes</label>
+        <div class="tool-wide">Changes affect the loaded map. If this connection uses a map file, save a map copy to keep them.</div>
+        <button class="tool-wide" type="submit">Apply changes</button>
+      </form>
+    </dialog>
+    <dialog id="highlights" aria-labelledby="hl-title">
+      <div class="hl-head"><h2 id="hl-title">Highlights</h2><span id="hl-profile"></span>
+        <button id="hl-close" aria-label="Close highlights">×</button></div>
+      <div class="hl-body">
+        <section aria-label="Highlight library">
+          <div class="hl-actions"><button id="hl-add-rule">+ Rule</button><button id="hl-add-group">+ Group</button></div>
+          <div id="hl-list"></div>
+          <input type="search" id="hl-query" placeholder="Search highlights (Ctrl+Shift+F)" aria-label="Search highlights" autocomplete="off" hidden>
+          <div id="hl-example" hidden>
+            <label id="hl-test">Test text<input id="hl-sample" maxlength="1024" autocomplete="off"></label>
+            <div id="hl-preview" aria-label="Highlight preview"></div>
+          </div>
+        </section>
+        <section id="hl-edit" aria-label="Highlight settings">
+          <div id="hl-help" hidden>
+            <button id="hl-dismiss" aria-label="Hide help">×</button>
+            <b>Highlights change the appearance of matching text without running scripts.</b>
+            <p>Select a group before adding a rule to inherit its settings. You can also right-click selected console text to add a rule.</p>
+          </div>
+          <div id="hl-empty">Select text in a console and right-click to add a highlight, or create a rule here.</div>
+          <div id="hl-fields" hidden>
+            <div class="hl-head"><h3 id="hl-kind"></h3><label><input id="hl-enabled" type="checkbox"> Enabled</label></div>
+            <div class="hl-grid">
+              <label>Name<input id="hl-name" maxlength="80" autocomplete="off"></label>
+              <label id="hl-membership">Group<select id="hl-group"></select></label>
+            </div>
+            <div class="hl-head" id="hl-members" hidden>
+              <span id="hl-count"></span>
+              <button id="hl-first">Move rules to top</button>
+              <button id="hl-last">Move rules to bottom</button>
+              <button id="hl-remove-group">Delete group and rules…</button>
+            </div>
+            <label id="hl-text">Match text<textarea id="hl-pattern" rows="2" maxlength="512" spellcheck="false" placeholder="One phrase per line"></textarea></label>
+            <p id="hl-note"></p>
+            <div class="hl-head"><h3>Matching and appearance</h3><button id="hl-reset">Reset overrides</button></div>
+            <div id="hl-options" class="hl-grid"></div>
+            <div class="hl-actions"><button id="hl-up">Move up</button><button id="hl-down">Move down</button>
+              <button id="hl-duplicate">Duplicate</button><button id="hl-delete">Delete</button></div>
+          </div>
+        </section>
+      </div>
+      <div class="hl-foot"><span id="hl-message" role="status"></span><button id="hl-cancel">Cancel</button>
+        <button id="hl-save">Save highlights</button></div>
+    </dialog>
+  </body>
+</html>
