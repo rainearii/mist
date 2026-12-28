@@ -39,7 +39,7 @@ replay data. The MCP, portable packaging and database checks passed.
 A redacted Gitleaks check of the preceding history reported no matches.
 The UI npm audit reported no advisories at the time of this run.
 
-The [Tsunami passkey sign-in](passkey.md) connects
+The Tsunami [passkey sign-in](passkey.md) connects
 to a fixed gateway. It requires explicit approval in a separate browser,
 a matching one-time callback and a game acknowledgment before starting
 the session. Tests against a local gateway with synthetic credentials

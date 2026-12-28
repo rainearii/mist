@@ -1,0 +1,14 @@
+Guards broken on purpose, one at a time, and the check in test.js that failed.
+
+27-DEC-2026:
+- gateway.js pace() without the limit on answers to the game: a game that asks and never reads the answers has to wait
+- desktop.js tells ECHO at every switch: a game that keeps switching ECHO does not flood the desktop client
+- desktop.js without `near`: one network cannot take every waiting desktop sign-in
+
+28-DEC-2026:
+- gateway.js Rewriter.push() always returns a part of its buffer: a few bytes left of a chunk do not keep the whole chunk
+- gateway.js pace() counts only bytes for the player: many tiny messages that a player does not take stop the game
+- gateway.js say() writes each answer by itself, or waiting() counts only bytes: answers to a game leave together and count until they are gone
+- gateway.js pace() without the limit on answers to the game: a game that asks and never reads the answers has to wait
+- gateway.js pace() never pauses the game: a slow desktop client or game holds the other side up
+- server.js asks for the address only when games are limited: waiting sign-ins have a limit too when games have none

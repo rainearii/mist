@@ -51,6 +51,7 @@ function updateEndpoint() {
   }
   endpointMode = mode;
   endpointHost = hostName();
+  siteFollowsServer();
   transport();
 }
 
@@ -66,15 +67,39 @@ function draftServer() {
   return {name:byId("name").value.trim(), host:byId("host").value.trim(),
     port:Number(byId("port").value), transport:byId("transport").value};
 }
-function browserGateway() {
-  return hostName() === "tsunami.thebigwave.net" && Number(byId("port").value) === 8023 &&
-    byId("transport").value === "tls" && ["","UTF-8"].includes(byId("encoding").value);
+// The client knows the sign-in site of this game. Other games need theirs typed.
+const siteBuiltIn = ({host, port}) => host.toLowerCase() === "tsunami.thebigwave.net" && port === 8023;
+// The site that the browser opens, or "" while it is not a web address. Rust checks the rest.
+function siteHost(profile) {
+  if (siteBuiltIn(profile)) return "client.thebigwave.net";
+  const text = profile.passkey_site?.trim() ?? "";
+  try { return new URL(text.includes("://") ? text : "https://" + text).host; }
+  catch { return ""; }
+}
+// A saved site belongs to its server. Another address needs its own, and going back restores it.
+function siteFollowsServer() {
+  const kept = current?.passkey_site, field = byId("passkey-site"), draft = draftServer();
+  if (!kept) return;
+  const same = draft.host.toLowerCase() === current.host.toLowerCase() &&
+    draft.port === current.port && draft.transport === current.transport;
+  if (same) field.value ||= kept;
+  else if (field.value === kept) field.value = "";
+}
+function siteChoices(browser) {
+  const server = draftServer(), typed = browser && !siteBuiltIn(server);
+  byId("browser-login").hidden = !browser;
+  byId("passkey-site-row").hidden = !typed;
+  byId("passkey-site").required = typed;
+  const host = siteHost({...server, passkey_site:byId("passkey-site").value});
+  byId("passkey-opens").textContent = host
+    ? "Opens " + host + " in your browser to sign in, and again each time you reconnect. M*st cannot reconnect by itself this way."
+    : "The game’s website tells you this address, if the game offers it.";
 }
 // Offer only what works for this server, and fall back to typing.
 function signInChoices() {
   const mode = byId("transport").value;
   byId("sign-in-label").hidden = mode === "ssh";
-  const offered = {saved:loginStore && mode !== "ssh", browser:browserGateway()};
+  const offered = {saved:loginStore && mode !== "ssh", browser:mode === "tls" && ["","UTF-8"].includes(byId("encoding").value)};
   for (const option of signIn.options) {
     if (option.value === "typed") continue;
     option.hidden = option.disabled = !offered[option.value];
@@ -82,7 +107,7 @@ function signInChoices() {
   }
   const saving = signIn.value === "saved" && mode !== "ssh";
   byId("saved-login").hidden = !saving;
-  byId("browser-login").hidden = signIn.value !== "browser";
+  siteChoices(signIn.value === "browser");
   byId("login-plain-row").hidden = mode !== "tcp";
   byId("login-forget").hidden = !loginName;
   byId("login-status").textContent = loginName ? "Saved for " + loginName + "." : "";
@@ -167,17 +192,19 @@ byId("certificate-forget").onclick = () => run(async () => {
   await readCertificate();
   status("Trusted certificate removed.");
 });
+byId("port").addEventListener("input", siteFollowsServer);
 for (const id of ["name", "host", "port", "transport"])
   byId(id).addEventListener("input", () => {
     readLogin();
     readProxyLogin();
     if (byId("advanced").open) readCertificate();
   });
-for (const id of ["login-name", "login-password", "encoding"])
+for (const id of ["login-name", "login-password", "passkey-site", "encoding"])
   byId(id).addEventListener("input", signInChoices);
 signIn.onchange = () => {
   signInChoices();
   if (signIn.value === "saved" && !loginName) byId("login-name").focus();
+  if (byId("passkey-site").required && !byId("passkey-site").value) byId("passkey-site").focus();
 };
 byId("login-forget").onclick = () => run(async () => {
   await invoke("forget_login", {server:draftServer()});
@@ -221,6 +248,7 @@ function transport() {
 }
 function render() {
   byId("list").replaceChildren();
+  tiles.clear();
   byId("empty").hidden = saved.length > 0;
   for (const profile of saved) {
     const button = document.createElement("button");
@@ -230,24 +258,99 @@ function render() {
     const hint = document.createElement("small");
     hint.textContent = (states[profile.name] === null ? "Open · " : "") +
       profile.transport.toUpperCase() + " · " + profile.host + " " + profile.port;
-    button.title = hint.textContent;
+    button.title = profile.name + "\n" + hint.textContent;
     if (states[profile.name] === null) button.dataset.open = "true";
     button.onclick = () => edit(profile);
     byId("list").append(button);
+    tiles.set(profile.name, button);
+    showLook(profile.name);
   }
 }
-let iconRequest = 0;
-async function loadIcon(profile) {
-  const request = ++iconRequest;
-  const icon = byId("profile-icon");
-  icon.hidden = true;
-  if (icon.src) URL.revokeObjectURL(icon.src);
-  icon.removeAttribute("src");
-  if (!profile) return;
-  const data = await invoke("profile_icon", { name: profile.name });
-  if (request !== iconRequest || !data.byteLength) return;
-  icon.src = URL.createObjectURL(new Blob([data], { type: "image/png" }));
-  icon.hidden = false;
+// Counts up when another profile is shown, so that late answers for the last one are dropped.
+let selection = 0;
+// The picture and colour of each saved game, by name.
+const looks = new Map(), lookRequests = new Map(), tiles = new Map();
+async function loadLook({name}) {
+  const request = {};
+  lookRequests.set(name, request);
+  const [data, colour, background] = await Promise.all(
+    ["profile_icon", "profile_colour", "profile_background"].map(command => invoke(command, {name})));
+  const look = {colour:typeof colour === "string" ? colour : "", layout:background === true ? "background" : "icon"};
+  if (data?.byteLength) {
+    const image = new Image();
+    image.src = URL.createObjectURL(new Blob([data], {type:"image/png"}));
+    await image.decode().then(() => { look.picture = image.src; }, () => URL.revokeObjectURL(image.src));
+  }
+  if (lookRequests.get(name) !== request) {
+    if (look.picture) URL.revokeObjectURL(look.picture);
+    return;
+  }
+  const old = looks.get(name)?.picture;
+  looks.set(name, look);
+  showLook(name);
+  if (old) URL.revokeObjectURL(old);
+}
+function showLook(name) {
+  const look = looks.get(name) ?? {colour:""}, tile = tiles.get(name);
+  if (tile) {
+    tile.dataset.colour = look.colour;
+    tile.dataset.picture = look.picture ? look.layout : "";
+    tile.style.setProperty("--picture", look.picture ? 'url("' + look.picture + '")' : "none");
+  }
+  if (name === current?.name) showCurrentLook();
+}
+function showCurrentLook() {
+  const look = looks.get(current?.name) ?? {colour:""};
+  for (const image of [byId("profile-icon"), byId("look-picture")]) {
+    image.hidden = !look.picture;
+    if (look.picture) image.src = look.picture;
+    else image.removeAttribute("src");
+  }
+  byId("remove-picture").hidden = byId("picture-layout").hidden = !look.picture;
+  for (const choice of document.getElementsByName("picture-layout")) choice.checked = choice.value === look.layout;
+  byId("look").disabled = !current;
+  byId("look-note").textContent = current
+    ? "Changes show in the list at once."
+    : "Save this game first. Then you can give it a picture and a colour.";
+  for (const choice of document.getElementsByName("tile-colour")) choice.checked = choice.value === look.colour;
+}
+// Any picture that the page can show becomes a small PNG, which is all that Rust accepts.
+async function pictureData(file) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw "M*st cannot read this picture. Try a PNG or JPEG file."; });
+  const scale = Math.min(1, 512 / bitmap.width, 512 / bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  return Array.from(new Uint8Array(await png.arrayBuffer()));
+}
+// One after the other, in the order chosen. The last one shows what was really saved.
+let lookSaves = Promise.resolve(), waiting = 0;
+function saveLook(command, change) {
+  const profile = current;
+  waiting++;
+  lookSaves = lookSaves.then(async () => {
+    try { await invoke(command, {name:profile.name, ...await change()}); }
+    catch (error) { status(String(error), true); }
+    if (!--waiting) await loadLook(profile).catch(() => {});
+  });
+}
+byId("choose-picture").onclick = () => byId("picture-file").click();
+byId("picture-file").onchange = event => {
+  const [file] = event.target.files;
+  if (file) saveLook("set_profile_icon", async () => ({image:await pictureData(file)}));
+  event.target.value = "";
+};
+byId("remove-picture").onclick = () => saveLook("set_profile_icon", async () => ({image:null}));
+for (const choice of document.getElementsByName("picture-layout")) {
+  choice.onchange = () => saveLook("set_profile_background", async () => ({background:choice.value === "background"}));
+}
+for (const choice of document.getElementsByName("tile-colour")) {
+  choice.onchange = () => saveLook("set_profile_colour", async () => ({colour:choice.value || null}));
 }
 function logOptions() {
   const times = byId("timestamps");
@@ -269,19 +372,19 @@ byId("script").onkeydown = event => {
   }
 };
 byId("review-script").onclick = () => run(async () => {
-  const request = iconRequest;
+  const request = selection;
   const input = byId("script").value.trim();
   scriptSelection(null);
   if (!input) return status("Choose a startup script first.",true);
   const view = await invoke("review_script",{input});
-  if (request !== iconRequest || input !== byId("script").value.trim()) return;
+  if (request !== selection || input !== byId("script").value.trim()) return;
   const dialog = byId("script-dialog");
   byId("script-path").textContent = input;
   byId("script-digest").textContent = view.bytes + " bytes · SHA-256 " + view.script.revision;
   dialog.returnValue = "";
   const accepted = new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "trust"), {once:true}));
   dialog.showModal();
-  if (await accepted && request === iconRequest && input === byId("script").value.trim()) {
+  if (await accepted && request === selection && input === byId("script").value.trim()) {
     scriptSelection(view.script);
     status("Script trusted. Save the connection to remember it.");
   }
@@ -361,7 +464,10 @@ function edit(profile) {
   showProfiles(false);
   byId("map-preview").hidden = !profile?.map;
   current = profile;
-  loadIcon(profile).catch(() => {});
+  selection++;
+  showCurrentLook();
+  // A script can change the picture too, so read the shown game again.
+  for (const item of saved) if (item === profile || !looks.has(item.name)) loadLook(item).catch(() => {});
   laterOptions(profile).catch(() => {});
   byId("editor").reset();
   clearRecentSnapshots();
@@ -397,6 +503,7 @@ function edit(profile) {
   byId("proxy-user").value = byId("proxy-password").value = "";
   byId("advanced").open = !!proxy;
   signIn.value = profile?.sign_in ?? "typed";
+  byId("passkey-site").value = profile?.passkey_site ?? "";
   transport();
   readLogin();
   readProxyLogin();
@@ -427,11 +534,13 @@ function values() {
   p.reconnect = byId("reconnect").checked;
   if (byId("open-at-start").checked) p.open_at_start = true;
   if (p.transport !== "ssh" && signIn.value !== "typed") p.sign_in = signIn.value;
+  if (p.sign_in === "browser" && !siteBuiltIn(p)) p.passkey_site = byId("passkey-site").value.trim();
   const proxy = draftProxy();
   if (proxy) p.proxy = proxy;
   if (p.transport !== "ssh") p.user = p.subsystem = "";
   else if (byId("auth").value === "file") {
-    p.identity = byId("identity").value.trim();
+    // "Copy as path" in Windows puts quotes around the path.
+    p.identity = byId("identity").value.trim().replace(/^"(.*)"$/, "$1").trim();
     if (!p.identity || /\.pub$/i.test(p.identity)) {
       reveal(byId("identity"));
       byId("identity").focus();
@@ -450,6 +559,8 @@ async function run(action) {
 function reload() {
   return run(async () => {
     saved = await invoke("profiles");
+    for (const look of looks.values()) if (look.picture) URL.revokeObjectURL(look.picture);
+    looks.clear();
     edit(saved[0] ?? null);
   });
 }
@@ -534,16 +645,12 @@ byId("replay").onkeydown = event => {
     byId("play-replay").click();
   }
 };
-function themeOverride() {
-  const theme = byId("launcher-theme").value;
-  return theme === "auto" ? {} : {theme};
-}
 byId("play-replay").onclick = () => run(async () => {
   if (!byId("name").reportValidity() || !byId("wrap_width").reportValidity()) return;
   const profile=values();
   const replay=byId("replay").value.trim();
   if (!replay) return status("Enter the absolute path to a replay file.",true);
-  await invoke("connect",{profile,replay,record:null,...themeOverride()});
+  await invoke("connect",{profile,replay,record:null});
   states[profile.name]=null;
   render();
   status("Opening the replay in a separate window…");
@@ -551,7 +658,7 @@ byId("play-replay").onclick = () => run(async () => {
 byId("pick-browser-row").hidden = !onWindows;
 async function connectLive(profile, record, snapshot, safe) {
   const browser = profile.sign_in === "browser";
-  await invoke("connect", { profile, replay: null, record, snapshot, ...themeOverride(), ...(browser ? {pickBrowser: byId("pick-browser").checked} : {}), ...(safe ? {safe} : {}) });
+  await invoke("connect", { profile, replay: null, record, snapshot, ...(browser ? {pickBrowser: byId("pick-browser").checked} : {}), ...(safe ? {safe} : {}) });
   if (byId("record").value.trim() === record) byId("record").value = "";
   if (snapshot) byId("snapshot").value = "";
   if (safe) byId("safe-start").checked = false;
@@ -560,7 +667,7 @@ async function connectLive(profile, record, snapshot, safe) {
   if (current?.name === profile.name) showLater(true);
   states[profile.name] = null;
   render();
-  status(browser ? "Complete sign-in at client.thebigwave.net in your browser." : "Opening " + profile.name + "…");
+  status(browser ? "Complete sign-in at " + siteHost(profile) + " in your browser." : "Opening " + profile.name + "…");
 }
 byId("editor").onsubmit = event => {
   event.preventDefault();
@@ -569,14 +676,13 @@ byId("editor").onsubmit = event => {
     let profile = values();
     // The first connection remembers the profile, and so does a new password.
     if (!current || byId("login-password").required || byId("proxy-password").required) {
-      const pick = byId("pick-browser").checked, theme = byId("launcher-theme").value;
+      const pick = byId("pick-browser").checked;
       profile = await saveProfile();
       edit(profile);
       // Choices for this launch only are not part of the profile.
       byId("pick-browser").checked = pick;
       byId("record").value = record ?? "";
       byId("safe-start").checked = safe;
-      byId("launcher-theme").value = theme;
     }
     await connectLive(profile, record, undefined, safe);
   });
@@ -637,9 +743,9 @@ byId("name").addEventListener("input", clearRecentSnapshots);
 byId("recent-snapshots").onclick = () => run(async () => {
   if (!byId("editor").reportValidity()) return;
   clearRecentSnapshots();
-  const profile = values(), request = iconRequest;
+  const profile = values(), request = selection;
   const files = await invoke("recent_snapshots", {profile});
-  if (request !== iconRequest || profile.name !== values().name) return;
+  if (request !== selection || profile.name !== values().name) return;
   if (!files.length) return status("No snapshots found in this profile’s snapshots folder.");
   const list = byId("snapshot-list");
   list.replaceChildren(new Option("Choose a snapshot…", ""));
@@ -659,11 +765,11 @@ byId("review-snapshot").onclick = () => run(async () => {
   if (!byId("editor").reportValidity()) return;
   const input = byId("snapshot").value.trim();
   if (!input) return status("Enter the path to a saved profile snapshot.", true);
-  const request = iconRequest;
+  const request = selection;
   const profile = values();
   const record = byId("record").value.trim() || null;
   const view = await invoke("review_snapshot", {input, profile});
-  if (request !== iconRequest || input !== byId("snapshot").value.trim() ||
+  if (request !== selection || input !== byId("snapshot").value.trim() ||
       JSON.stringify(profile) !== JSON.stringify(values()) || record !== (byId("record").value.trim() || null)) {
     return status("Connection details changed. Review the snapshot again.", true);
   }
@@ -888,7 +994,7 @@ function enablePickers() {
     row.append(input, button);
     group.append(label, row);
     button.onclick = () => run(async () => {
-      const request = iconRequest;
+      const request = selection;
       let path;
       try { path = await invoke("pick_path", { field }); }
       catch (error) {
@@ -897,7 +1003,7 @@ function enablePickers() {
         return;
       }
       if (field === "newkey" && !byId("key-dialog").open) return;
-      if (request !== iconRequest) return;
+      if (request !== selection) return;
       if (path !== null) {
         if (field === "map") byId("map-preview").hidden = !path;
         input.value = path;
@@ -1223,7 +1329,7 @@ mapDialog.onclose=clearMapReview;
 mapQuery.oninput=clearMapReview;
 byId("map-cancel").onclick=()=>mapDialog.close();
 byId("map-preview").onclick=()=>{
-  mapSource={input:byId("map").value.trim(),profile:byId("name").value.trim(),generation:iconRequest};
+  mapSource={input:byId("map").value.trim(),profile:byId("name").value.trim(),generation:selection};
   byId("map-filename").textContent=mapSource.input;
   mapQuery.value=byId("room").value;
   mapDialog.showModal();
@@ -1252,7 +1358,7 @@ byId("map-search").onsubmit=async event=>{
   }
 };
 function applyLocation(value) {
-  if (mapSource.generation!==iconRequest || mapSource.input!==byId("map").value.trim() ||
+  if (mapSource.generation!==selection || mapSource.input!==byId("map").value.trim() ||
       mapSource.profile!==byId("name").value.trim()) {
     clearMapReview();
     mapSummary.textContent="Profile changed. Reopen the map preview.";

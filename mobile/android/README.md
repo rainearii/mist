@@ -7,6 +7,16 @@ It uses no libraries and no Gradle.
 
 It runs on Android 8 or later, on 64-bit ARM (phones) and x86-64 (emulators).
 
+## Install
+
+Download the `.apk` file from the [releases](https://github.com/rainearii/mist/releases)
+and open it on the phone. Android asks whether your browser or file manager may install
+apps. The app is not in a store, and it does not look for updates: install the `.apk` of
+a newer release over the old one. Your games stay.
+
+An app that you built yourself has another key. Remove it first, which also removes its
+games, scripts and maps.
+
 ## Build
 
 You need:

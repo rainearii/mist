@@ -124,15 +124,6 @@ enum Blanks {
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
-enum Theme {
-    #[default]
-    Auto,
-    Light,
-    Dark,
-}
-
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
 enum MenuLanguage {
     #[default]
     En,
@@ -335,7 +326,7 @@ struct Interface {
     lua_comment: ColorChoice,
     editor_syntax: bool,
     editor_numbers: bool,
-    theme: Option<Theme>,
+    theme: Option<crate::theme::Theme>,
     menu_language: MenuLanguage,
     avoid_map: bool,
     route_preview: bool,

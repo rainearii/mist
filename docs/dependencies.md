@@ -7,9 +7,14 @@ Each row counts repeated names within that lockfile only.
 
 | Lockfile | Packages | Registry entries | Names with multiple versions | Known vulnerabilities | Maintenance warnings |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `Cargo.lock` | 371 | 365 | 7 | 0 | None |
+| `Cargo.lock` | 372 | 366 | 7 | 0 | None |
 | `desktop/Cargo.lock` | 426 | 425 | 11 | 0 | None |
 | `tools/properties/Cargo.lock` | 165 | 160 | 4 | 0 | None |
+
+The client's `Cargo.lock` was counted and checked again on 27 December 2026, after
+[jsonwebtoken 12.0.0](https://docs.rs/crate/jsonwebtoken/12.0.0/source/Cargo.toml) was
+added for `--oidc`. It is the only new package. It checks signatures with aws-lc-rs,
+which M\*st already uses for TLS.
 
 `npm audit` reported zero known vulnerabilities across the two UI
 development dependencies. Both declare Apache-2.0. TypeScript 5.9.3
@@ -119,12 +124,13 @@ through callers. Neither column establishes runtime safety.
 | `icu_properties` 2.4.0 | C | Unicode-3.0 | – | Clear | Unicode property lookup with compiled data. |
 | `imagesize` 0.15.0 | AL | MIT | – | Clear | Parses dimensions from image bytes. |
 | `jiff` 1.1.1 | ACL | MIT or Unlicense | hit | Clear | OS clock, system zone files and Windows time-zone lookup. |
+| `jsonwebtoken` 12.0.0 | A | MIT | – | Clear | Checks the signature and expiry of ID tokens for `--oidc`, in memory. |
 | `mio` 1.2.6 | L | MIT | hit | Clear | Connects and polls TCP streams for Lua sockets. |
 | `mlua` 0.12.3 | ALT | MIT | hit | Clear | Embeds Lua 5.1. File and socket access depend on exposed libraries and host callbacks. |
-| `mud-core` 0.5.1 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
-| `mud-lua` 0.5.1 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
-| `mud-net` 0.5.1 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
-| `mud-package` 0.5.1 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
+| `mud-core` 0.6.0 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
+| `mud-lua` 0.6.0 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
+| `mud-net` 0.6.0 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
+| `mud-package` 0.6.0 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
 | `pcre2` 0.2.11 | C | Unlicense OR MIT | hit | Clear | Native regular expression matching on supplied text. |
 | `pcre2-sys` 0.2.10 | L | Unlicense OR MIT | hit | Clear | Native PCRE2 bindings for Lua patterns. |
 | `png` 0.18.1 | CDT | MIT or Apache-2.0 | – | Clear | Decodes images and writes map exports to supplied streams. |
@@ -155,7 +161,7 @@ through callers. Neither column establishes runtime safety.
 | `unicode-normalization` 0.1.26 | L | (MIT OR Apache-2.0) AND Unicode-3.0 | hit | Clear | Normalizes Lua text in memory. |
 | `unicode-segmentation` 1.14.0 | ACL | MIT or Apache-2.0 | – | Clear | Grapheme and word boundaries in memory. |
 | `unicode-width` 0.2.3 | ACL | MIT or Apache-2.0 | – | Clear | Display width lookup in memory. |
-| `url` 2.5.9 | A | MIT or Apache-2.0 | hit | Clear | Browser version only. Parses addresses in memory. |
+| `url` 2.5.9 | A | MIT or Apache-2.0 | hit | Clear | Parses addresses and form fields in memory. |
 | `webkit2gtk` 3.1.0 | D | MIT | hit | Clear | Linux web view settings and events. |
 | `webpki-roots` 1.0.12 | A | CDLA-Permissive-2.0 | – | Clear | Embedded TLS trust anchors. |
 | `webview2-com` 0.39.1 | D | MIT | hit | Clear | Windows web view settings and events. |

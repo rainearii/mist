@@ -89,11 +89,7 @@ Here `mist` means `./mist` on Linux and `.\mist.exe` on Windows.
 
 ## Browser sign-in
 
-For Tsunami over TLS, set **Sign in** to **Browser passkey** to use a
-[passkey](passkey.md) instead of a password.
+If your game has a sign-in site, you can use a [passkey](passkey.md) instead of a
+password. Choose TLS, set **Sign in** to **Browser passkey** and enter the site's address.
+Tsunami needs no address.
 The profile remembers the choice. Reconnecting opens the browser again.
-Outgoing GMCP and automatic map sync are unavailable in this mode, so use
-direct TLS or SSH if you need them.
-
-The [OpenID Connect login plan](oidc.md) proposes optional browser sign-in
-for participating games. The provider and game handoff still need operator agreement.

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 
+import virtual_screen
 import asyncssh
 
 from launcher_smoke import keyboard, wait_for

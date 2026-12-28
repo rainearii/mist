@@ -13,6 +13,7 @@ use std::{
     },
 };
 
+use crate::theme::Theme;
 use axum::{
     extract::{DefaultBodyLimit, Query, Request, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
@@ -480,10 +481,82 @@ struct Console {
     authorization: String,
     /// Quit was asked for and will be seen through.
     quitting: AtomicBool,
+    theme: Arc<SharedTheme>,
     public_assets: Vec<&'static str>,
     state: Mutex<(watch::Receiver<String>, u64)>,
     input: mpsc::Sender<Command>,
     interrupt: Interrupt,
+}
+
+/// The theme file that the connection manager gave this game, if it started it.
+struct SharedTheme {
+    path: Option<std::path::PathBuf>,
+    /// The last choice read, and when.
+    seen: Mutex<Option<(std::time::Instant, Theme)>>,
+}
+
+impl SharedTheme {
+    fn new(path: Option<std::path::PathBuf>) -> Self {
+        Self {
+            path,
+            seen: Mutex::new(None),
+        }
+    }
+
+    /// The page asks many times a second, the file only answers a few times.
+    /// A file that cannot be read keeps the last choice.
+    fn read(&self) -> Option<Theme> {
+        let path = self.path.as_ref()?;
+        let mut seen = self.seen.lock().unwrap();
+        if seen.is_none_or(|(at, _)| at.elapsed() >= std::time::Duration::from_millis(300)) {
+            let theme = crate::theme::read(path).ok().or(seen.map(|(_, theme)| theme));
+            *seen = theme.map(|theme| (std::time::Instant::now(), theme));
+        }
+        seen.map(|(_, theme)| theme)
+    }
+
+    fn write(&self, theme: Theme) -> io::Result<()> {
+        let path = self.path.as_ref().ok_or(io::ErrorKind::NotFound)?;
+        let mut seen = self.seen.lock().unwrap();
+        crate::theme::write(path, theme)?;
+        *seen = Some((std::time::Instant::now(), theme));
+        Ok(())
+    }
+}
+
+async fn shared_theme(console: &Console) -> Option<Theme> {
+    let shared = console.theme.clone();
+    crate::blocking(move || shared.read()).await.ok().flatten()
+}
+
+/// The mode to paint with before the page can ask for the game's state.
+async fn theme_script(State(console): State<Arc<Console>>) -> Response {
+    let shared = shared_theme(&console).await;
+    let mode = shared.map_or_else(
+        || match std::env::var("MIST_UI_THEME").as_deref() {
+            Ok("light") => "light",
+            Ok("dark") => "dark",
+            _ => "auto",
+        },
+        Theme::name,
+    );
+    let script = format!(
+        "const launchTheme = '{mode}', themeIsShared = {};{}",
+        shared.is_some(),
+        include_str!("../../../ui/dist/theme.js")
+    );
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], script).into_response()
+}
+
+async fn set_theme(State(console): State<Arc<Console>>, Json(theme): Json<Theme>) -> StatusCode {
+    if console.theme.path.is_none() {
+        return StatusCode::NOT_FOUND;
+    }
+    let shared = console.theme.clone();
+    match crate::blocking(move || shared.write(theme)).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT,
+        _ => StatusCode::CONFLICT,
+    }
 }
 
 async fn guard(State(console): State<Arc<Console>>, req: Request, next: Next) -> Response {
@@ -542,6 +615,12 @@ async fn snapshot(State(console): State<Arc<Console>>, headers: HeaderMap) -> Re
             "x-scripts-busy",
             crate::stuck::header(console.interrupt.running().as_ref(), console.interrupt.unstoppable()),
         );
+    }
+    // Outside the state, so that a change reaches games that are standing still.
+    if let Some(theme) = shared_theme(&console).await {
+        response
+            .headers_mut()
+            .insert("x-theme", HeaderValue::from_static(theme.name()));
     }
     response
 }
@@ -1172,6 +1251,23 @@ fn launch_page(url: &str, slot: &LaunchSlot) -> io::Result<(String, tempfile::Te
     Ok((target.into(), file.into_temp_path()))
 }
 
+/// Waits for `answer` while `open` starts the browser. None if the browser did not start.
+/// `open` gets a thread, because xdg-open can run until the player closes the browser.
+#[cfg(not(target_os = "emscripten"))]
+pub(crate) async fn browse<T>(
+    open: impl FnOnce() -> bool + Send + 'static,
+    answer: impl std::future::Future<Output = T>,
+) -> Option<T> {
+    let (tx, started) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || tx.send(open()));
+    tokio::pin!(answer);
+    tokio::select! {
+        answer = &mut answer => return Some(answer),
+        started = started => started.ok().filter(|started| *started)?,
+    };
+    Some(answer.await)
+}
+
 #[cfg(windows)]
 pub(crate) fn open_browser(url: &str) -> bool {
     if std::env::var_os("MUD_PORTABLE_DATA").is_some() {
@@ -1255,6 +1351,7 @@ pub(crate) async fn bind(
         input: commands.clone(),
         interrupt,
         quitting: AtomicBool::new(false),
+        theme: Arc::new(SharedTheme::new(std::env::var_os(crate::theme::FILE).map(Into::into))),
         public_assets: Vec::new(),
     };
     let mut router = Router::new();
@@ -1385,18 +1482,6 @@ pub(crate) async fn bind(
             include_str!("../../../ui/dist/media.js"),
         ),
         (
-            "/theme.js",
-            "text/javascript; charset=utf-8",
-            match std::env::var("MIST_UI_THEME").as_deref() {
-                Ok("light") => concat!(
-                    "const launchTheme = 'light';",
-                    include_str!("../../../ui/dist/theme.js")
-                ),
-                Ok("dark") => concat!("const launchTheme = 'dark';", include_str!("../../../ui/dist/theme.js")),
-                _ => concat!("const launchTheme = 'auto';", include_str!("../../../ui/dist/theme.js")),
-            },
-        ),
-        (
             "/light.css",
             "text/css; charset=utf-8",
             include_str!("../../../ui/dist/light.css"),
@@ -1493,7 +1578,9 @@ pub(crate) async fn bind(
             get(move || async move { ([(header::CONTENT_TYPE, mime)], content) }),
         );
     }
+    console.public_assets.push("/theme.js");
     let console = Arc::new(console);
+    let router = router.route("/theme.js", get(theme_script));
     let router = router.route("/launch/{code}", get(redeem_launch));
     #[cfg(test)]
     let router = router
@@ -1530,6 +1617,7 @@ pub(crate) async fn bind(
             get(fonts::list).post(fonts::handle).layer(DefaultBodyLimit::max(512)),
         )
         .route("/display", post(display).layer(DefaultBodyLimit::max(512 * 1024)))
+        .route("/theme", post(set_theme))
         .route("/atlas", post(atlas))
         .route("/map-copy", post(map_copy))
         .route("/map-games", post(map_games))
@@ -1760,6 +1848,7 @@ mod tests {
             "package-export",
             "packages",
             "map-shaders",
+            "theme",
         ] {
             assert_eq!(
                 client.post(format!("{base}{endpoint}")).send().await.unwrap().status(),

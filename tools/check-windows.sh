@@ -9,5 +9,5 @@ command -v x86_64-w64-mingw32-gcc >/dev/null || {
 }
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 for manifest in Cargo.toml desktop/Cargo.toml; do
-    cargo check --locked --workspace --all-targets --target "$target" --manifest-path "$manifest"
+    RUSTFLAGS="${RUSTFLAGS:-} -D warnings" cargo check --locked --workspace --all-targets --target "$target" --manifest-path "$manifest"
 done

@@ -153,8 +153,8 @@ proxy looks up the game's address, so this computer does not.
 | Moves to another server, such as `connectToServer` | Discord, updates, sharing and web pages |
 | | MCP and connections that scripts open themselves |
 
-Browser (passkey) sign-in does not work together with a proxy, so M\*st refuses that
-combination. Some downloads follow the [proxy settings of your
+Sign-in through the browser ([passkey](passkey.md) or [OpenID Connect](oidc.md)) does not
+work together with a proxy, so M\*st refuses that combination. Some downloads follow the [proxy settings of your
 system](script-io.md#http-requests) instead.
 
 ## Reconnect

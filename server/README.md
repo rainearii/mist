@@ -111,7 +111,7 @@ reboot. Put the settings in the service, not only in your shell.
 | `MIST_HOST` | Address to listen on | `127.0.0.1` |
 | `MIST_PORT` | Port to listen on | `8080` |
 | `MIST_BEHIND_PROXY` | `yes` if players can only come through your web server and that is on another computer, or this server is in a container | `no` |
-| `MIST_MAX_PER_ADDRESS` | Games that one address can have open at once; `0` means no limit | `20` |
+| `MIST_MAX_PER_ADDRESS` | Games that one address can have open at once, with those of desktop players who came through this server; `0` means no limit | `20` |
 
 ### A few games instead of one
 
@@ -133,6 +133,25 @@ empty list**, so keep a copy and put it back before you restart.
 If your website signs players in with passkeys, the login form can offer that
 too: see [passkey login](../docs/browser.md#passkey-login). The setting goes in
 `games.json`, also when you use `MIST_ONLY_GAME`.
+
+The same setting lets players of the desktop client
+[sign in with their passkey](../docs/passkey-gateway.md).
+There is nothing else to turn on:
+
+- They enter your site's address, for example `https://play.game.example/`, as the
+  sign-in site in M\*st. It must be HTTPS.
+- M\*st opens the page `desktop` of your site in their browser. If you have an older
+  built page, build it again.
+- The client connects to the site's own address and stays connected through it while the
+  player plays. Your web server must pass WebSockets on there, not only at
+  `/gateway`. The nginx example above does that.
+- The site can also be below a path, such as `https://game.example/mist/`. The web
+  server must then take the path off, in nginx with `location /mist/` and
+  `proxy_pass http://127.0.0.1:8080/;`, with the slash at the end.
+- A desktop player counts as one of the address's 20 games, also while signing in. The
+  player has 90 seconds for that.
+- The game must show the same name prompt as in the browser version. It has 15 seconds
+  for that and for accepting the ticket.
 
 ## Before you open it to players
 

@@ -1,0 +1,60 @@
+Guards broken on purpose, one at a time, and the test that failed for each.
+
+oidc.rs, 27-DEC-2026. Tests in oidc_tests.rs:
+config_is_strict: file size, host and port, URLs, client id and scope text, offline_access, JSON list, unknown fields
+flag_needs_a_plain_tls_connection: --oidc with another connection or sign-in, Redial::Player
+login_messages_are_exact: version and challenge, JSON list, unknown fields
+anything_unexpected_from_the_game_ends_it: login before the GMCP offer, escaped 0xff as an offer, broken-off login
+    frame, limit on kept bytes, login message while the browser is open
+replays_everything_but_the_login_at_every_split: login frame left in, bytes read after Accepted lost
+each_wait_has_its_own_end: which error a silent game gives, limit on the whole attempt
+callback_takes_one_exact_answer: Host, one Host, state, repeated parameter, code with error, code text, wrong iss, missing iss
+refuses_what_does_not_check_out: redirects, reply size, https endpoints, issuer in the settings, browser start,
+    reply status, ticket text, unknown ticket fields, Bearer
+  ID token: signature, listed algorithms, key id, key use, key algorithm, two keys that fit, issuer, audience,
+    second audience, nonce, azp, at_hash, expiry, expiry without leeway, expiry in this second, issue time
+signs_in_against_a_provider: keys fetched before the browser opened, browser start that blocks the sign-in
+checks_every_algorithm: curve of a P-256 and a P-384 key, at_hash, signature, listed algorithms
+never_asks_without_tls: https_only
+attempts.rs only_the_player_can_repeat_an_openid_sign_in: signs_in_with_browser
+passkey.rs gateway_round_trip: browser start that blocks the sign-in
+
+Theme, 27-DEC-2026.
+theme.rs a_choice_replaces_any_earlier_one: file length
+ui/shared-theme-test.mjs: X-Theme header, current mode in theme.js, damaged file keeps the last mode, failed write
+    reported, failed save in the dialog, old profile mode left alone, shared mode before the profile's, unsaved choice
+    kept, change count, state reply from before a save
+desktop/src/launcher/theme.rs: unreadable connection list, game played last, files in the profile folder, damaged file
+    is no first start, file passed to the game
+desktop/src/launcher.rs game_views_cannot_invoke_launcher_or_tab_commands: tab bar may not set the theme
+ui/launcher-theme-test.mjs: picker reset with the form, answer from before a choice, own copy for the first paint
+
+Not seen failing: cancel_switch before an OpenID sign-in in attempts.rs. The test passes without it.
+
+Picture and colour of a saved game, 27-DEC-2026.
+desktop/src/launcher/look.rs: icon of a game that is not saved, damaged picture shown, damaged picture saved, unknown
+    colour saved, unknown colour in the file, save through a linked folder, unknown word taken as background,
+    renamed game loses its picture, old layout mixes in, game without a picture clears the new name, empty folder stays,
+    move by copy and delete (only seen on a drive that ignores case: TMPDIR on /mnt/c or Windows)
+desktop/src/launcher/sign_in.rs a_profile_counts_as_opened_once_it_has_a_folder: picture or colour alone counts as opened
+ui/launcher-look-test.mjs: late answer undoes a choice, saves at the same time, large picture not made smaller,
+    background not filling the tile, background missing in the light theme, icon and background always the same,
+    failed save not reported, failed choice stays selected, controls open for an unsaved game
+
+One game open in several pages, 27-DEC-2026.
+ui/two-pages-test.mjs: use of a page does not take the layout, a page that is only visible answers for its docks,
+    a divider hands the layout to the other page
+
+The launcher's tab strip test (ui/desktop-tabs-test.mjs)
+- "Refused" step recorded every call, so the theme check (every 400 ms) could land in it and
+  fail the test. Seen failing with a forced theme call; passes now that only tab calls count.
+
+SSH key path, 27-DEC-2026.
+ui/launcher-identity-test.mjs: quotes around a pasted path
+
+Test race in rules_save.rs, 27-DEC-2026.
+a_save_that_fails_late_is_told_and_tried_again: the broken disk answered at once, so the failure could come
+    back in the first checkpoint. With a 100 ms sleep before its last poll the old test fails, the new one passes.
+
+Provider page on portable Windows, 27-DEC-2026.
+browser.rs and oidc_tests.rs: every https address allowed, or no provider page allowed

@@ -1,5 +1,33 @@
 # Changes
 
+## 0.6.0 (December 2026)
+
+- [Passkey sign-in](docs/passkey.md) works for any game that has a sign-in site for it.
+  Enter the site's address on the connection page, or use `--passkey` in a terminal. It
+  used to work only for Tsunami, which still needs no address.
+- The [server for the browser version](docs/passkey-gateway.md) can be that sign-in site, with
+  the same `passkey` setting in `games.json`.
+- Game operators can test [OpenID Connect sign-in](docs/oidc.md) with `--oidc`. No game
+  offers it yet.
+- The connection manager, the tab bar and all games have [one theme](docs/preferences.md#interface-theme).
+  Change it in either place and the others follow at once. The first start takes over the
+  mode saved in the game you played last.
+- The releases now have an [Android app](mobile/android/README.md). It is new and less tested
+  than the others.
+- Give a saved game [your own picture and colour](desktop/README.md#picture-and-colour) under
+  **Options → Session**. The picture can be an icon or fill the game's tile.
+- SSH works in a new portable folder on Windows. It used to stop with "an absolute host
+  configuration directory is required" until Windows had made its own folders there.
+- The path of an SSH private key can be pasted with the quotes that "Copy as path" adds. If the
+  key cannot be read, the error now says so.
+- With one game open in several pages of different sizes, its windows fit the page you use.
+  Docked windows used to be cut off in the smaller page.
+- Browser version, for servers that list several games: the website of one game can no longer
+  use a player's passkey to sign in at another. A game's website must now be on the passkey's own
+  [domain](docs/browser.md#passkey-login).
+- Browser version: a game can no longer use up the server's memory, for example with endless
+  questions or with tiny messages to a player who does not read them.
+
 ## 0.5.1 (December 2026)
 
 - Scripts can copy game data that contains lists with `table.deepcopy`. It used to stop

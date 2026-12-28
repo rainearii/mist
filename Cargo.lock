@@ -1350,6 +1350,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonwebtoken"
+version = "12.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f347a975eb5fa8f5c4eadce6c1152c11c326cf32cf839fb64ff12d5cb8f4ce8b"
+dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "getrandom 0.4.4",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "signature",
+ "zeroize",
+]
+
+[[package]]
 name = "keccak"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1573,7 +1589,7 @@ dependencies = [
 
 [[package]]
 name = "mud-client"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "axum",
  "base64",
@@ -1584,6 +1600,7 @@ dependencies = [
  "hmac",
  "imagesize",
  "jiff",
+ "jsonwebtoken",
  "mlua",
  "mud-core",
  "mud-lua",
@@ -1616,7 +1633,7 @@ dependencies = [
 
 [[package]]
 name = "mud-core"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "bitflags",
  "encoding_rs",
@@ -1635,7 +1652,7 @@ dependencies = [
 
 [[package]]
 name = "mud-lua"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "gif",
  "icu_casemap",
@@ -1660,14 +1677,14 @@ dependencies = [
 
 [[package]]
 name = "mud-net"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "flate2",
 ]
 
 [[package]]
 name = "mud-package"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "flate2",
  "mud-core",
@@ -1679,7 +1696,7 @@ dependencies = [
 
 [[package]]
 name = "mud-portable"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "ed25519-dalek",
  "embed-resource",

@@ -86,7 +86,7 @@ The panel closes while the game asks for a password.
 - **"No login is saved for this profile and server."** A saved login belongs to one
   profile, address, port and transport. After changing any of them, or on
   another computer, [save it again](../desktop/README.md#saved-passwords).
-- **"Tsunami browser sign-in did not finish".** Try again and finish the sign-in in
+- **"Browser sign-in did not finish".** Try again and finish the sign-in in
   the browser page that opens.
 
 ## Profiles

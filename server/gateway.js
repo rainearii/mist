@@ -37,6 +37,8 @@ const MAX_FROM_PLAYER = 8192;
 const MAX_FROM_MUD = 1024 * 1024;
 const MAX_FRAME = 1024 * 1024;
 const MAX_WAITING = 1024 * 1024;
+// What a waiting message takes besides its bytes, roughly. Tiny ones are mostly this.
+const MESSAGE_COST = 1024;
 // A page asks once for each login. One that keeps asking may never read the answers.
 const MAX_EARLY = 100;
 const CONNECT_TIMEOUT = 15000;
@@ -144,7 +146,9 @@ class Rewriter {
       from = i + 1;
     }
     if (this.state === 'data') text(input.length);
-    return out.subarray(0, length);
+    const result = out.subarray(0, length);
+    // A few bytes that wait for a slow player must not keep the whole buffer.
+    return length < out.length / 2 ? Buffer.from(result) : result;
   }
 
   // One byte over the limit marks the block as too long.
@@ -176,26 +180,29 @@ function passkeyLogin(text) {
   return { ticket, name: (character ? `${character}@${account}` : account).toLowerCase() };
 }
 
-// Joins one browser to a game, but only to one of `games`: the address in the
-// request comes from the browser and picks from the list, nothing more.
+// True for a request that comes from this gateway's own pages.
+function ownPage(req) {
+  let origin = null;
+  try { origin = new URL(req.headers.origin).host; } catch { /* no page */ }
+  return Boolean(origin) && origin === req.headers.host;
+}
+
+// The game that a request asks for, but only one of `games`: the address comes
+// from the player and picks from the list, nothing more.
+function askedGame(req, games) {
+  const asked = new URL(req.url, 'http://gateway').searchParams;
+  const address = `${asked.get('host')}:${asked.get('port')}`.toLowerCase();
+  return games.find(({ host, port }) => `${host}:${port}`.toLowerCase() === address);
+}
+
+// Connects to a game and answers its questions about the player's address,
+// compression and passkey login. The handlers are those of a Rewriter, for
+// everything else that the game sends.
 // `ip` is the player's address for a game that asks this gateway for it.
 // A game with `passkey`, {api, prompt}, takes login tickets from this gateway.
 // The page gets them from the website at `api`, and they are only sent when the
-// game's last words are `prompt`.
-function connect(ws, req, games, ip) {
-  // First of all: a broken frame can still arrive after the refusals below, and
-  // an error that nobody listens for ends the whole gateway.
-  ws.on('error', () => {});
-  const asked = new URL(req.url, 'http://gateway').searchParams;
-  let origin = null;
-  try { origin = new URL(req.headers.origin).host; } catch { /* refused below */ }
-  if (!origin || origin !== req.headers.host) return ws.close(1008, 'Wrong origin');
-  const address = `${asked.get('host')}:${asked.get('port')}`.toLowerCase();
-  const game = games.find(({ host, port }) => `${host}:${port}`.toLowerCase() === address);
-  if (!game) {
-    return ws.close(1008, games.length === 1 ? 'This site only connects to its own game' : 'This site does not connect to that game');
-  }
-
+// game's last words are `prompt`. `answer` hears then: 'done' or 'refused'.
+function dial(game, ip, { answer: tell, negotiation = () => false, subnegotiation: block = () => false, text = () => {} }) {
   const to = game.reach || game;
   // Node checks a TLS game's certificate and closes the connection if it is wrong.
   const mud = to.tls
@@ -205,25 +212,114 @@ function connect(ws, req, games, ip) {
   mud.once(to.tls ? 'secureConnect' : 'connect', () => clearTimeout(slow));
   mud.setKeepAlive(true, 30000);
   mud.setNoDelay(true);
-  let lastWords = '', redeeming = false, early = 0;
+  let lastWords = '', redeeming = false, answers = null, unsent = 0;
+  // Answers the game. Those to one chunk leave together, because a game can ask
+  // thousands of questions in one.
+  const say = bytes => {
+    if (answers) return answers.push(bytes);
+    unsent++;
+    mud.write(bytes, () => { unsent--; });
+  };
   const atPrompt = () => lastWords.endsWith(game.passkey.prompt);
   const answer = result => {
     if (!redeeming) return;
     redeeming = false;
-    ws.send(result);
+    tell(result);
   };
-  const redeem = text => {
-    const login = passkeyLogin(text);
-    if (!login) return ws.close(1008, 'Unexpected data');
-    if (redeeming || !atPrompt()) {
-      if (++early > MAX_EARLY) return ws.close(1008, 'Too many logins');
-      return ws.send('early');
-    }
+  // Hands over the ticket, or returns false when the game is not asking for a name.
+  const redeem = login => {
+    if (redeeming || !atPrompt()) return false;
     redeeming = true;
     lastWords = '';
     const address = ip ? `${ENVIRON_IP_VAR} 1 ${ip} 0 ` : '';
     mud.write(subnegotiation(ENVIRON, Buffer.from(`0 0 ${address}${ENVIRON_TICKET_VAR} 1 ${login.ticket}`, 'ascii')));
     mud.write(`${login.name}\r\n`);
+    return true;
+  };
+  const fromMud = new Rewriter(MAX_FROM_MUD, {
+    negotiation: (verb, option) => {
+      // Asking for a password means that the ticket was not taken.
+      if (option === ECHO && verb === WILL) answer('refused');
+      if (option === ENVIRON) {
+        if (verb === DO) say(Buffer.from([IAC, ip || game.passkey ? WILL : WONT, ENVIRON]));
+        return true;
+      }
+      // Compressed output could not be read here.
+      if (option === COMPRESS || option === COMPRESS2) {
+        if (verb === WILL) say(Buffer.from([IAC, DONT, option]));
+        return true;
+      }
+      return negotiation(verb, option);
+    },
+    subnegotiation: (option, data) => {
+      if (option !== ENVIRON) return block(option, data);
+      if (ip && data[0] === ENVIRON_SEND && data.includes(ENVIRON_IP_VAR)) {
+        say(subnegotiation(ENVIRON, Buffer.from(`0 0 ${ENVIRON_IP_VAR} 1 ${ip}`, 'ascii')));
+      }
+      if (PASSKEY_TAKEN.equals(data)) answer('done');
+      return true;
+    },
+    text: part => {
+      if (game.passkey) {
+        lastWords = (lastWords + part.subarray(-200).toString('latin1')).slice(-200);
+        if (atPrompt()) answer('refused');
+      }
+      text(part);
+    },
+  });
+  mud.on('close', () => clearTimeout(slow));
+  const read = chunk => {
+    answers = [];
+    const rest = fromMud.push(chunk), all = answers;
+    answers = null;
+    if (all.length) say(Buffer.concat(all));
+    return rest;
+  };
+  const waiting = () => mud.writableLength + unsent * MESSAGE_COST;
+  return { mud, redeem, read, say, waiting, typed: () => { lastWords = ''; } };
+}
+
+// Reads the game only while the player has taken most of what the game sent, and
+// the game most of the answers to its own questions. Everything for the player
+// goes through `send`, and `check` is for after each chunk.
+function pace(ws, { mud, waiting }) {
+  let unsent = 0;
+  const check = () => {
+    if (ws.bufferedAmount + unsent * MESSAGE_COST < MAX_WAITING && waiting() < MAX_WAITING) mud.resume();
+    else mud.pause();
+  };
+  const send = message => {
+    unsent++;
+    ws.send(message, () => {
+      unsent--;
+      check();
+    });
+  };
+  mud.on('drain', check);
+  return { check, send };
+}
+
+// Joins one browser to one of `games`; dial() explains `ip`.
+function connect(ws, req, games, ip) {
+  // First of all: a broken frame can still arrive after the refusals below, and
+  // an error that nobody listens for ends the whole gateway.
+  ws.on('error', () => {});
+  if (!ownPage(req)) return ws.close(1008, 'Wrong origin');
+  const listed = askedGame(req, games);
+  if (!listed) {
+    return ws.close(1008, games.length === 1 ? 'This site only connects to its own game' : 'This site does not connect to that game');
+  }
+
+  const game = dial(listed, ip, { answer: result => ws.send(result) });
+  const { mud } = game;
+  const paced = pace(ws, game);
+  let early = 0;
+  const redeem = text => {
+    const login = passkeyLogin(text);
+    if (!login) return ws.close(1008, 'Unexpected data');
+    if (game.redeem(login)) return;
+    if (++early > MAX_EARLY) return ws.close(1008, 'Too many logins');
+    ws.send('early');
   };
   // A game may believe what its own gateway says about a player's address
   // (ENVIRON), so the browser never gets to speak that option.
@@ -231,53 +327,22 @@ function connect(ws, req, games, ip) {
     negotiation: (verb, option) => option === ENVIRON,
     subnegotiation: option => option === ENVIRON,
     command: byte => byte !== NOP && byte !== AYT,
-    text: () => { lastWords = ''; },
-  });
-  const fromMud = new Rewriter(MAX_FROM_MUD, {
-    negotiation: (verb, option) => {
-      // Asking for a password means that the ticket was not taken.
-      if (option === ECHO && verb === WILL) answer('refused');
-      if (option === ENVIRON) {
-        if (verb === DO) mud.write(Buffer.from([IAC, ip || game.passkey ? WILL : WONT, ENVIRON]));
-        return true;
-      }
-      // Compressed output could not be read here.
-      if (option === COMPRESS || option === COMPRESS2) {
-        if (verb === WILL) mud.write(Buffer.from([IAC, DONT, option]));
-        return true;
-      }
-      return false;
-    },
-    subnegotiation: (option, data) => {
-      if (option !== ENVIRON) return false;
-      if (ip && data[0] === ENVIRON_SEND && data.includes(ENVIRON_IP_VAR)) {
-        mud.write(subnegotiation(ENVIRON, Buffer.from(`0 0 ${ENVIRON_IP_VAR} 1 ${ip}`, 'ascii')));
-      }
-      if (PASSKEY_TAKEN.equals(data)) answer('done');
-      return true;
-    },
-    text: part => {
-      if (!game.passkey) return;
-      lastWords = (lastWords + part.subarray(-200).toString('latin1')).slice(-200);
-      if (atPrompt()) answer('refused');
-    },
+    text: game.typed,
   });
 
   mud.on('data', chunk => {
-    const data = fromMud.push(chunk);
-    if (!data.length || ws.readyState !== ws.OPEN) return;
-    ws.send(data, () => { if (ws.bufferedAmount < MAX_WAITING) mud.resume(); });
-    if (ws.bufferedAmount >= MAX_WAITING) mud.pause();
+    const data = game.read(chunk);
+    if (data.length && ws.readyState === ws.OPEN) paced.send(data);
+    paced.check();
   });
   let failed = false;
   mud.on('error', () => { failed = true; });
   mud.on('close', () => {
-    clearTimeout(slow);
     ws.close(failed ? 1011 : 1000, failed ? 'The game could not be reached' : '');
   });
   mud.on('drain', () => ws.resume());
   ws.on('message', (data, binary) => {
-    if (!binary && game.passkey && data.length < 1024) return redeem(data.toString());
+    if (!binary && listed.passkey && data.length < 1024) return redeem(data.toString());
     if (!binary || data.length > MAX_FRAME) return ws.close(1008, 'Unexpected data');
     if (!mud.destroyed && !mud.write(fromPlayer.push(data))) ws.pause();
   });
@@ -331,4 +396,4 @@ function serve(req, res, name, dir, games) {
   else plain();
 }
 
-module.exports = { Rewriter, connect, serve };
+module.exports = { MAX_FROM_PLAYER, MAX_WAITING, Rewriter, TYPES, askedGame, connect, dial, ownPage, pace, passkeyLogin, serve, subnegotiation };

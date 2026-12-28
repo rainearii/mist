@@ -1,0 +1,11 @@
+Breaks that a test here was seen to catch.
+
+test_virtual_screen (27-DEC-2026): desktop tests opened Mist on the real desktop under xvfb-run, because GTK preferred Wayland.
+Each caught: virtual_screen not imported by loading_smoke; imported after gi in update_smoke; :0 allowed; WAYLAND_DISPLAY kept;
+GDK_BACKEND not set.
+
+Windows cross-check fails on compiler warnings, 27-DEC-2026.
+tools/check-windows.sh: a sign-in error text that the launcher does not pass on (desktop/src/main.rs, read_startup)
+
+A forgotten game's picture and colour, 27-DEC-2026.
+desktop/src/launcher/look.rs, a_forgotten_game_leaves_its_picture_only_with_other_data: the call in launcher.rs `save`

@@ -1,6 +1,7 @@
 //! TCP attempts share one retry schedule until a user request or a successful connection.
 //! Among failed handshakes, only transient TLS failures are retried automatically.
 use super::*;
+use crate::passkey_site::Site;
 use mud_lua::automation::wire::{ConnectionRequest, RetryLimit};
 use startup_idle::{Redial, Wake};
 
@@ -163,8 +164,8 @@ async fn pending(
     }
 }
 
-pub(super) async fn passkey_connection() -> Result<transport::Connection> {
-    let stream = passkey::connect().await?;
+pub(super) async fn passkey_connection(options: &Options, site: &Site) -> Result<transport::Connection> {
+    let stream = passkey::connect(site, options.tls_ca()).await?;
     Ok((Box::new(stream), mud_client::Transport::Tls))
 }
 
@@ -412,10 +413,14 @@ impl Console {
                 }
             }
             let launched = (options.host.clone(), options.port, options.tls);
-            if options.passkey {
+            if options.passkey.is_some() {
                 // The gateway only leads to one game.
                 controls.borrow_mut().cancel_switch();
                 notice(session, "Sign in with your passkey in the browser.\n");
+            } else if options.oidc.is_some() {
+                // The file only describes one game.
+                controls.borrow_mut().cancel_switch();
+                notice(session, "Sign in with the browser.\n");
             } else {
                 controls.borrow_mut().apply(session, options);
             }
@@ -429,8 +434,11 @@ impl Console {
                 .filter(|_| launched == (options.host.clone(), options.port, options.tls));
             let prompts = transport::Prompts::for_session(self.input.is_some(), options.reconnect);
             let attempt = async {
-                if options.passkey {
-                    return Ok(passkey_connection().await);
+                if let Some(site) = &options.passkey {
+                    return Ok(passkey_connection(options, site).await);
+                }
+                if options.oidc.is_some() {
+                    return Ok(crate::oidc::connect(options).await);
                 }
                 if let Some(result) = early {
                     return result;
@@ -466,9 +474,10 @@ impl Console {
                     return Ok(Some(connection));
                 }
                 Outcome::Finished(Ok(Err(error))) => {
-                    let transient = options.tls && !options.passkey && transport::transient_tls(error.as_ref());
-                    if options.passkey {
-                        // Always one of the fixed texts in passkey_error.
+                    let transient =
+                        options.tls && !options.signs_in_with_browser() && transport::transient_tls(error.as_ref());
+                    if options.signs_in_with_browser() {
+                        // Always one of the fixed texts in passkey_error or oidc_error.
                         notice(session, &format!("{error}\n"));
                     } else if let Some(text) = refused_certificate(error.as_ref()).filter(|_| interactive) {
                         notice(session, &text);
@@ -806,17 +815,21 @@ mod tests {
     }
     #[tokio::test]
     async fn only_the_player_can_open_the_browser_again() {
+        for args in [
+            &["tsunami.thebigwave.net", "8023", "--tsunami-passkey"][..],
+            &["game.example", "4000", "--passkey", "https://sign.example/"],
+        ] {
+            sign_in_again(args).await;
+        }
+    }
+
+    async fn sign_in_again(args: &[&str]) {
         let home = tempfile::tempdir().unwrap();
-        let args = [
-            "tsunami.thebigwave.net",
-            "8023",
-            "--tls",
-            "--tsunami-passkey",
-            "--reconnect", // Automatic retries must not open it either.
-            "--web",
-            "--no-browser",
-        ];
-        let mut opts = parse(args.into_iter().map(OsString::from)).unwrap().unwrap();
+        // Automatic retries must not open it either.
+        let args = args.iter().chain(&["--tls", "--reconnect", "--web", "--no-browser"]);
+        let mut opts = parse(args.map(OsString::from)).unwrap().unwrap();
+        let chosen = |o: &Options| (o.host.clone(), o.port, o.tls, o.passkey.as_ref().unwrap().socket());
+        let before = chosen(&opts);
         opts.home = home.path().to_owned();
         let relay = script_io::peers::Relay::new(false);
         let mut game = prepare(&opts, &relay, None).unwrap();
@@ -825,7 +838,7 @@ mod tests {
             .lua
             .load(
                 r#"asked=0
-                function again() asked=asked+1; reconnect(); tempTimer(0.05,again) end
+                function again() asked=asked+1; connectToServer("other.invalid",5001); reconnect(); tempTimer(0.05,again) end
                 tempTimer(0.05,again)
                 registerAnonymousEventHandler("sysDisconnectionEvent",function() failed=(failed or 0)+1; reconnect() end)"#,
             )
@@ -846,7 +859,7 @@ mod tests {
         ui.input = rx;
         let left = || passkey::FAKE.with_borrow(Vec::len);
         passkey::FAKE.with_borrow_mut(|fake| {
-            fake.push(Err("Tsunami passkey: refused for a test."));
+            fake.push(Err("Passkey sign-in: refused for a test."));
             fake.push(Ok(tokio::io::duplex(64).0));
         });
         let dial = console.dial(
@@ -868,6 +881,7 @@ mod tests {
             .await
             .unwrap();
         assert!(matches!(result.unwrap(), Some((_, mud_client::Transport::Tls))));
+        assert_eq!(chosen(&opts), before, "a script changed the destination");
         game.session.lua.load("assert(asked>5 and failed==1)").exec().unwrap();
         let shown: String = game
             .session
@@ -875,7 +889,70 @@ mod tests {
             .load("return table.concat(getLines(0,getLineCount()),'|')")
             .eval()
             .unwrap();
-        assert!(shown.contains("Tsunami passkey: refused for a test."), "{shown}");
+        assert!(shown.contains("Passkey sign-in: refused for a test."), "{shown}");
+    }
+
+    #[tokio::test]
+    async fn only_the_player_can_repeat_an_openid_sign_in() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("oidc.json");
+        std::fs::write(
+            &file,
+            r#"{"host":"game.example","port":4000,"issuer":"https://id.example","client_id":"mist","scopes":[],
+                "exchange":"https://game.example/"}"#,
+        )
+        .unwrap();
+        let file = file.to_str().unwrap();
+        let mut args = vec!["game.example", "4000", "--tls", "--oidc", file];
+        args.extend(["--reconnect", "--web", "--no-browser"]);
+        let mut opts = parse(args.into_iter().map(OsString::from)).unwrap().unwrap();
+        opts.home = home.path().to_owned();
+        let relay = script_io::peers::Relay::new(false);
+        let mut game = prepare(&opts, &relay, None).unwrap();
+        game.session
+            .lua
+            .load(
+                r#"asked=0
+                function again() asked=asked+1; reconnect(); connectToServer("other.example",1); tempTimer(0.05,again) end
+                tempTimer(0.05,again)"#,
+            )
+            .exec()
+            .unwrap();
+        let mut console = Console {
+            input: None,
+            art: Some(game.art),
+            used: 0,
+            delays: [0; 3],
+            later: &[],
+        };
+        console.open(&game.session, &opts, true).await.unwrap();
+        let (tx, rx) = mpsc::channel(4);
+        let Some(Input::Web(ui)) = &mut console.input else {
+            unreachable!()
+        };
+        ui.input = rx;
+        let fake = &crate::oidc::FAKE;
+        fake.with_borrow_mut(|fake| fake.extend([Err("refused for a test"), Ok(tokio::io::duplex(64).0)]));
+        let dial = console.dial(
+            &mut game.session,
+            &mut opts,
+            &mut game.downloads,
+            &mut game.scripts,
+            Start::Idle,
+        );
+        let player = async {
+            for left in [2, 1] {
+                sleep(Duration::from_millis(400)).await;
+                assert_eq!(fake.with_borrow(Vec::len), left, "a script opened the browser");
+                tx.send(Command::StartupReconnect).await.unwrap();
+            }
+        };
+        let (result, ()) = timeout(Duration::from_secs(10), async { tokio::join!(dial, player) })
+            .await
+            .unwrap();
+        assert!(matches!(result.unwrap(), Some((_, mud_client::Transport::Tls))));
+        game.session.lua.load("assert(asked>5)").exec().unwrap();
+        assert_eq!((opts.host.as_str(), opts.port), ("game.example", 4000));
     }
 
     #[tokio::test]

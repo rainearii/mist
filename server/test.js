@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { before, after, test } = require('node:test');
 const { once } = require('node:events');
 const fs = require('node:fs');
@@ -11,7 +12,7 @@ const path = require('node:path');
 const tls = require('node:tls');
 const zlib = require('node:zlib');
 const { WebSocket } = require('ws');
-const { Rewriter } = require('./gateway');
+const { Rewriter, dial, pace } = require('./gateway');
 const { read } = require('./settings');
 const { caller, start } = require('./server');
 
@@ -52,6 +53,9 @@ before(async () => {
   fs.writeFileSync(path.join(folder, 'games.json.gz'), zlib.gzipSync('[]'));
   await run('open', {});
   await run('keyed', {}, { games: [{ ...listed[0], passkey }] });
+  await run('quick', {}, { games: [{ ...listed[0], passkey }], limits: { begin: 300, attempt: 300, game: 300 } });
+  await run('two', {}, { games: [{ ...listed[0], passkey }], limits: { attempts: 2 } });
+  await run('near', {}, { games: [{ ...listed[0], passkey }], limits: { near: 2 } });
   await run('locked', { MIST_ONLY_GAME: `telnet://${host}:${mudPort}` });
 });
 
@@ -220,8 +224,11 @@ test('a broken frame on a refused connection does not end the gateway', { timeou
 });
 
 test('a player who sends pings and never reads is dropped', { timeout: 20000 }, async t => {
+  // The game's side too, or the next test could take it for its own.
+  const arrived = once(mud, 'connection');
   const socket = await raw(t, `host=${host}&port=${mudPort}`);
   await once(socket, 'data');
+  await arrived;
   socket.pause();
   const ping = Buffer.concat([Buffer.from([0x89, 0xfd, 0, 0, 0, 0]), Buffer.alloc(125)]);
   const pings = Buffer.concat(Array(1000).fill(ping));
@@ -494,6 +501,43 @@ test('unfinished blocks take little more memory than their bytes', () => {
   assert.equal(open[0].push(Buffer.from([IAC, SE])).length, 1024 * 1024 + 5);
 });
 
+test('a few bytes left of a chunk do not keep the whole chunk', () => {
+  const pass = () => false;
+  const rewriter = new Rewriter(1024 * 1024, { negotiation: pass, subnegotiation: () => true });
+  const rest = rewriter.push(bytes([IAC, SB, GMCP], 'x'.repeat(60000), [IAC, SE], 'left'));
+  assert.equal(String(rest), 'left');
+  assert.ok(rest.buffer.byteLength < 60000, `${rest.buffer.byteLength} bytes are kept`);
+});
+
+test('many tiny messages that a player does not take stop the game', () => {
+  const taken = [], calls = [];
+  const game = { mud: { on() {}, pause: () => calls.push('pause'), resume: () => calls.push('resume') }, waiting: () => 0 };
+  const paced = pace({ bufferedAmount: 0, send: (message, done) => taken.push(done) }, game);
+  for (let i = 0; i < 1000; i++) paced.send('x');
+  paced.check();
+  assert.equal(calls.pop(), 'resume');
+  for (let i = 0; i < 1000; i++) paced.send('x');
+  paced.check();
+  assert.equal(calls.pop(), 'pause');
+  taken.forEach(done => done());
+  assert.equal(calls.pop(), 'resume');
+});
+
+test('answers to a game leave together and count until they are gone', async t => {
+  const game = dial({ host, port: mudPort, tls: false }, null, {});
+  t.after(() => game.mud.destroy());
+  await once(game.mud, 'connect');
+  const written = [];
+  game.mud.write = (data, done) => written.push({ data, done });
+  const questions = Buffer.alloc(3000, Buffer.from([IAC, DO, ENVIRON]));
+  for (let i = 0; i < 20; i++) game.read(questions);
+  assert.equal(written.length, 20);
+  assert.deepEqual(written[0].data, Buffer.alloc(3000, Buffer.from([IAC, WONT, ENVIRON])));
+  assert.ok(game.waiting() >= 20 * 1024, `${game.waiting()} for 20 messages`);
+  written.forEach(({ done }) => done());
+  assert.equal(game.waiting(), 0);
+});
+
 test('a stream of commands does not hold up the server', () => {
   const pass = () => false;
   const chunk = 64 * 1024, chunks = 640;
@@ -584,4 +628,465 @@ test('an address is told apart as its owner', () => {
   assert.equal(of('172.17.0.1', '203.0.113.5'), '172.17.0.1');
   assert.equal(of('172.17.0.1', 'made up, 203.0.113.5', true), '203.0.113.5');
   assert.equal(of('172.17.0.1', undefined, true), null);
+});
+
+// The desktop client's side of a passkey sign-in, up to `pending`. `events` has
+// every message, and `next` waits for the one after those already read.
+async function desktop(t, { site = 'keyed', begin = {}, headers } = {}) {
+  const ws = new WebSocket(`${bases[site].replace('http', 'ws')}/?host=${host}&port=${mudPort}`, { headers });
+  t.after(() => ws.terminate());
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const client = { ws, verifier, events: [], state: crypto.randomBytes(32).toString('base64url') };
+  let read = 0;
+  ws.on('message', (data, binary) => {
+    assert.ok(!binary);
+    client.events.push(JSON.parse(data));
+  });
+  client.closed = once(ws, 'close');
+  client.send = message => ws.send(JSON.stringify(message));
+  client.next = async () => {
+    for (let tries = 0; client.events.length <= read; tries++) {
+      assert.ok(tries < 200, 'the gateway said nothing');
+      await new Promise(done => setTimeout(done, 10));
+    }
+    return client.events[read++];
+  };
+  client.redeem = code => client.send({ type: 'desktop.redeem', code, verifier });
+  await once(ws, 'open');
+  if (!begin) return client;
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  client.send({ type: 'desktop.begin', port: 4567, state: client.state, challenge, ...begin });
+  if (Object.keys(begin).length) return client;
+  const { id, ...pending } = await client.next();
+  assert.deepEqual(pending, { type: 'desktop.pending', echo: true, gmcp: true });
+  assert.match(id, /^[0-9a-f]{64}$/);
+  return Object.assign(client, { id });
+}
+
+// The page's side: the status, and the answer if there is one.
+async function post(name, body, { site = 'keyed', ...headers } = {}) {
+  const reply = await fetch(`${bases[site]}/desktop/${name}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: bases[site], ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  assert.equal(reply.headers.get('cache-control'), 'no-store');
+  assert.equal(reply.headers.get('access-control-allow-origin'), null);
+  return [reply.status, await reply.json()];
+}
+const tickets = { ticket, account: 'Mabel', character: 'Seahorse' };
+const finish = async ({ id }, options) => (await post('finish', { id, ...tickets }, options))[1].code;
+
+// A client that has sent its code, and the game that it now reaches.
+async function redeeming(t, options) {
+  const client = await desktop(t, options);
+  const code = await finish(client, options);
+  const arrived = once(mud, 'connection');
+  client.redeem(code);
+  const [socket] = await arrived;
+  t.after(() => socket.destroy());
+  socket.on('error', () => {});
+  Object.assign(client, { code, socket });
+  client.got = Buffer.alloc(0);
+  socket.on('data', data => { client.got = Buffer.concat([client.got, data]); });
+  client.until = async text => {
+    for (let tries = 0; !client.got.includes(text); tries++) {
+      assert.ok(tries < 200, `the game never received ${text}: ${client.got.toString('latin1')}`);
+      await new Promise(done => setTimeout(done, 10));
+    }
+  };
+  return client;
+}
+
+const accepted = bytes([IAC, SB, ENVIRON], '0 0 8 1 passkey', [IAC, SE]);
+
+// One that is in the game. `before` arrives ahead of the prompt.
+async function signedIn(t, before = '') {
+  const client = await redeeming(t);
+  client.socket.write(bytes(before, 'Name: '));
+  await client.until('\r\n');
+  client.sent = client.got;
+  client.got = Buffer.alloc(0);
+  client.socket.write(accepted);
+  assert.deepEqual(await client.next(), { type: 'desktop.accepted' });
+  return client;
+}
+
+test('a desktop client signs in with the ticket from the browser', async t => {
+  let reached = 0;
+  const count = () => { reached++; };
+  mud.on('connection', count);
+  t.after(() => mud.off('connection', count));
+  const client = await desktop(t);
+  assert.deepEqual(await post('attempt', { id: client.id }), [200, { name: 'Ours', api: passkey.api }]);
+  const [status, { code, ...rest }] = await post('finish', { id: client.id, ...tickets });
+  assert.deepEqual([status, rest], [200, { port: 4567, state: client.state }]);
+  assert.match(code, /^[0-9a-f]{64}$/);
+  // Used once.
+  for (const name of ['attempt', 'finish']) assert.deepEqual(await post(name, { id: client.id, ...tickets }), [410, {}]);
+  assert.equal(reached, 0, 'the game is not called before the code');
+  const arrived = once(mud, 'connection');
+  client.redeem(code);
+  const [socket] = await arrived;
+  let got = Buffer.alloc(0);
+  socket.on('data', data => { got = Buffer.concat([got, data]); });
+  socket.write(bytes([IAC, DO, ENVIRON], 'Welcome\r\nNa'));
+  await once(socket, 'data');
+  assert.deepEqual(got, Buffer.from([IAC, WILL, ENVIRON]));
+  socket.write('me: ');
+  while (!got.includes('\r\n')) await once(socket, 'data');
+  assert.deepEqual(got.subarray(3), redeemed);
+  socket.write(bytes('Not for the player', accepted, 'Hello'));
+  assert.deepEqual(await client.next(), { type: 'desktop.accepted' });
+  assert.deepEqual(await client.next(), { type: 'text', data: 'Hello' });
+  assert.equal(client.events.length, 3);
+  assert.ok(!JSON.stringify(client.events).includes(ticket));
+  socket.end('Bye');
+  assert.deepEqual(await client.next(), { type: 'text', data: 'Bye' });
+  assert.equal((await client.closed)[0], 1000);
+});
+
+test('a game that does not take the desktop ticket ends the sign-in', async t => {
+  for (const refusal of [bytes('Password: ', [IAC, WILL, ECHO]), Buffer.from('No.\r\nName: '), null]) {
+    const client = await redeeming(t);
+    client.socket.write('Name: ');
+    await client.until('\r\n');
+    const left = once(client.socket, 'close');
+    if (refusal) client.socket.write(refusal);
+    else client.socket.end();
+    assert.deepEqual(await client.next(), { type: 'desktop.refused' });
+    await client.closed;
+    await left;
+    assert.equal(client.events.length, 2, 'nothing that the game said');
+  }
+});
+
+test('a sign-in needs the code and the verifier of its own connection', { timeout: 10000 }, async t => {
+  let reached = 0;
+  const count = () => { reached++; };
+  mud.on('connection', count);
+  t.after(() => mud.off('connection', count));
+  const fails = async (client, message) => {
+    client.send({ type: 'desktop.redeem', ...message });
+    assert.deepEqual(await client.next(), { type: 'desktop.refused' });
+    await client.closed;
+    assert.equal((await post('attempt', { id: client.id }))[0], 410);
+  };
+  for (const change of [{ verifier: 'x'.repeat(43) }, { verifier: undefined }, { code: '0'.repeat(64) }, { code: '' }, { code: undefined }]) {
+    const client = await desktop(t);
+    await fails(client, { code: await finish(client), verifier: client.verifier, ...change });
+  }
+  // The code of another attempt.
+  const [one, other] = [await desktop(t), await desktop(t)];
+  assert.notEqual(one.id, other.id);
+  const codes = [await finish(one), await finish(other)];
+  await fails(one, { code: codes[1], verifier: one.verifier });
+  await fails(other, { code: codes[0], verifier: other.verifier });
+  // Before the browser has finished.
+  const early = await desktop(t);
+  await fails(early, { code: '0'.repeat(64), verifier: early.verifier });
+  assert.equal(reached, 0);
+});
+
+test('a code works once', async t => {
+  const client = await signedIn(t);
+  client.redeem(client.code);
+  const [status, why] = await client.closed;
+  assert.equal(status, 1008);
+  assert.equal(String(why), 'Unexpected data');
+});
+
+test('each step of a desktop sign-in has a time limit', { timeout: 10000 }, async t => {
+  const site = 'quick';
+  const silent = await desktop(t, { site, begin: null });
+  const late = async client => assert.match(String((await client.closed)[1]), /took too long/);
+  await late(silent);
+  const client = await desktop(t, { site });
+  await late(client);
+  assert.equal((await post('attempt', { id: client.id }, { site }))[0], 410);
+  // Also with the browser's part done.
+  const waiting = await desktop(t, { site });
+  await finish(waiting, { site });
+  await late(waiting);
+  // The game never asks for a name.
+  const stuck = await redeeming(t, { site });
+  stuck.socket.write('Welcome');
+  assert.deepEqual(await stuck.next(), { type: 'desktop.refused' });
+  await stuck.closed;
+});
+
+test('the time limits end when the player is in the game', async t => {
+  const client = await redeeming(t, { site: 'quick' });
+  client.socket.write('Name: ');
+  await client.until('\r\n');
+  client.socket.write(accepted);
+  await client.next();
+  await new Promise(done => setTimeout(done, 500));
+  client.socket.write('Still here');
+  assert.deepEqual(await client.next(), { type: 'text', data: 'Still here' });
+});
+
+test('only so many desktop sign-ins wait at once', async t => {
+  const site = 'two';
+  const clients = [await desktop(t, { site }), await desktop(t, { site })];
+  const third = await desktop(t, { site, begin: { port: 4568 } });
+  assert.equal((await third.closed)[0], 1013);
+  clients[0].ws.close();
+  await clients[0].closed;
+  // One that has reached the game makes room too.
+  await redeeming(t, { site });
+  await desktop(t, { site });
+});
+
+test('one network cannot take every waiting desktop sign-in', { timeout: 5000 }, async t => {
+  const from = (address, begin) => desktop(t, { site: 'near', begin, headers: { 'x-forwarded-for': address } });
+  const first = await from('2001:db8:1:1::1');
+  await from('2001:db8:1:2::1');
+  const third = await from('2001:db8:1:3::1', { port: 4568 });
+  assert.equal((await third.closed)[0], 1013);
+  for (const address of ['2001:db8:2::1', '192.0.2.1', '192.0.2.2', '192.0.2.1']) await from(address);
+  const fourth = await from('192.0.2.1', { port: 4568 });
+  assert.equal((await fourth.closed)[0], 1013);
+  first.ws.close();
+  await first.closed;
+  await from('2001:db8:1:3::1');
+});
+
+test('waiting sign-ins have a limit too when games have none', { timeout: 5000 }, async t => {
+  await run('unlimited', { MIST_MAX_PER_ADDRESS: '0' }, { limits: { near: 2 }, games: [{ name: 'Ours', host, port: mudPort, passkey }] });
+  const from = begin => desktop(t, { site: 'unlimited', begin, headers: { 'x-forwarded-for': '203.0.113.6' } });
+  await from();
+  await from();
+  const third = await from({ port: 4568 });
+  assert.equal((await third.closed)[0], 1013);
+});
+
+test('open desktop sign-ins count for the address', { timeout: 5000 }, async t => {
+  await run('fewer', { MIST_MAX_PER_ADDRESS: '1' }, { games: [{ name: 'Ours', host, port: mudPort, passkey }] });
+  const headers = { 'x-forwarded-for': '203.0.113.5' };
+  const first = await desktop(t, { site: 'fewer', headers });
+  const second = await desktop(t, { site: 'fewer', headers, begin: null });
+  assert.match(String((await second.closed)[1]), /Too many games/);
+  first.ws.close();
+  await first.closed;
+  await desktop(t, { site: 'fewer', headers });
+});
+
+test('a desktop sign-in starts only from the client and for a game with passkeys', { timeout: 5000 }, async t => {
+  const why = async options => String((await (await desktop(t, { begin: null, ...options })).closed)[1]);
+  // Also from the gateway's own page.
+  for (const origin of [bases.keyed, 'https://elsewhere.example', 'null', '']) {
+    assert.equal(await why({ headers: { origin } }), 'Wrong origin', origin);
+  }
+  assert.match(await why({ site: 'open' }), /no passkey login/);
+  const other = new WebSocket(`${bases.keyed.replace('http', 'ws')}/?host=other.example&port=1`);
+  assert.match(String((await once(other, 'close'))[1]), /no passkey login/);
+  const elsewhere = new WebSocket(`${bases.keyed.replace('http', 'ws')}/desktop?host=${host}&port=${mudPort}`);
+  assert.match((await once(elsewhere, 'error'))[0].message, /400/);
+});
+
+test('anything unexpected from a desktop client ends the connection', { timeout: 10000 }, async t => {
+  const ends = async (client, what) => assert.equal((await client.closed)[0], 1008, what);
+  for (const begin of [{ port: 1023 }, { port: 65536 }, { port: '4567' }, { port: 4567.5 }, { state: 'x' }, { state: ['x'.repeat(43)] },
+    { state: '='.repeat(43) }, { challenge: 'x'.repeat(44) }, { type: 'input', data: 'hi' }, { type: 'desktop.redeem' }, { more: 'x'.repeat(1024) }]) {
+    const client = await desktop(t, { begin });
+    await ends(client, JSON.stringify(begin));
+    assert.deepEqual(client.events, []);
+  }
+  for (const frame of ['{', 'null', '7', Buffer.from('{}')]) {
+    const client = await desktop(t, { begin: null });
+    client.ws.send(frame);
+    await ends(client, String(frame));
+  }
+  const binary = await desktop(t, { begin: null });
+  binary.ws.send(Buffer.from(JSON.stringify({ type: 'desktop.begin', port: 4567, state: 'x'.repeat(43), challenge: 'x'.repeat(43) })));
+  await ends(binary, 'a binary frame');
+  const twice = await desktop(t);
+  twice.send({ type: 'desktop.begin', port: 4567, state: twice.state, challenge: twice.state });
+  await ends(twice, 'a second start');
+  for (const message of [{ type: 'other' }, { type: 'input' }, { type: 'input', data: ['x'] }, { type: 'gmcp', raw: {} }]) {
+    const client = await signedIn(t);
+    const left = once(client.socket, 'close');
+    client.send(message);
+    await ends(client, JSON.stringify(message));
+    await left;
+    assert.equal(client.got.length, 0);
+  }
+});
+
+test('the desktop page alone may post, and only what fits', { timeout: 5000 }, async t => {
+  const client = await desktop(t);
+  const { id } = client;
+  for (const name of ['attempt', 'finish']) {
+    const status = async (body, headers) => (await post(name, body, headers))[0];
+    const good = { id, ...tickets };
+    assert.equal(await status(good, { origin: 'https://elsewhere.example' }), 403);
+    assert.equal(await status(good, { origin: 'null' }), 403);
+    assert.equal(await status(good, { 'content-type': 'text/plain' }), 415);
+    assert.equal(await status({ ...good, more: 'x'.repeat(5000) }), 413);
+    for (const bad of ['{', 'null', {}, { ...good, id: [id] }, { ...good, id: id.slice(1) }]) assert.equal(await status(bad), 400);
+    assert.equal(await status({ ...good, id: '0'.repeat(64) }), 410);
+    assert.equal((await fetch(`${bases.keyed}/desktop/${name}`)).status, 405);
+  }
+  // Browsers name the origin of every post.
+  const [bare] = await once(require('node:http').request(`${bases.keyed}/desktop/attempt`,
+    { method: 'POST', headers: { 'content-type': 'application/json' } }).end(JSON.stringify({ id })), 'response');
+  bare.resume();
+  assert.equal(bare.statusCode, 403);
+  for (const bad of [{ ticket: 'x' }, { account: 'mabel\r\nshout' }, { character: 'a b' }]) {
+    assert.equal((await post('finish', { id, ...tickets, ...bad }))[0], 400);
+  }
+  assert.equal((await post('other', { id }))[0], 404);
+  // None of that used the attempt up.
+  assert.match(await finish(client), /^[0-9a-f]{64}$/);
+});
+
+test('the desktop page has the policy of the others', async () => {
+  fs.writeFileSync(path.join(folder, 'desktop.html'), 'Sign in');
+  const page = await fetch(`${bases.keyed}/desktop`);
+  assert.equal(await page.text(), 'Sign in');
+  assert.match(page.headers.get('content-type'), /^text\/html/);
+  assert.match(page.headers.get('content-security-policy'), /connect-src 'self' https:\/\/website\.example;.*frame-ancestors 'self'/);
+  assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
+});
+
+test('a desktop client that leaves takes its attempt and its game along', async t => {
+  const client = await desktop(t);
+  client.ws.terminate();
+  await client.closed;
+  let status;
+  for (let tries = 0; status !== 410 && tries < 100; tries++) [status] = await post('attempt', { id: client.id });
+  assert.equal(status, 410);
+  const halfway = await redeeming(t);
+  const left = once(halfway.socket, 'close');
+  halfway.ws.terminate();
+  await left;
+  const inside = await signedIn(t);
+  const ended = once(inside.socket, 'close');
+  inside.ws.close();
+  await ended;
+});
+
+test('the desktop client gets text, echo and GMCP in their order', async t => {
+  const client = await signedIn(t);
+  const gmcp = text => bytes([IAC, SB, GMCP], text, [IAC, SE]);
+  const { socket } = client;
+  // Not agreed yet, so it is not for the client.
+  socket.write(gmcp('Early {}'));
+  socket.write(bytes('One ', [IAC, WILL, GMCP], gmcp('Char.Vitals {"name":"ü"}'), 'two', [IAC, 249], [IAC, WILL, ECHO], [IAC, WILL, ECHO],
+    ' three', [IAC, WONT, ECHO], [IAC, WILL, 86], [IAC, WILL, 24], [IAC, DO, 31], [IAC, WONT, 24], 'end'));
+  for (const expected of [{ type: 'text', data: 'One ' }, { type: 'gmcp', raw: 'Char.Vitals {"name":"ü"}' }, { type: 'text', data: 'two' },
+    { type: 'desktop.echo', hidden: true }, { type: 'text', data: ' three' }, { type: 'desktop.echo', hidden: false }, { type: 'text', data: 'end' }]) {
+    assert.deepEqual(await client.next(), expected);
+  }
+  await client.until(Buffer.from([WONT, 31]));
+  assert.deepEqual(client.got, Buffer.from([IAC, DO, GMCP, IAC, DO, ECHO, IAC, DONT, ECHO, IAC, DONT, 86, IAC, DONT, 24, IAC, WONT, 31]));
+  // Letters in pieces, with a command in the middle of one.
+  for (const byte of bytes('ä€', [0xf0, 0x9f, IAC, 249, 0x90, 0x9f], '!')) {
+    socket.write(Buffer.from([byte]));
+    await new Promise(done => setTimeout(done, 5));
+  }
+  let text = '';
+  while (!text.endsWith('!')) text += (await client.next()).data;
+  assert.equal(text, 'ä€🐟!');
+  // The client would close the connection at so long a message.
+  socket.write(bytes(gmcp(`Long "${'\\'.repeat(1024 * 1024 - 10)}"`), 'a', [IAC, IAC], 'b'));
+  assert.deepEqual(await client.next(), { type: 'text', data: 'ab' });
+});
+
+test('a game that keeps switching ECHO does not flood the desktop client', { timeout: 10000 }, async t => {
+  const client = await signedIn(t);
+  client.socket.write(bytes(Buffer.alloc(6e6, Buffer.from([IAC, WILL, ECHO, IAC, WONT, ECHO])), 'end'));
+  while (!client.events.some(({ data }) => data === 'end')) await once(client.ws, 'message');
+  // One for each chunk at most.
+  assert.ok(client.events.length < 2000, `${client.events.length} messages`);
+  assert.equal(client.events.filter(({ type }) => type === 'desktop.echo').at(-1)?.hidden ?? false, false);
+});
+
+test('a game that asks and never reads the answers has to wait', { timeout: 30000 }, async t => {
+  const browser = await play(t, 'keyed');
+  const { socket } = await signedIn(t);
+  for (const game of [browser.socket, socket]) {
+    game.removeAllListeners('data');
+    game.pause();
+    // More than the system's own buffers hold.
+    const questions = Buffer.alloc(3 * 16384, Buffer.from([IAC, DO, ENVIRON])), most = 120e6;
+    let sent = 0, before = -1;
+    const ask = () => {
+      while (sent < most) {
+        sent += questions.length;
+        if (!game.write(questions)) return game.once('drain', ask);
+      }
+    };
+    ask();
+    while (sent !== before) {
+      before = sent;
+      await new Promise(done => setTimeout(done, 1000));
+    }
+    assert.ok(sent < most, 'the gateway took it all');
+    game.destroy();
+  }
+});
+
+test('what a game agreed on before the ticket still counts after it', async t => {
+  const client = await redeeming(t);
+  const { socket } = client;
+  socket.write(bytes([IAC, WILL, ECHO, IAC, WILL, GMCP, IAC, SB, GMCP], 'Early {}', [IAC, SE], 'Name: '));
+  await client.until('\r\n');
+  socket.write(bytes(accepted, [IAC, SB, GMCP], 'Room {}', [IAC, SE]));
+  for (const expected of [{ type: 'desktop.accepted' }, { type: 'desktop.echo', hidden: true }, { type: 'gmcp', raw: 'Room {}' }]) {
+    assert.deepEqual(await client.next(), expected);
+  }
+});
+
+test('a desktop client sends lines and GMCP, and no Telnet of its own', async t => {
+  const client = await signedIn(t);
+  // GMCP waits until the game knows it.
+  client.send({ type: 'gmcp', raw: 'Core.Hello {}' });
+  client.send({ type: 'gmcp', raw: 'x'.repeat(8193) });
+  client.send({ type: 'input', data: 'say ÿú$ü\r\n' });
+  await client.until('\r\n');
+  assert.deepEqual(client.got, Buffer.from('say ÿú$ü\r\n'));
+  client.got = Buffer.alloc(0);
+  client.socket.write(bytes([IAC, DO, GMCP]));
+  await client.until(Buffer.from([IAC, SE]));
+  client.send({ type: 'gmcp', raw: 'Map.Sync {}' });
+  await client.until('Map.Sync');
+  assert.deepEqual(client.got, bytes([IAC, WILL, GMCP], [IAC, SB, GMCP], 'Core.Hello {}', [IAC, SE], [IAC, SB, GMCP], 'Map.Sync {}', [IAC, SE]));
+  // Only a few wait for a game that never knows it.
+  const other = await signedIn(t);
+  for (let i = 0; i < 100; i++) other.send({ type: 'gmcp', raw: 'Hi' });
+  other.send({ type: 'input', data: 'end\r\n' });
+  await other.until('end\r\n');
+  other.socket.write(bytes([IAC, WILL, GMCP]));
+  other.send({ type: 'input', data: 'then\r\n' });
+  await other.until('then\r\n');
+  await other.until('Hi');
+  assert.equal(other.got.toString('latin1').split('Hi').length - 1, 20);
+});
+
+test('a slow desktop client or game holds the other side up', { timeout: 20000 }, async t => {
+  const client = await signedIn(t);
+  const { ws, socket } = client;
+  // More than the system's own buffers hold, here and below.
+  const size = 48 * 1024 * 1024;
+  ws.pause();
+  socket.write(Buffer.alloc(size, 'abcdefg\n'));
+  await new Promise(done => setTimeout(done, 300));
+  assert.ok(socket.writableLength > 0, 'the game waits for the client');
+  ws.resume();
+  const texts = () => client.events.reduce((sum, { data }) => sum + (data?.length || 0), 0);
+  while (texts() < size) await once(ws, 'message');
+  assert.equal(texts(), size);
+  socket.removeAllListeners('data');
+  socket.pause();
+  const line = 'x'.repeat(1024 * 1023), lines = 64;
+  for (let i = 0; i < lines; i++) client.send({ type: 'input', data: line });
+  await new Promise(done => setTimeout(done, 1000));
+  assert.ok(ws.bufferedAmount > 0, 'the client waits for the game');
+  let got = 0;
+  socket.on('data', data => { got += data.length; });
+  socket.resume();
+  while (got < lines * line.length) await once(socket, 'data');
+  assert.equal(got, lines * line.length);
 });

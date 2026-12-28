@@ -444,7 +444,8 @@ persistence unless a history path was supplied at launch and the saved limit is 
   A missing, malformed or oversized image leaves the current icon intact.
   `resetProfileIcon()` removes the saved copy. Both functions return true
   on success or nil and an explanation on failure. The desktop launcher
-  shows the icon beside the selected saved connection's name. Reselect
+  shows the icon in the list of saved games, where the player can
+  [choose one too](../desktop/README.md#picture-and-colour). Reselect
   the profile or reload the list to pick up changes. Profiles launched
   with a custom `--home` path are outside the launcher's profile directory.
 - `getProfileStats()` reports total, temporary and locally enabled items
@@ -701,15 +702,21 @@ mapper widgets unchanged.
 
 ## Interface theme
 
-Choose **Auto**, **Light** or **Dark** in the launcher. Auto is the initial
-choice and follows system changes while the client is running. The launcher
-remembers this choice for the tab strip and new sessions.
+Choose **Auto**, **Light** or **Dark** with **Theme** in the connection manager,
+or in any game under **Options → Preferences → Appearance → Interface mode**.
+It is one setting. A change shows in the connection manager, the tab bar and
+every open game within a second, whether you apply it or save it. Auto is the
+initial choice and follows system changes while the client is running.
 
-To override the launcher for one game, use **Options → Preferences →
-Appearance → Interface mode**. Apply for this session or save for the
-profile. When the launcher uses Light or Dark, select **Launcher default**
-to inherit its choice again. Browser sessions start in Auto unless a
-profile setting overrides it.
+The choice is in the file `theme` beside `connections.json`. Older versions kept a
+mode for each game. The first start takes over the one from the game you played
+last, going by the newest file in its profile folder. Games without a saved mode
+do not count. If no game has one, the connection manager keeps its own. The old
+modes stay in the profiles, and M\*st ignores them.
+
+A game started without the connection manager, and the browser version, keep a
+mode for each profile. They start in Auto. Apply it for this session or save it
+for the profile.
 
 Changing modes preserves custom console, input, ANSI and Lua colors.
 Package artwork and script-defined styles stay under the package's control.

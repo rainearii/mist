@@ -291,7 +291,7 @@ mod tests {
         let path = home.path().join(edit_automation::FILE);
         fs::write(&path, EMPTY).unwrap();
         let (session, mut storage) = session(home.path());
-        disk(0, true);
+        disk(300, true);
         alias(&session, "one");
         checkpoint(&session, &mut storage, false).unwrap();
         storage.as_mut().unwrap().settle();

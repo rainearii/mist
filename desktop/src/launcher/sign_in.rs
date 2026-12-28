@@ -22,33 +22,73 @@ impl SignIn {
     }
 }
 
-/// The browser gateway serves only this game and accepts only UTF-8.
-fn browser_gateway(profile: &Profile) -> bool {
-    profile.transport == Transport::Tls
-        && profile.host.eq_ignore_ascii_case("tsunami.thebigwave.net")
-        && profile.port == 8023
-        && (profile.encoding.is_empty() || profile.encoding.eq_ignore_ascii_case("UTF-8"))
+/// This game's sign-in site is built into the client.
+fn tsunami(profile: &Profile) -> bool {
+    profile.host.eq_ignore_ascii_case("tsunami.thebigwave.net") && profile.port == 8023
 }
 
-/// The client argument for the profile's sign-in, or an error when its server cannot use that way.
-pub(super) fn arg(profile: &Profile, saved_logins: bool) -> Result<Option<&'static str>> {
+/// The sign-in site as the client expects it: https, and a path that ends in a slash.
+/// An address without `https://` gets it, any other scheme is refused.
+fn passkey_site(text: &str) -> Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err("Enter the address of the game’s sign-in site.".into());
+    }
+    let full = if text.contains("://") {
+        text.into()
+    } else {
+        format!("https://{text}")
+    };
+    let clean = !full.contains(|c: char| c.is_whitespace() || c.is_control() || "\\?#".contains(c));
+    tauri::Url::parse(&full)
+        .ok()
+        .filter(|url| clean && url.scheme() == "https" && url.username().is_empty() && url.password().is_none())
+        .filter(|url| url.port() != Some(0))
+        .map(|mut url| {
+            if !url.path().ends_with('/') {
+                url.set_path(&format!("{}/", url.path()));
+            }
+            String::from(url)
+        })
+        .filter(|site| site.len() <= 512)
+        .ok_or("The sign-in site must be a plain https address, such as https://play.example/.".into())
+}
+
+/// Call before saving a profile that `args` accepts. Only a browser sign-in keeps a site.
+pub(super) fn settle_site(profile: &mut Profile) -> Result<()> {
+    profile.passkey_site = if profile.sign_in == SignIn::Browser && !tsunami(profile) {
+        passkey_site(&profile.passkey_site)?
+    } else {
+        String::new()
+    };
+    Ok(())
+}
+
+/// The client arguments for the profile's sign-in, or an error when its server cannot use that way.
+pub(super) fn args(profile: &Profile, saved_logins: bool) -> Result<Vec<String>> {
     match profile.sign_in {
-        SignIn::Typed => Ok(None),
+        SignIn::Typed => Ok(Vec::new()),
         SignIn::Browser if profile.proxy.is_some() => {
             Err("Your browser would not use the proxy. Choose another way to sign in, or no proxy.".into())
         }
-        SignIn::Browser if browser_gateway(profile) => Ok(Some("--tsunami-passkey")),
-        SignIn::Browser => Err("Browser sign-in needs the Tsunami TLS address, port 8023 and UTF-8.".into()),
+        SignIn::Browser
+            if profile.transport != Transport::Tls
+                || !(profile.encoding.is_empty() || profile.encoding.eq_ignore_ascii_case("UTF-8")) =>
+        {
+            Err("Browser sign-in needs TLS and UTF-8.".into())
+        }
+        SignIn::Browser if tsunami(profile) => Ok(vec!["--tsunami-passkey".into()]),
+        SignIn::Browser => Ok(vec!["--passkey".into(), passkey_site(&profile.passkey_site)?]),
         SignIn::Saved if profile.transport == Transport::Ssh => {
             Err("SSH signs in with your key, not with a saved password.".into())
         }
         // A copy opened on another system asks for the login as usual.
-        SignIn::Saved => Ok(saved_logins.then_some("--saved-login")),
+        SignIn::Saved => Ok(saved_logins.then(|| "--saved-login".into()).into_iter().collect()),
     }
 }
 
-pub(super) fn live_arg(profile: &Profile) -> Result<Option<&'static str>> {
-    arg(profile, store::SUPPORTED)
+pub(super) fn live_args(profile: &Profile) -> Result<Vec<String>> {
+    args(profile, store::SUPPORTED)
 }
 
 #[derive(Deserialize)]
@@ -194,7 +234,13 @@ fn opened(state: &Launcher, name: &str) -> bool {
         .read()
         .is_ok_and(|all| all.iter().any(|p| p.name == name && p.args().is_ok()));
     let folder = |path: PathBuf| path.symlink_metadata().is_ok_and(|m| m.is_dir());
-    known && folder(state.directory.join("profiles")) && folder(state.directory.join("profiles").join(name))
+    let home = state.directory.join("profiles").join(name);
+    // Every session makes the folder. A picture or colour alone does not mean that there was one.
+    let only_look = || {
+        let mut files = std::fs::read_dir(&home).into_iter().flatten().flatten().peekable();
+        files.peek().is_some() && files.all(|file| super::look::is_look(&file.file_name()))
+    };
+    known && folder(state.directory.join("profiles")) && folder(home.clone()) && !only_look()
 }
 
 #[cfg(test)]
@@ -211,12 +257,22 @@ mod tests {
         }
     }
 
+    /// Another game, with its own sign-in site.
+    fn elsewhere() -> Profile {
+        Profile {
+            sign_in: SignIn::Browser,
+            passkey_site: "https://play.example/".into(),
+            ..example()
+        }
+    }
+
     #[test]
     fn each_sign_in_choice_has_its_own_flag() {
-        assert_eq!(arg(&tsunami(SignIn::Typed), true).unwrap(), None);
-        assert_eq!(arg(&tsunami(SignIn::Saved), true).unwrap(), Some("--saved-login"));
-        assert_eq!(arg(&tsunami(SignIn::Saved), false).unwrap(), None);
-        assert_eq!(arg(&tsunami(SignIn::Browser), true).unwrap(), Some("--tsunami-passkey"));
+        let none: [&str; 0] = [];
+        assert_eq!(args(&tsunami(SignIn::Typed), true).unwrap(), none);
+        assert_eq!(args(&tsunami(SignIn::Saved), true).unwrap(), ["--saved-login"]);
+        assert_eq!(args(&tsunami(SignIn::Saved), false).unwrap(), none);
+        assert_eq!(args(&tsunami(SignIn::Browser), true).unwrap(), ["--tsunami-passkey"]);
         let args = tsunami(SignIn::Browser).live_args(None).unwrap();
         assert!(args.contains(&"--tsunami-passkey".to_string()));
 
@@ -229,21 +285,163 @@ mod tests {
         for change in change {
             let mut profile = tsunami(SignIn::Browser);
             change(&mut profile);
-            assert!(arg(&profile, true).is_err());
+            assert!(super::args(&profile, true).is_err());
         }
         let ssh = Profile {
             transport: Transport::Ssh,
             ..tsunami(SignIn::Saved)
         };
-        assert!(arg(&ssh, true).is_err());
+        assert!(super::args(&ssh, true).is_err());
+    }
+
+    #[test]
+    fn another_game_signs_in_at_its_own_site() {
+        let args = elsewhere().live_args(None).unwrap();
+        assert!(args
+            .windows(2)
+            .any(|pair| pair == ["--passkey", "https://play.example/"]));
+        assert!(!args.contains(&"--tsunami-passkey".to_string()));
+        // The built-in site wins over a typed one.
+        let known = Profile {
+            passkey_site: "https://play.example/".into(),
+            ..tsunami(SignIn::Browser)
+        };
+        assert_eq!(super::args(&known, true).unwrap(), ["--tsunami-passkey"]);
+        // Unused without the choice.
+        let typed = Profile {
+            sign_in: SignIn::Typed,
+            ..elsewhere()
+        };
+        assert!(super::args(&typed, true).unwrap().is_empty());
+        for change in [
+            (|p| p.transport = Transport::Tcp) as fn(&mut Profile),
+            |p| p.transport = Transport::Ssh,
+            |p| p.encoding = "ISO 8859-1".into(),
+            |p| p.passkey_site.clear(),
+            |p| p.passkey_site = "http://play.example/".into(),
+        ] {
+            let mut profile = elsewhere();
+            change(&mut profile);
+            assert!(super::args(&profile, true).is_err());
+        }
+    }
+
+    #[test]
+    fn a_sign_in_site_is_a_plain_https_address() {
+        for (text, site) in [
+            ("https://play.example", "https://play.example/"),
+            (" play.example ", "https://play.example/"),
+            ("play.example:8443/mist", "https://play.example:8443/mist/"),
+            ("HTTPS://Play.Example/a/", "https://play.example/a/"),
+            ("https://[::1]:8443", "https://[::1]:8443/"),
+        ] {
+            assert_eq!(passkey_site(text).unwrap(), site);
+        }
+        for text in [
+            "",
+            "  ",
+            "https://",
+            "http://play.example",
+            "ws://play.example",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://robin@play.example/",
+            "https://robin:secret@play.example/",
+            "robin@play.example",
+            "https://play.example/?",
+            "https://play.example/?a=b",
+            "https://play.example/#",
+            "https://play.example:0/",
+            "https://play.example\\@evil.example/",
+            "https://play.example/a b",
+            "https://play.ex\nample/",
+        ] {
+            assert!(passkey_site(text).is_err(), "{text:?}");
+        }
+        let long = |n: usize| format!("https://play.example/{}/", "a".repeat(n - 22));
+        assert_eq!(passkey_site(&long(512)).unwrap().len(), 512);
+        assert!(passkey_site(&long(513)).is_err());
+    }
+
+    #[test]
+    fn a_sign_in_site_belongs_to_the_saved_server() {
+        let tmp = tempfile::tempdir().unwrap();
+        let launcher = Launcher::new(Some(tmp.path().to_owned())).unwrap();
+        let typed = Profile {
+            passkey_site: "play.example".into(),
+            ..elsewhere()
+        };
+        let profile = elsewhere();
+        launcher.change(None, Some(typed)).unwrap();
+        assert_eq!(launcher.read().unwrap(), std::slice::from_ref(&profile));
+        // Older launchers reject the field, and "browser" without Tsunami. They see a typed login.
+        let mut found = Vec::new();
+        for entry in fs::read_dir(tmp.path()).unwrap() {
+            let path = entry.unwrap().path();
+            let text = fs::read_to_string(&path).unwrap();
+            if text.contains("passkey") || text.contains("sign_in") {
+                found.push(path.file_name().unwrap().to_owned());
+            }
+        }
+        assert_eq!(found, ["passkey-sites.json"]);
+        let copy = profile.duplicate(super::super::tests::copy_settings("Bob"));
+        assert_eq!((copy.sign_in, copy.passkey_site.as_str()), (SignIn::Typed, ""));
+
+        // An older launcher that changes the server must not keep the site.
+        let path = tmp.path().join("connections.json");
+        let text = fs::read_to_string(&path).unwrap();
+        for (old, new) in [
+            ("game.example", "other.example"),
+            ("443", "444"),
+            (r#""tls""#, r#""tcp""#),
+        ] {
+            assert!(text.contains(old));
+            fs::write(&path, text.replace(old, new)).unwrap();
+            let read = launcher.read().unwrap().remove(0);
+            assert_eq!((read.sign_in, read.passkey_site.as_str()), (SignIn::Typed, ""), "{new}");
+        }
+        // Its other edits keep the site.
+        assert!(
+            text.contains(r#""reconnect": true"#) || text.contains(r#""reconnect":true"#),
+            "{text}"
+        );
+        let edited = text.replace(r#""reconnect": true"#, r#""reconnect": false"#);
+        fs::write(&path, edited.replace(r#""reconnect":true"#, r#""reconnect":false"#)).unwrap();
+        let read = launcher.read().unwrap().remove(0);
+        assert!(!read.reconnect);
+        assert_eq!(
+            (read.sign_in, read.passkey_site.as_str()),
+            (SignIn::Browser, "https://play.example/")
+        );
+        fs::write(&path, &text).unwrap();
+        // A password saved there wins.
+        let saved = Profile {
+            sign_in: SignIn::Saved,
+            ..example()
+        };
+        let sign_ins = tmp.path().join("sign-in.json");
+        fs::write(&sign_ins, serde_json::to_vec(&[&saved]).unwrap()).unwrap();
+        assert_eq!(launcher.read().unwrap(), [saved]);
+        fs::remove_file(sign_ins).unwrap();
+        // Another choice removes the site, and a damaged file only loses the choice.
+        let sites = tmp.path().join("passkey-sites.json");
+        let plain = Profile {
+            sign_in: SignIn::Typed,
+            ..profile.clone()
+        };
+        launcher.change(Some(profile), Some(plain)).unwrap();
+        assert_eq!(launcher.read().unwrap(), [example()]);
+        assert!(!fs::read_to_string(&sites).unwrap().contains("play.example"));
+        fs::write(&sites, "{").unwrap();
+        assert_eq!(launcher.read().unwrap(), [example()]);
     }
 
     #[test]
     fn replays_never_sign_in() {
         let replay = if cfg!(windows) { r"C:\log.dat" } else { "/log.dat" };
-        for sign_in in [SignIn::Saved, SignIn::Browser] {
-            let args = tsunami(sign_in).replay_args(replay).unwrap();
-            assert!(!args.iter().any(|a| a == "--saved-login" || a == "--tsunami-passkey"));
+        for profile in [tsunami(SignIn::Saved), tsunami(SignIn::Browser), elsewhere()] {
+            let args = profile.replay_args(replay).unwrap();
+            assert!(!args.iter().any(|a| a == "--saved-login" || a.contains("passkey")));
         }
     }
 
@@ -318,6 +516,13 @@ mod tests {
         assert!(!opened(&launcher, "Stranger"));
         assert!(!opened(&launcher, ".."));
         fs::create_dir(tmp.path().join("profiles/My captain")).unwrap();
+        assert!(opened(&launcher, "My captain"));
+        // A picture and colour can be chosen before the first session.
+        for look in ["icon.png", "tile-colour", "tile-picture"] {
+            fs::write(tmp.path().join("profiles/My captain").join(look), "").unwrap();
+            assert!(!opened(&launcher, "My captain"));
+        }
+        fs::write(tmp.path().join("profiles/My captain/display.json"), "").unwrap();
         assert!(opened(&launcher, "My captain"));
     }
 

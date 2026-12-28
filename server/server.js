@@ -3,6 +3,7 @@
 const http = require('node:http');
 const net = require('node:net');
 const { WebSocketServer } = require('ws');
+const { signIn } = require('./desktop');
 const { connect, serve } = require('./gateway');
 const { read } = require('./settings');
 
@@ -28,12 +29,20 @@ function caller(req, proxy) {
 
 function start(settings) {
   const { dir, games } = settings;
-  const server = http.createServer((req, res) => serve(req, res, req.url.split('?')[0].slice(1), dir, games));
-  const sockets = new WebSocketServer({ server, path: '/gateway', maxPayload: 1024 * 1024 });
+  const desktop = signIn(games, settings.limits);
+  const pathOf = req => req.url.split('?')[0].slice(1);
+  const server = http.createServer((req, res) => {
+    const name = pathOf(req);
+    if (name.startsWith('desktop/')) return desktop.post(req, res, name.slice('desktop/'.length));
+    serve(req, res, name === 'desktop' ? 'desktop.html' : name, dir, games);
+  });
+  const sockets = new WebSocketServer({ server, maxPayload: 1024 * 1024 });
+  // The browser version connects to `gateway`, the desktop client to the site itself.
+  sockets.shouldHandle = req => ['gateway', ''].includes(pathOf(req));
   const playing = new Map();
   sockets.on('connection', (ws, req) => {
-    const from = settings.perAddress ? caller(req, settings.proxy) : null;
-    if (from) {
+    const from = caller(req, settings.proxy);
+    if (from && settings.perAddress) {
       const open = playing.get(from) || 0;
       if (open >= settings.perAddress) {
         ws.on('error', () => {});
@@ -49,7 +58,8 @@ function start(settings) {
     }
     ws.answered = true;
     ws.on('pong', () => { ws.answered = true; });
-    connect(ws, req, games);
+    if (pathOf(req)) connect(ws, req, games);
+    else desktop.connect(ws, req, from);
   });
   // Keeps quiet games open through proxies, and ends those whose player is gone.
   const beat = setInterval(() => {

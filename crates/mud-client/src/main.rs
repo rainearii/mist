@@ -42,6 +42,8 @@ mod mcp_tools;
 mod module_list;
 mod notepad;
 mod offers;
+#[cfg_attr(target_os = "emscripten", path = "web/oidc.rs")]
+mod oidc;
 mod overlay;
 mod package_export;
 mod package_list;
@@ -53,6 +55,8 @@ mod page_login;
 mod palette;
 #[cfg_attr(target_os = "emscripten", path = "web/passkey.rs")]
 mod passkey;
+#[cfg_attr(target_os = "emscripten", allow(dead_code))]
+mod passkey_site;
 mod preferences;
 mod profile_protocol;
 mod profile_save;
@@ -76,6 +80,7 @@ mod startup_idle;
 mod startup_script;
 mod storage;
 mod stuck;
+mod theme;
 mod tour;
 mod variables;
 mod walking;
@@ -146,7 +151,10 @@ game hides it, which only works in an interactive terminal.
 --web            Serve a private loopback console and open it in your browser
 --no-browser     Only print the console URL (requires --web)
 --tls            Connect with TLS. A certificate that fails the check needs your approval in the terminal
+--passkey URL    Sign in with a browser passkey at this https sign-in site of the game (requires --tls)
 --tsunami-passkey  Sign in via the Tsunami web gateway using a browser passkey (requires --tls)
+--oidc FILE      Sign in with OpenID Connect in the browser, as FILE describes (requires --tls).
+                 For game operators who are testing it
 --saved-login    Log in with the name and password saved for this profile (Windows)
 --tls-ca PATH    Use a PEM trust bundle instead of public roots (requires --tls)
 --proxy KIND://HOST:PORT  Reach the game through this socks5 or http proxy, never around it
@@ -231,7 +239,9 @@ struct Options {
     script: Option<PathBuf>,
     proxy: Option<proxy::Proxy>,
     tls: bool,
-    passkey: bool,
+    /// Set only by the player's own flag. Nothing changes it later.
+    passkey: Option<passkey_site::Site>,
+    oidc: Option<oidc::Config>,
     saved_login: bool,
     ca: Option<(String, PathBuf)>,
     ssh: Option<String>,
@@ -311,7 +321,8 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
     let mut mmcp = None;
     let mut reconnect = false;
     let mut script = None;
-    let mut passkey = false;
+    let (mut passkey, mut tsunami_passkey) = (None, false);
+    let mut oidc = None;
     let mut saved_login = false;
     let (mut proxy, mut proxy_user, mut proxy_login) = (None, None, false);
     let (mut tls, mut password, mut accept_new) = (false, false, false);
@@ -359,7 +370,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
                 continue;
             }
             Some("--tsunami-passkey") => {
-                passkey = true;
+                tsunami_passkey = true;
                 continue;
             }
             Some("--tls") => {
@@ -442,10 +453,14 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
             Some("--proxy") if proxy.is_none() => {
                 proxy = Some(proxy::Proxy::parse(value.to_str().unwrap_or_default())?);
             }
+            Some("--passkey") if passkey.is_none() => {
+                passkey = Some(passkey_site::Site::parse(value.to_str().unwrap_or_default())?);
+            }
             Some("--proxy-user") if proxy_user.is_none() => {
                 proxy_user = Some(value.into_string().map_err(|_| "invalid proxy user name")?);
             }
             Some("--tls-ca") => ca = Some(PathBuf::from(value)),
+            Some("--oidc") => oidc = Some(PathBuf::from(value)),
             Some("--ssh") => ssh = Some(value.into_string().map_err(|_| "invalid SSH username")?),
             Some("--subsystem") => subsystem = Some(value.into_string().map_err(|_| "invalid subsystem")?),
             Some("--identity") => identity = Some(PathBuf::from(value)),
@@ -530,23 +545,42 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
     if snapshot.is_some() && snapshot_scope.replaces_all_rules() && automation.is_some() {
         return Err("choose either --snapshot or --automation".into());
     }
-    if passkey
-        && (!tls
+    if let Some(site) = passkey.take() {
+        if tsunami_passkey {
+            return Err("choose either --passkey or --tsunami-passkey".into());
+        }
+        if !tls || encoding != "UTF-8" {
+            return Err("--passkey requires --tls and UTF-8".into());
+        }
+        passkey = Some(site.for_game(&host, port));
+    }
+    if tsunami_passkey {
+        if !tls
             || !host.eq_ignore_ascii_case("tsunami.thebigwave.net")
             || port != 8023
             || ca.is_some()
-            || encoding != "UTF-8")
-    {
-        return Err("Tsunami passkeys require tsunami.thebigwave.net 8023 --tls with UTF-8 and standard trust".into());
+            || encoding != "UTF-8"
+        {
+            return Err(
+                "Tsunami passkeys require tsunami.thebigwave.net 8023 --tls with UTF-8 and standard trust".into(),
+            );
+        }
+        passkey = Some(passkey_site::Site::tsunami());
     }
-    if saved_login && (ssh.is_some() || passkey || replay.is_some()) {
+    if saved_login && (ssh.is_some() || passkey.is_some() || replay.is_some()) {
         return Err("--saved-login is for direct TLS and Telnet connections".into());
     }
     if saved_login && !saved_login::SUPPORTED {
         return Err("--saved-login needs the Windows Credential Manager".into());
     }
+    if oidc.is_some()
+        && (!tls || ssh.is_some() || proxy.is_some() || replay.is_some() || passkey.is_some() || saved_login)
+    {
+        return Err("--oidc is only for direct --tls connections, without another way to sign in".into());
+    }
+    let oidc = oidc.map(|file| oidc::Config::load(&file, &host, port)).transpose()?;
     if let Some(proxy) = &mut proxy {
-        if replay.is_some() || passkey {
+        if replay.is_some() || passkey.is_some() {
             return Err("--proxy is for game connections. Browser sign-in and replays do not use it".into());
         }
         proxy.sign_in = match (proxy_user, proxy_login) {
@@ -645,6 +679,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
         proxy,
         tls,
         passkey,
+        oidc,
         saved_login,
         ssh,
         identity,
@@ -1434,6 +1469,11 @@ fn prepare(options: &Options, relay: &script_io::peers::Relay, previous: Option<
 }
 
 impl Options {
+    /// Each sign-in opens a browser, so only the player may start one.
+    fn signs_in_with_browser(&self) -> bool {
+        self.passkey.is_some() || self.oidc.is_some()
+    }
+
     /// What the next connection uses, unless the server refuses the SSH subsystem.
     fn expected_transport(&self) -> mud_client::Transport {
         match (&self.ssh, &self.subsystem) {
@@ -1832,8 +1872,11 @@ async fn run() -> Result<()> {
     let relay = script_io::peers::Relay::new(options.web && options.replay.is_none());
     // Settle every trust question before scripts gain access to stdio.
     transport::prepare(&mut options).await?;
-    if options.passkey {
-        options.ssh_session.connected = Some(attempts::passkey_connection().await?);
+    if let Some(site) = &options.passkey {
+        options.ssh_session.connected = Some(attempts::passkey_connection(&options, site).await?);
+    }
+    if options.oidc.is_some() {
+        options.ssh_session.connected = Some(oidc::connect(&options).await?);
     }
     if options.ssh_session.connected.is_some() || options.ssh_session.early.is_some() {
         // No sign-in question is left, so the desktop window can appear while
@@ -1950,8 +1993,11 @@ async fn run_live(
             return Ok(());
         }
     }
-    if controls.borrow().switching() && options.passkey {
+    if controls.borrow().switching() && options.passkey.is_some() {
         return Err("Passkey connections cannot switch destinations".into());
+    }
+    if controls.borrow().switching() && options.oidc.is_some() {
+        return Err("Browser sign-in cannot switch destinations".into());
     }
     let mut recorder = capture::Capture::new(&options.home, options.record.as_deref())?;
     let mut recording_number = 0;
@@ -2083,7 +2129,7 @@ async fn run_live(
         drop(socket);
         // A handler for a dropped stream can call off automatic redial.
         let dropped = matches!(&result, Ok(End::Closed | End::Dropped(_) | End::Reconnect));
-        session.profile.automation.borrow_mut().wire.startup_connect = dropped && !options.passkey;
+        session.profile.automation.borrow_mut().wire.startup_connect = dropped && !options.signs_in_with_browser();
         if let Some(login) = &mut login {
             login.disconnected(session, Instant::now());
         }
@@ -2126,7 +2172,8 @@ async fn run_live(
             };
         }
         let switching = controls.borrow().switching() || request == Some(ConnectionRequest::Reconnect);
-        let redial = !options.passkey && (switching || options.reconnect || matches!(end, End::Reconnect));
+        let redial =
+            !options.signs_in_with_browser() && (switching || options.reconnect || matches!(end, End::Reconnect));
         let finished = rx.is_closed() || matches!(end, End::Input);
         if !redial && !finished && options.web {
             // Keep the window, so the server's last text can still be read.
@@ -2206,6 +2253,7 @@ mod tests {
         for other in [
             &["game.example", "22", "--ssh", "pilot"][..],
             &["tsunami.thebigwave.net", "8023", "--tls", "--tsunami-passkey"],
+            &["game.example", "23", "--tls", "--passkey", "https://sign.example/"],
         ] {
             let args: Vec<_> = other.iter().copied().chain(["--saved-login"]).collect();
             let error = options(&args).err().unwrap().to_string();
@@ -2214,6 +2262,51 @@ mod tests {
         assert_eq!(
             options(&["game.example", "23", "--saved-login"]).is_ok(),
             saved_login::SUPPORTED
+        );
+    }
+
+    #[test]
+    fn a_passkey_site_needs_a_secure_direct_game() {
+        let site = "https://sign.example/in";
+        let with = |start: &[&str], more: &[&str]| {
+            let args: Vec<_> = start.iter().chain(&["--passkey", site]).chain(more).copied().collect();
+            options(&args).map(|o| o.unwrap())
+        };
+        let tls = ["game.example", "4000", "--tls"];
+        let opts = with(&tls, &["--tls-ca", "ca.pem"]).unwrap();
+        assert_eq!(opts.tls_ca(), Some(Path::new("ca.pem")));
+        let socket = |opts: Options| opts.passkey.unwrap().socket();
+        assert_eq!(socket(opts), "wss://sign.example/in/?host=game.example&port=4000");
+        let preset = options(&["tsunami.thebigwave.net", "8023", "--tls", "--tsunami-passkey"]);
+        assert_eq!(socket(preset.unwrap().unwrap()), "wss://client.thebigwave.net/");
+        for (start, more, reason) in [
+            (&["game.example", "4000"][..], &[][..], "--passkey requires --tls"),
+            (
+                &["game.example", "22", "--ssh", "pilot"],
+                &[],
+                "--passkey requires --tls",
+            ),
+            (&["--replay", "a.dat"], &[], "--passkey requires --tls"),
+            (&tls, &["--ssh", "pilot"], "either --tls or --ssh"),
+            (&tls, &["--encoding", "latin1"], "UTF-8"),
+            (&tls, &["--proxy", "socks5://127.0.0.1:1080"], "Browser sign-in"),
+            (&tls, &["--tsunami-passkey"], "choose either --passkey"),
+            (&tls, &["--passkey", site], USAGE),
+        ] {
+            let error = with(start, more).err().unwrap().to_string();
+            assert!(error.contains(reason), "{more:?}: {error}");
+        }
+        let error = options(&[
+            "game.example",
+            "4000",
+            "--tls",
+            "--passkey",
+            "https://me:hunter2@sign.example/",
+        ]);
+        let error = error.err().unwrap().to_string();
+        assert!(
+            error.contains("expected a sign-in site") && !error.contains("hunter2"),
+            "{error}"
         );
     }
 
@@ -3060,7 +3153,7 @@ mod tests {
         let mut opts = options(&["tsunami.thebigwave.net", "8023", "--tls", "--tsunami-passkey"])
             .unwrap()
             .unwrap();
-        assert!(opts.passkey);
+        assert!(opts.passkey.is_some());
         opts.home = home.path().to_owned();
         let mut game = prepare(&opts, &script_io::peers::Relay::new(false), None).unwrap();
         let session = &mut game.session;

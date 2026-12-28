@@ -68,38 +68,11 @@
         if (status !== 204)
             note.textContent = "That could not be sent.";
     });
-    // The website checks the passkey and answers with a ticket that logs in
-    // once. The gateway hands that to the game.
+    // passkey.js gets the ticket. The gateway hands it to the game.
     const passkeyButton = document.getElementById("login-passkey");
     const passkeyNotes = {
         early: "The game is not asking for a name now. Reload this page to use a passkey.",
         refused: "The game did not accept the passkey login. Reload this page to try again, or type your password in the game.",
-    };
-    const passkey = async (api) => {
-        const post = async (fields) => {
-            const body = new FormData();
-            for (const [name, value] of Object.entries(fields))
-                body.set(name, value);
-            const reply = await (await fetch(api, { method: "POST", body, credentials: "include" })).json();
-            if (!reply.ok)
-                throw new Error(reply.error || "the website refused it");
-            return reply;
-        };
-        const text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer ?? 0)))
-            .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-        const { publicKey } = (await post({ action: "options", purpose: "client" })).options;
-        const challenge = atob(publicKey.challenge.replaceAll("-", "+").replaceAll("_", "/"));
-        publicKey.challenge = Uint8Array.from(challenge, (letter) => letter.charCodeAt(0));
-        const { rawId, response } = await navigator.credentials.get({ publicKey });
-        const { ticket, account, character } = await post({
-            action: "verify",
-            id: text(rawId),
-            clientDataJSON: text(response.clientDataJSON),
-            authenticatorData: text(response.authenticatorData),
-            signature: text(response.signature),
-            userHandle: text(response.userHandle),
-        });
-        worker.postMessage({ passkey: { ticket, account, character } });
     };
     const offerPasskey = ({ passkey: website }) => {
         if (!website || !window.PublicKeyCredential)
@@ -109,7 +82,7 @@
             lock(true);
             note.textContent = "Waiting for your passkey…";
             try {
-                await passkey(website.api);
+                worker.postMessage({ passkey: await passkeyTicket(website.api) });
                 note.textContent = notes.wait;
             }
             catch (error) {

@@ -13,6 +13,7 @@ import time
 
 from launcher_smoke import keyboard
 from loading_smoke import CLOSE, wait_for
+from split_smoke import looks
 from tabs_smoke import click
 from update_smoke import ready
 
@@ -48,9 +49,7 @@ def place(window):
 
 
 def environment(home):
-    # Never on a real desktop: GTK would choose Wayland over the virtual display.
-    kept = {name: value for name, value in os.environ.items() if name != "WAYLAND_DISPLAY"}
-    return {**kept, "HOME": str(home), "GDK_BACKEND": "x11", "WEBKIT_DISABLE_DMABUF_RENDERER": "1"}
+    return {**os.environ, "HOME": str(home), "WEBKIT_DISABLE_DMABUF_RENDERER": "1"}
 
 
 def close(window):
@@ -212,6 +211,8 @@ def check_tabs(binary, home):
                     assert own() == [window], "switching tabs"
                     bob.sendall(b"Retitle\r\n")
                     wait_for(lambda: windows("^Pier - M[*]st$") == [window], "a title from a tab in the background")
+                    # The number comes after the title and moves the menu button.
+                    wait_for(lambda: looks(222, 133, 1, 1)[:3] == b"\x58\x68\x00", "Bob's unread number")
                     click(256, 139)  # Bob's menu, right of the unread number
                     keyboard("key", "--delay", "120", "End", "Up", "Up", "Return")  # Detach, above Move and Close
                     wait_for(lambda: len(games()) == 2, "the detached tab")

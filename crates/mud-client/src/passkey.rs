@@ -1,25 +1,26 @@
-//! Tsunami's opt-in desktop WebAuthn gateway. No web ticket enters the game process.
+//! Browser passkey sign-in through the gateway of a game's website. No web ticket enters the game process.
 #[path = "passkey_error.rs"]
 #[cfg_attr(test, allow(dead_code))] // Tests replace the connection that uses them.
 mod failure;
-use crate::Result;
+use crate::{passkey_site::Site, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use futures_util::{SinkExt, StreamExt};
 use mud_client::auth::public_gmcp;
 use mud_net::telnet::{Event, Telnet};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
     time::timeout,
 };
+#[cfg(not(test))]
+use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_tungstenite::{tungstenite::Message, WebSocketStream};
 use zeroize::Zeroizing;
 
-const HOST: &str = "client.thebigwave.net";
-const FAILED: &str = "Tsunami passkey login unavailable, expired or refused. Start a new connection.";
+const FAILED: &str = "Passkey sign-in unavailable, expired or refused. Start a new connection.";
 
 fn random() -> Result<String> {
     let mut bytes = [0; 32];
@@ -31,7 +32,13 @@ fn hex_id(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
-fn callback_code<'a>(req: &'a str, port: u16, state: &str) -> Option<&'a str> {
+// None for a request that is not the answer to this attempt.
+fn callback_code<'a>(
+    req: &'a str,
+    port: u16,
+    state: &str,
+    site: &Site,
+) -> Option<std::result::Result<&'a str, &'static str>> {
     let mut lines = req.strip_suffix("\r\n\r\n")?.split("\r\n");
     let query = lines
         .next()?
@@ -52,24 +59,27 @@ fn callback_code<'a>(req: &'a str, port: u16, state: &str) -> Option<&'a str> {
     }
     let mut code = None;
     let mut matched = false;
+    let mut from = None;
     for field in query.split('&') {
         match field.split_once('=')? {
             ("state", s) if !matched && s == state => matched = true,
             ("code", c) if code.is_none() && hex_id(c) => code = Some(c),
+            ("site", _) if from.is_none() => from = Some(field),
             _ => return None,
         }
     }
-    if host && matched {
-        code
+    let code = code.filter(|_| host && matched)?;
+    Some(if site.returned(from) {
+        Ok(code)
     } else {
-        None
-    }
+        Err(failure::SITE)
+    })
 }
 
-async fn callback(listener: TcpListener, state: &str) -> Result<String> {
-    let port = listener.local_addr()?.port();
+async fn callback(listener: TcpListener, state: &str, site: &Site) -> std::result::Result<String, &'static str> {
+    let port = listener.local_addr().map_err(|_| failure::CALLBACK)?.port();
     loop {
-        let (mut stream, _) = listener.accept().await?;
+        let (mut stream, _) = listener.accept().await.map_err(|_| failure::CALLBACK)?;
         let read = async {
             let mut buf = Vec::new();
             while buf.len() < 8192 {
@@ -80,14 +90,20 @@ async fn callback(listener: TcpListener, state: &str) -> Result<String> {
                 }
                 buf.extend_from_slice(&chunk[..n]);
                 if buf.ends_with(b"\r\n\r\n") {
-                    return callback_code(std::str::from_utf8(&buf).ok()?, port, state).map(str::to_owned);
+                    return callback_code(std::str::from_utf8(&buf).ok()?, port, state, site)
+                        .map(|code| code.map(str::to_owned));
                 }
             }
             None
         };
         if let Ok(Some(code)) = timeout(Duration::from_secs(2), read).await {
-            let _=stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/plain\r\n\r\nReturn to M*st to finish signing in. You may close this tab.").await;
-            return Ok(code);
+            let text = match code {
+                Ok(_) => "Return to M*st to finish signing in. You may close this tab.",
+                Err(_) => "M*st stopped this sign-in: this is not the site you chose there. You may close this tab.",
+            };
+            let head = "HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/plain\r\n\r\n";
+            let _ = stream.write_all(format!("{head}{text}").as_bytes()).await;
+            return code;
         }
     }
 }
@@ -113,7 +129,8 @@ async fn event<S: AsyncRead + AsyncWrite + Unpin>(
 // True when the gateway also takes GMCP from the client.
 async fn authenticate<S: AsyncRead + AsyncWrite + Unpin>(
     ws: &mut WebSocketStream<S>,
-    open: impl FnOnce(&str) -> bool,
+    site: &Site,
+    open: impl FnOnce(&str) -> bool + Send + 'static,
 ) -> std::result::Result<bool, &'static str> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.map_err(|_| failure::LOCAL)?;
     let state = random().map_err(|_| failure::LOCAL)?;
@@ -128,13 +145,16 @@ async fn authenticate<S: AsyncRead + AsyncWrite + Unpin>(
     if pending["echo"] != true || pending["type"] != "desktop.pending" || !hex_id(id) {
         return Err(failure::PENDING);
     }
-    if !open(&format!("https://{HOST}/desktop#{id}")) {
-        return Err(failure::OPEN);
-    }
-    let code = tokio::select! {
-        code=callback(listener,&state)=>code.map_err(|_|failure::CALLBACK)?,
-        _=event(ws)=>return Err(failure::CALLBACK),
+    let page = site.page(id);
+    let answer = async {
+        tokio::select! {
+            code=callback(listener,&state,site)=>code,
+            _=event(ws)=>Err(failure::CALLBACK),
+        }
     };
+    let code = crate::bridge::browse(move || open(&page), answer)
+        .await
+        .ok_or(failure::OPEN)??;
     let redeem = json!({"type":"desktop.redeem","code":code,"verifier":verifier.as_str()});
     ws.send(Message::text(redeem.to_string()))
         .await
@@ -223,7 +243,7 @@ thread_local! {
     pub static FAKE: std::cell::RefCell<Vec<std::result::Result<tokio::io::DuplexStream, &'static str>>> = Default::default();
 }
 #[cfg(test)]
-pub async fn connect() -> Result<tokio::io::DuplexStream> {
+pub async fn connect(_: &Site, _: Option<&Path>) -> Result<tokio::io::DuplexStream> {
     let next = FAKE.with_borrow_mut(|fake| (!fake.is_empty()).then(|| fake.remove(0)));
     match next {
         Some(result) => Ok(result?),
@@ -232,7 +252,7 @@ pub async fn connect() -> Result<tokio::io::DuplexStream> {
 }
 
 #[cfg(not(test))]
-pub async fn connect() -> Result<tokio::io::DuplexStream> {
+pub async fn connect(site: &Site, ca: Option<&Path>) -> Result<tokio::io::DuplexStream> {
     #[cfg(windows)]
     let chosen = if std::env::var_os("MUD_PICK_PASSKEY_BROWSER").is_some() {
         // Signing in again in the same window uses the same browser.
@@ -245,19 +265,21 @@ pub async fn connect() -> Result<tokio::io::DuplexStream> {
         None
     };
     let login = async {
-        let tcp = TcpStream::connect((HOST, 443)).await.map_err(|_| failure::NETWORK)?;
-        let tls = crate::transport::tls_connector(None)
+        let (host, port) = site.address();
+        let name = ServerName::try_from(host).map_err(|_| failure::TLS)?.to_owned();
+        let tcp = TcpStream::connect((host, port)).await.map_err(|_| failure::NETWORK)?;
+        let tls = crate::transport::tls_connector(ca)
             .map_err(|_| failure::TLS)?
-            .connect(HOST.try_into().map_err(|_| failure::TLS)?, tcp)
+            .connect(name, tcp)
             .await
             .map_err(|_| failure::TLS)?;
         let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
             .max_message_size(Some(2 * 1024 * 1024))
             .max_frame_size(Some(2 * 1024 * 1024));
-        let (mut ws, _) = tokio_tungstenite::client_async_with_config(format!("wss://{HOST}/"), tls, Some(config))
+        let (mut ws, _) = tokio_tungstenite::client_async_with_config(site.socket(), tls, Some(config))
             .await
             .map_err(|_| failure::SOCKET)?;
-        let gmcp = authenticate(&mut ws, |url| {
+        let gmcp = authenticate(&mut ws, site, move |url| {
             #[cfg(windows)]
             if let Some(path) = &chosen {
                 return crate::browser::launch_selected(path, url).is_ok();
@@ -295,8 +317,8 @@ mod tests {
     fn only_verified_preset_is_eligible() {
         let valid = ["tsunami.thebigwave.net", "8023", "--tls", "--tsunami-passkey"];
         let options = |args: &[&str]| crate::parse(args.iter().map(std::ffi::OsString::from));
-        assert!(options(&valid).unwrap().unwrap().passkey);
-        assert!(!options(&valid[..3]).unwrap().unwrap().passkey);
+        assert!(options(&valid).unwrap().unwrap().passkey.is_some());
+        assert!(options(&valid[..3]).unwrap().unwrap().passkey.is_none());
         for args in [
             &["other.invalid", "8023", "--tls", "--tsunami-passkey"][..],
             &["tsunami.thebigwave.net", "4000", "--tls", "--tsunami-passkey"],
@@ -326,7 +348,21 @@ mod tests {
     fn callback_binds_host_state_and_code() {
         let code = "f".repeat(64);
         let original = format!("GET /callback?state=abc&code={code} HTTP/1.1\r\nHost: 127.0.0.1:4567\r\n\r\n");
-        assert_eq!(callback_code(&original, 4567, "abc"), Some(code.as_str()));
+        let preset = Site::tsunami();
+        assert_eq!(callback_code(&original, 4567, "abc", &preset), Some(Ok(code.as_str())));
+        let chosen = Site::parse("https://sign.example/")
+            .unwrap()
+            .for_game("game.example", 4000);
+        let named = |site: &str| original.replace(" HTTP", &format!("&site=https%3A%2F%2F{site}%2F HTTP"));
+        assert_eq!(
+            callback_code(&named("sign.example"), 4567, "abc", &chosen),
+            Some(Ok(code.as_str()))
+        );
+        for other in [&original, &named("other.example")] {
+            assert_eq!(callback_code(other, 4567, "abc", &chosen), Some(Err(failure::SITE)));
+        }
+        // Without the right state it is not an answer at all.
+        assert_eq!(callback_code(&named("other.example"), 4567, "abd", &chosen), None);
         for bad in [
             original.replace("abc", "def"),
             original.replace("abc", "abc&state=abc"),
@@ -335,8 +371,9 @@ mod tests {
             original.replace("/callback", "/wrong"),
             original.replace("Host:", "Host: ignored\r\nHost:"),
             original.replace(&code, "short"),
+            named("sign.example").replace(" HTTP", "&site=x HTTP"),
         ] {
-            assert_eq!(callback_code(&bad, 4567, "abc"), None);
+            assert_eq!(callback_code(&bad, 4567, "abc", &chosen), None);
         }
     }
 
@@ -353,7 +390,7 @@ mod tests {
             let mut server = WebSocketStream::from_raw_socket(b, Role::Server, None).await;
             server.send(Message::text(invalid.to_string())).await.unwrap();
             assert_eq!(
-                authenticate(&mut client, |_| panic!("unexpected browser launch")).await,
+                authenticate(&mut client, &Site::tsunami(), |_| panic!("unexpected browser launch")).await,
                 Err(failure::PENDING)
             );
         }
@@ -366,7 +403,9 @@ mod tests {
         let mut server = WebSocketStream::from_raw_socket(b, Role::Server, None).await;
         let request = json!({"type":"desktop.pending","id":"7".repeat(64),"echo":true});
         server.send(Message::text(request.to_string())).await.unwrap();
-        let reason = authenticate(&mut client, |_| false).await.unwrap_err();
+        let reason = authenticate(&mut client, &Site::tsunami(), |_| false)
+            .await
+            .unwrap_err();
         assert_eq!(reason, failure::OPEN);
         assert!(!reason.contains("7777"));
     }
@@ -432,7 +471,13 @@ mod tests {
     #[tokio::test]
     async fn gateway_round_trip() {
         timeout(Duration::from_secs(5), async {
-            for (accepted, gmcp) in [(true, true), (true, false), (false, true)] {
+            let other = Site::parse("https://sign.example:8443/in").unwrap().for_game("game.example", 4000);
+            let from = "&site=https%3A%2F%2Fsign.example%3A8443%2Fin%2F";
+            for (accepted, gmcp, site, page, from) in [
+                (true, true, Site::tsunami(), "https://client.thebigwave.net/desktop#", ""),
+                (true, false, other.clone(), "https://sign.example:8443/in/desktop#", from),
+                (false, true, other, "https://sign.example:8443/in/desktop#", from),
+            ] {
                 let (a, b) = tokio::io::duplex(16384);
                 let mut client = WebSocketStream::from_raw_socket(a, Role::Client, None).await;
                 let mut server = WebSocketStream::from_raw_socket(b, Role::Server, None).await;
@@ -452,13 +497,13 @@ mod tests {
                         ))
                         .await
                         .unwrap();
-                    assert_eq!(rx.await.unwrap(), format!("https://client.thebigwave.net/desktop#{id}"));
+                    assert_eq!(rx.await.unwrap(), format!("{page}{id}"));
                     let code = "5".repeat(64);
                     let port = begin["port"].as_u64().unwrap() as u16;
                     let state = begin["state"].as_str().unwrap();
                     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
                     let request =
-                        format!("GET /callback?state={state}&code={code} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+                        format!("GET /callback?state={state}&code={code}{from} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
                     stream.write_all(request.as_bytes()).await.unwrap();
                     let redeem = event(&mut server).await.unwrap();
                     assert_eq!(redeem["type"], "desktop.redeem");
@@ -477,7 +522,14 @@ mod tests {
                         .await
                         .unwrap();
                 };
-                let (result, ()) = tokio::join!(authenticate(&mut client, |s| tx.send(s.to_owned()).is_ok()), service);
+                // This browser runs until the sign-in has ended.
+                let (ended, running) = std::sync::mpsc::channel::<()>();
+                let open = move |page: &str| {
+                    tx.send(page.to_owned()).unwrap();
+                    running.recv_timeout(Duration::from_secs(4)) == Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+                };
+                let (result, ()) = tokio::join!(authenticate(&mut client, &site, open), service);
+                drop(ended);
                 assert_eq!(result.ok(), accepted.then_some(gmcp));
                 if !accepted {
                     continue;

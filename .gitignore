@@ -2,3 +2,4 @@
 /ui/node_modules
 /server/node_modules
 /server/site
+__pycache__/

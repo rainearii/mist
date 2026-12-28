@@ -1,14 +1,17 @@
 // Only these fixed strings may cross the desktop startup diagnostic boundary.
-pub const NETWORK: &str = "Tsunami passkey: could not reach client.thebigwave.net on port 443.";
-pub const TLS: &str = "Tsunami passkey: the secure connection could not be verified.";
-pub const SOCKET: &str = "Tsunami passkey: WebSocket negotiation failed.";
-pub const LOCAL: &str = "Tsunami passkey: could not prepare the local callback.";
-pub const PENDING: &str = "Tsunami passkey: the gateway did not issue a valid sign-in request. No browser was opened.";
+// They never name the game or its site, which the player chose.
+pub const NETWORK: &str = "Passkey sign-in: could not reach the game's sign-in site.";
+pub const TLS: &str = "Passkey sign-in: the secure connection to the sign-in site could not be verified.";
+pub const SOCKET: &str = "Passkey sign-in: the site refused the connection. It may not offer sign-in for this game.";
+pub const LOCAL: &str = "Passkey sign-in: could not prepare the local callback.";
+pub const PENDING: &str = "Passkey sign-in: the site did not issue a valid sign-in request. No browser was opened.";
 pub const OPEN: &str =
-    "Tsunami passkey: could not start the browser. On Windows, try choosing your browser executable.";
+    "Passkey sign-in: could not start the browser. On Windows, try choosing your browser executable.";
 #[cfg(windows)]
 pub const PICK: &str =
-    "Tsunami passkey: browser selection cancelled or unsupported. Choose the installed browser executable.";
-pub const CALLBACK: &str = "Tsunami passkey: the connection closed before the browser returned approval.";
-pub const GAME: &str = "Tsunami passkey: browser approval received, but the gateway did not confirm game login.";
-pub const EXPIRED: &str = "Tsunami passkey: sign-in timed out. Start a new attempt.";
+    "Passkey sign-in: browser selection cancelled or unsupported. Choose the installed browser executable.";
+pub const CALLBACK: &str = "Passkey sign-in: the connection closed before the browser returned approval.";
+pub const SITE: &str =
+    "Passkey sign-in: stopped, because the browser signed in at a different site from the one you chose.";
+pub const GAME: &str = "Passkey sign-in: browser approval received, but the game did not confirm the login.";
+pub const EXPIRED: &str = "Passkey sign-in: it took too long. Start a new attempt.";

@@ -1,120 +1,149 @@
-# OpenID Connect game login
+# OpenID Connect sign-in
 
-**OIDC proposal for review.** Give players an
-optional **Sign in with browser** action for participating games. Keep existing
-password and SSH methods available. A successful browser login identifies the
-player to an identity provider. The game still has to accept that identity and
-authorize a character.
-
-## First pilot
-
-Start with one operator-approved game over verified TLS, on Windows desktop and
-portable builds. Keep the action hidden for other games.
-Leave the launcher, updater, MCP and Workshop independent of game login.
-
-Before implementation, agree with the operator on these points.
-
-1. Which issuer and public native client registration will the game trust?
-   Confirm loopback redirect support, an API audience specific to the game,
-   the minimum login scope and a test tenant with disposable accounts.
-2. Can the game expose a small HTTPS exchange endpoint and bind its result
-   to an already open game connection? Agree on the message names, errors,
-   versions and timeout. Nothing here assumes a standard GMCP login extension.
-3. Who owns account linking, recovery and unlinking? Map a verified issuer and
-   subject pair to a game account on the server. Require proof of control of
-   the existing account to link it. Never auto-link on email or display name.
-   Let the game present the character menu.
-
-If the operator cannot provide the handoff, stop at a local prototype. Do not
-paste a provider token into a password prompt or make it a Lua workaround.
-
-## Proposed flow
-
-1. The client connects to the approved TLS endpoint. Before ordinary GMCP
-   dispatch the Rust session handler consumes a private, versioned capability
-   and an opaque challenge for this connection. Match the game against trusted
-   configuration containing the issuer, client ID, audience, scopes and exchange
-   origin. Server messages, scripts and imported profiles cannot select a new
-   token destination. Show the game and issuer before opening a browser.
-2. On explicit player action, Rust starts one short-lived attempt. Bind a
-   dedicated ephemeral loopback listener on an IP literal, register the exact
-   callback path, and generate independent random state, nonce and PKCE verifier.
-   Open the system browser for authorization code flow with S256 PKCE and
-   `openid`. Ship no client secret. Do not reuse the console listener, WebView
-   or MCP. See [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html) and
-   [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html).
-3. Require the expected loopback host, port, path, current attempt and state.
-   Reject duplicate parameters and unsolicited callbacks. Accept one matching
-   response, close the listener and return a static no-store completion page
-   with no external content. Exchange the code in Rust using the original
-   redirect URI and verifier. Use an established OIDC library with pinned issuer,
-   HTTPS discovery, trusted keys, allowed algorithms, signature, issuer,
-   audience, authorized party where applicable, expiry and nonce checks.
-   Follow [OpenID Connect Core, ID token validation](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation).
-4. Send only the game-scoped access token and challenge to the approved HTTPS
-   exchange endpoint. Refuse redirects. The game validates the token, scope,
-   audience, issuer and identity using its provider contract. Keep ID tokens
-   out of the game protocol. Issue a random, single-use ticket scoped to the
-   account, game and live connection, with a proposed 30-second maximum life.
-5. Return the ticket on that same TLS connection in a reserved private frame.
-   The server consumes it atomically and confirms success on that connection.
-   Only then enter the ordinary logged-in state. On cancel, timeout, profile
-   switch, reconnect or disconnect, invalidate the attempt and discard late
-   responses. Start a fresh attempt on retry. Never retry a spent ticket.
-
-## Client boundaries
-
-- Keep the state machine in Rust. Limit UI messages to start, cancel and coarse
-  status. A browser return means “Finishing sign-in” until the game confirms.
-  Expose no raw provider responses, callback URLs or token-bearing errors.
-- Route private frames in `crates/mud-client/src/lib.rs` before Lua JSON
-  dispatch. Use a dedicated transport write outside command echo, aliases,
-  triggers, send events and history. Reject script attempts to send reserved
-  login frames. Review raw capture separately in `capture/privacy.rs` since
-  recording can occur before dispatch. Treat `auth.rs` redaction as a backup.
-- Keep codes, verifier, tokens, nonce, challenge and ticket in memory for the
-  attempt only. Request no offline access. Exclude secrets from command-line
-  arguments, profile exports, portable data, snapshots, replay, diagnostics,
-  MCP and crash reports. Discard them on all exit paths. Browser SSO may
-  persist independently. Explain this on shared machines.
-- Defer remembered login, nonlocal browser sessions, SSH and terminal login.
-  A loopback callback on another machine cannot reach the client. Evaluate
-  [device authorization](https://www.rfc-editor.org/rfc/rfc8628.html) only
-  for providers that support it and after reviewing phishing risks.
-
-## Delivery and acceptance
-
-1. **Contract and mock game.** Write fixtures for capability, challenge,
-   denial, expiry, redemption and cancellation. Prove that absent support,
-   plain Telnet and unrelated GMCP messages preserve existing behavior.
-2. **Local prototype.** Use a mock issuer, exchange service and two simultaneous
-   TLS game sessions. Test wrong issuer, audience, nonce, state and signature,
-   expired codes, duplicate callbacks, exchanged tickets on the wrong session,
-   second redemption, browser cancellation, disconnection and late completion.
-3. **Privacy gate.** Use unique synthetic markers for every secret. Split
-   frames across reads and test malformed messages. Check Lua events, GMCP
-   tables, console and history, logs, recordings, exported profiles, MCP,
-   portable folders and debug output for those markers on success and failure.
-4. **Opt-in pilot.** Register the real client with the operator. Test Windows
-   browser launch, account linking, character selection, cancellation, logout,
-   reconnect and two profiles in parallel. Enable only the tested endpoint
-   after operator approval. Roll back by disabling the capability and retaining
-   normal login.
+OpenID Connect (OIDC) lets a player sign in to a game through an identity provider, in
+the browser. We want to offer this to games. Passwords, SSH keys and
+[passkeys](passkey.md) stay.
 
 ## What exists now
 
-A local test has run this flow with a test provider and a stand-in game. No
-game offers it yet, and no build of M\*st shows the action.
+- M\*st has the client side, behind `--oidc FILE` in a terminal. It is there for game
+  operators who want to test.
+- It is tested only against a test provider and a stand-in game on one computer, never
+  with a real provider.
+- No game offers it. The connection page does not show it.
 
-M*st reserves Mist.OIDC and its submodules. Incoming frames bypass Lua
-decoding and events, and sendGMCP rejects those names. Only run trusted
-scripts, since raw socket access remains available through sendSocket.
-The browser privacy test in ui/login-privacy-test.mjs checks synthetic
-login data against history, transcripts and replays.
+If you run a game and want to try it, read the exchange below and the
+[open questions](#questions-for-an-operator).
 
-Passkey support depends on the identity provider and the credential's
-[WebAuthn relying party ID](https://www.w3.org/TR/webauthn-3/#rp-id). A
-provider cannot import passkeys made for another site.
+## The file
 
-Tsunami's [passkey sign-in](passkey.md) works today and does not use OpenID
-Connect.
+    mist-client game.example 4000 --tls --oidc game.json
+
+`game.json` describes the game and its provider:
+
+    {"host": "game.example", "port": 4000,
+     "issuer": "https://id.example", "client_id": "mist",
+     "scopes": ["game.login"], "resource": "https://game.example/",
+     "exchange": "https://game.example/exchange"}
+
+| Field | Meaning |
+|---|---|
+| `host`, `port` | The game. They must be the same as in the command. |
+| `issuer` | The identity provider. M\*st reads its settings through OIDC discovery. |
+| `client_id` | The name under which the provider knows M\*st. There is no client secret. |
+| `scopes` | What M\*st asks for. It always adds `openid`, and refuses `offline_access`. |
+| `resource` | Optional. The service the access token is for ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)). |
+| `exchange` | The game's address that turns an access token into a ticket. |
+
+All addresses use `https`. A file with another field, or larger than 16 KB, is refused. The
+file holds no secret. The player chooses it: the game, a script or an imported profile
+cannot change where M\*st sends a token.
+
+The file does decide that. A bad file can name another game's provider and scopes with its
+own `exchange`, and get a login for that other game. Only use a file from someone you
+trust with every game at that provider.
+
+`--oidc` needs `--tls`. It does not work with `--ssh`, `--proxy`, `--replay`,
+`--saved-login`, `--passkey` or `--tsunami-passkey`. For a test provider with its own
+certificate, `--tls-ca` applies to the game and to these addresses.
+
+## The exchange
+
+The messages on the game connection are GMCP (Telnet option 201). `HEX64` is 64 characters
+of 0-9 and a-f.
+
+1. M\*st connects to the game over TLS. The game offers GMCP and M\*st accepts. It answers
+   nothing else during the sign-in.
+2. Within 15 seconds the game sends a new random value for this connection:
+
+       Mist.OIDC.Challenge {"version":1,"challenge":HEX64}
+
+3. M\*st opens the browser at the provider, with the authorization code flow, S256 PKCE,
+   a state and a nonce. The browser returns to `http://127.0.0.1:PORT/callback`, where
+   the port is a different one each time. The answer must name the provider with `iss`.
+   Without that, a hostile provider could send the player on to another game's provider
+   and get a login for that game. M\*st then checks the ID token fully. It must be signed
+   with RSA (`RS` or `PS`), ECDSA (`ES256`, `ES384`) or Ed25519, and be for M\*st alone.
+4. M\*st sends the access token and the challenge to the game's `exchange` address:
+
+       POST https://game.example/exchange
+       Authorization: Bearer ACCESS_TOKEN
+
+       {"challenge":HEX64}
+
+   The answer is 200 with `{"ticket":HEX64}`. M\*st follows no redirects.
+5. M\*st sends the ticket on the same game connection:
+
+       Mist.OIDC.Ticket {"ticket":HEX64}
+
+6. Within 15 seconds the game answers `Mist.OIDC.Accepted {}` or `Mist.OIDC.Refused {}`.
+
+Only after `Accepted` do scripts, the console and a recording start. They then get
+everything else the game sent during the sign-in, in order. A second challenge or a
+malformed message ends the attempt. The whole attempt takes at most 100 seconds.
+
+After a disconnect only the player can sign in again, with **Alt+R** or `/reconnect`.
+Scripts and `--reconnect` never open the browser.
+
+## What the game must check
+
+- The access token: its issuer, signature, expiry, scope, and that it was issued for this
+  game. A token for another service must not work.
+- The challenge: it belongs to a connection that is still open and waiting.
+- The ticket: random, valid once, for one account and only on the connection of its
+  challenge. 30 seconds is long enough.
+- The account: link it to the provider's issuer and subject together. Never link by email
+  address or display name.
+
+End the challenge and the ticket when the connection closes. An ID token has no place in
+this exchange, and M\*st does not send it.
+
+## Secrets
+
+The code, tokens, verifier, challenge and ticket stay in M\*st's memory for one attempt.
+The browser gets the state and nonce, and its address and history can show those and the
+code. The code is of no use without the verifier.
+
+None of these reach recordings, M\*st's history, logs, Lua or MCP. `sendGMCP` refuses the
+`Mist.OIDC` names. Scripts can still write to the connection with `sendSocket`, so only
+run scripts you trust.
+
+On Linux and macOS other users of the same computer can see the address that M\*st opens
+while the browser starts. Someone who has it while you sign in could sign you in to their
+account instead of yours. They cannot get into your account with it.
+
+The browser may stay signed in at the provider. On a shared computer, sign out there too.
+
+## Questions for an operator
+
+1. Which provider will the game trust? It must allow a client without a secret, and a
+   return address on `127.0.0.1` with any port
+   ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html)). Testing needs accounts that
+   can be thrown away.
+2. Can the provider issue access tokens for this game only, with a scope for logging in
+   and nothing more?
+3. Can the game run the `exchange` address and tie a ticket to an open connection?
+4. How does a player link an existing account, recover it and unlink it? Linking needs
+   proof that the player controls the account.
+5. Does the provider name itself in the browser's answer, with `iss`
+   ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207.html))? M\*st refuses an answer
+   without it. Most providers that do so list
+   `authorization_response_iss_parameter_supported` in their settings.
+6. How does the player choose a character? We suggest the game's own menu, after the
+   sign-in.
+
+A provider cannot use passkeys that were made for another site. Each belongs to a domain,
+its [relying party ID](https://www.w3.org/TR/webauthn-3/#rp-id).
+
+## Steps still open
+
+1. Find a game that wants this, and answer the questions with its operator.
+2. Test with its provider and test accounts, on Windows and Linux: linking, cancelling,
+   refusal, signing out, reconnecting and two profiles at once.
+3. Decide how M\*st gets the settings of an approved game, so that a player needs no file
+   and nobody can hand them a bad one.
+4. Show it on the connection page, for approved games only.
+
+Sign-in on another computer, for example over SSH, is not planned for now: the browser
+cannot return to M\*st there. [Device authorization](https://www.rfc-editor.org/rfc/rfc8628.html)
+could be a way, if a provider supports it.

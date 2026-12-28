@@ -62,24 +62,28 @@ try {
     await check("other.example",23,"tcp");
     await mode("tls");
     await check("other.example",443,"tls");
-    // A browser sign-in needs exactly this gateway, typed by the player.
+    // The browser signs in over TLS only. One known address needs no sign-in site.
     const browserSignIn=()=>page.evaluate(()=>{
       const option=document.querySelector("#sign-in option[value=browser]");
       return !!option && !option.hidden && !option.disabled;
     });
+    assert.equal(await browserSignIn(),true);
+    await mode("tcp");
     assert.equal(await browserSignIn(),false);
+    await mode("tls");
     await page.fill("#host","tsunami.thebigwave.net");
     await check("tsunami.thebigwave.net",443,"tls");
-    assert.equal(await browserSignIn(),false);
     await page.fill("#port","8023");
     assert.ok(await page.isHidden("#pick-browser"));
     await page.selectOption("#sign-in","browser");
     assert.ok(await page.isVisible("#pick-browser"));
+    assert.ok(await page.isHidden("#passkey-site"));
+    assert.match(await page.innerText("#passkey-opens"),/^Opens client\.thebigwave\.net /);
     if(width===420) await page.check("#pick-browser");
     await page.fill("#port","8024");
-    assert.equal(await page.inputValue("#sign-in"),"typed");
+    assert.ok(await page.isVisible("#passkey-site"));
     await page.fill("#port","8023");
-    await page.selectOption("#sign-in","browser");
+    assert.ok(await page.isHidden("#passkey-site"));
     assert.ok(await page.evaluate(()=>document.querySelector("#tab-map").hidden));
     assert.deepEqual(await page.evaluate(()=>window.calls),[]);
     await page.click("#connect");
@@ -88,6 +92,8 @@ try {
     assert.deepEqual(await page.evaluate(()=>window.calls.map(c=>[c.new?.sign_in??null,c.pickBrowser??null])),
       [["browser",null],[null,width===420]]);
     await page.waitForFunction(()=>!document.querySelector("#tab-map").hidden);
+    assert.ok(await page.evaluate(()=>window.calls.every(c=>!("passkey_site" in (c.new??c.profile)))));
+    assert.equal(await page.innerText("#status"),"Complete sign-in at client.thebigwave.net in your browser.");
     assert.equal(await page.locator("#list button").count(),1);
     assert.equal(await page.locator("#empty").isVisible(),false);
     await check("tsunami.thebigwave.net",8023,"tls");

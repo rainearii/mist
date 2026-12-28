@@ -1893,6 +1893,20 @@ var Widgets;
         layoutPanels();
     }
     Widgets.recallDocks = recallDocks;
+    // Off while the layout belongs to another page, which has other dock sizes.
+    let reporting = true;
+    function reportSizes(on) {
+        if (on === reporting)
+            return;
+        reporting = on;
+        if (!on)
+            return;
+        for (const { panel } of views.values())
+            if (panel)
+                panel.reported = undefined;
+        layoutPanels();
+    }
+    Widgets.reportSizes = reportSizes;
     function layoutPanels() {
         const width = workspace.clientWidth, height = workspace.clientHeight;
         if (!width || !height)
@@ -1917,7 +1931,7 @@ var Widgets;
             Object.assign(node.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
             if (panel.pendingDock && panel.pendingDock.until > performance.now())
                 return;
-            if (item.dock !== "floating" && h > barHeight && w > 0 &&
+            if (reporting && item.dock !== "floating" && h > barHeight && w > 0 &&
                 (w !== item.size[0] || h - barHeight !== item.size[1])) {
                 reportWindow(panel, item.dock, [x, y], [w, h - barHeight]);
             }

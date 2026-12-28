@@ -11,6 +11,7 @@ mod own_windows;
 mod text_menu;
 use std::{
     env,
+    ffi::OsString,
     io::{self, BufRead, BufReader, Read, Write},
     net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
@@ -130,7 +131,7 @@ fn read_startup(
         if let Some(message) = line.strip_prefix("mist-client: ") {
             use failure::*;
             if let Some(reason) = [
-                NETWORK, TLS, SOCKET, LOCAL, PENDING, OPEN, PICK, CALLBACK, GAME, EXPIRED,
+                NETWORK, TLS, SOCKET, LOCAL, PENDING, OPEN, PICK, CALLBACK, SITE, GAME, EXPIRED,
             ]
             .into_iter()
             .find(|s| *s == message)
@@ -376,6 +377,11 @@ fn webview_directory(root: Option<&Path>, role: &str) -> io::Result<Option<PathB
     Ok(Some(path))
 }
 
+/// Tells whether the client opens the player's browser before the game starts.
+fn browser_sign_in(args: &[OsString]) -> bool {
+    args.iter().any(|arg| arg == "--passkey" || arg == "--tsunami-passkey")
+}
+
 fn run() -> io::Result<i32> {
     let mut client = background_command(client_path()?);
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -412,7 +418,7 @@ fn run() -> io::Result<i32> {
     // straight away.
     let has = |flag: &str| args.iter().any(|arg| arg == flag);
     let asked = has("--tls") && env::var_os("MUD_PROFILE_PIPE").is_some();
-    let early = !(asked || has("--ssh") || has("--tsunami-passkey"));
+    let early = !(asked || has("--ssh") || browser_sign_in(&args));
     debug("Starting game host");
     let mut child = client.stderr(Stdio::piped()).spawn()?;
     let mut stderr = BufReader::new(child.stderr.take().unwrap());
@@ -524,8 +530,8 @@ fn run() -> io::Result<i32> {
                     let code = exit_code(&game.child);
                     #[cfg(windows)]
                     if code != 0 && !closed.load(Ordering::Acquire) {
-                        if args.iter().any(|arg| arg == "--tsunami-passkey") {
-                            report_error("Tsunami browser sign-in did not finish. Choose Connect to try again, or choose another way to sign in.");
+                        if browser_sign_in(&args) {
+                            report_error("Browser sign-in did not finish. Choose Connect to try again, or choose another way to sign in.");
                         } else {
                             report_error("The game client stopped before opening the console. Check your connection, files and profile settings. Use mist-client.exe from a terminal for details.");
                         }
@@ -676,6 +682,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_passkey_flags_sign_in_through_the_browser() {
+        let found = |args: &[&str]| browser_sign_in(&args.iter().map(OsString::from).collect::<Vec<_>>());
+        assert!(found(&[
+            "game.example",
+            "4000",
+            "--tls",
+            "--passkey",
+            "https://play.example/"
+        ]));
+        assert!(found(&["game.example", "4000", "--tls", "--tsunami-passkey"]));
+        assert!(!found(&["game.example", "4000", "--tls", "--saved-login"]));
+    }
 
     #[cfg(windows)]
     #[test]

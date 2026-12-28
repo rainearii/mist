@@ -10,11 +10,14 @@ mod labels;
 mod link;
 mod links;
 mod logs;
+mod look;
 mod packages;
 mod picker;
 mod presets;
 mod proxy;
 mod relay;
+#[path = "../../crates/mud-client/src/theme.rs"]
+mod shared_theme;
 mod sign_in;
 mod snapshots;
 mod start;
@@ -25,6 +28,7 @@ mod tab_model;
 mod tab_process;
 mod tab_views;
 mod tabs;
+mod theme;
 mod updates;
 #[cfg(any(windows, test))]
 #[path = "../../crates/mud-client/src/windows_profile.rs"]
@@ -161,6 +165,9 @@ struct Profile {
     script: Option<startup::Script>,
     #[serde(default, skip_serializing_if = "sign_in::SignIn::is_typed")]
     sign_in: sign_in::SignIn,
+    /// Where the browser signs in, for a game that is not built in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    passkey_site: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     proxy: Option<proxy::Proxy>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -197,6 +204,7 @@ impl Profile {
             lua_compat: false,
             script: None,
             sign_in: Default::default(),
+            passkey_site: String::new(),
             // Without it the copy would connect directly.
             proxy: self.proxy.clone(),
             open_at_start: false,
@@ -231,6 +239,7 @@ impl Profile {
         profile.lua_compat = false;
         profile.script = None;
         profile.sign_in = Default::default();
+        profile.passkey_site.clear();
         profile.proxy = None;
         profile.open_at_start = false;
         profile
@@ -250,7 +259,7 @@ impl Profile {
 
     fn live_args(&self, record: Option<&str>) -> Result<Vec<String>> {
         let mut args = self.args()?;
-        args.extend(sign_in::live_arg(self)?.map(String::from));
+        args.extend(sign_in::live_args(self)?);
         if let Some(proxy) = &self.proxy {
             args.extend(proxy.args()?);
         }
@@ -544,6 +553,8 @@ impl Launcher {
         let mut identities = self.settings("ssh-identities.json")?;
         let mut sign_ins = self.settings("sign-in.json")?;
         let mut proxies = self.settings("proxies.json")?;
+        // A damaged file only means that the player chooses the site again.
+        let mut sites = self.settings("passkey-sites.json").unwrap_or_default();
         // A damaged list only means that nothing opens by itself.
         let mut opened = self.settings("open-at-start.json").unwrap_or_default();
         for profile in &mut profiles {
@@ -555,6 +566,7 @@ impl Launcher {
                     saved.script = None;
                     saved.identity.clear();
                     saved.sign_in = Default::default();
+                    saved.passkey_site.clear();
                     saved.proxy = None;
                     saved.open_at_start = false;
                     *profile = saved;
@@ -568,6 +580,15 @@ impl Launcher {
             if let Some(saved) = sign_ins.remove(&profile.name) {
                 if saved.connection() == profile.connection() {
                     profile.sign_in = saved.sign_in;
+                }
+            }
+            if let Some(saved) = sites.remove(&profile.name) {
+                // An older launcher may have chosen another way to sign in since, or
+                // another server. Its other edits do not matter to the site.
+                let server = |p: &Profile| (p.host.clone(), p.port, p.transport, p.encoding.clone());
+                if profile.sign_in.is_typed() && server(&saved) == server(profile) {
+                    profile.sign_in = saved.sign_in;
+                    profile.passkey_site = saved.passkey_site;
                 }
             }
             // Matched by name alone. A game must not lose its proxy and then
@@ -598,15 +619,6 @@ impl Launcher {
             }
         }
         Ok(settings)
-    }
-
-    // Only the selected, saved profile may supply an image. Do not expose
-    // arbitrary filesystem paths to the launcher webview.
-    fn icon(&self, name: &str) -> Option<Vec<u8>> {
-        let profile = self.read().ok()?.into_iter().find(|p| p.name == name)?;
-        self.expand_profile(profile).ok()?.args().ok()?;
-        let bytes = self.profile_file(name, "icon.png", icons::MAX_LABEL_PNG_BYTES as u64)?;
-        icons::valid_icon_png(&bytes).then_some(bytes)
     }
 
     /// Games open as tabs unless their own preferences say otherwise. A missing
@@ -658,7 +670,20 @@ impl Launcher {
 
     fn save(&self, old: Option<Profile>, new: Option<Profile>, mode: SaveMode) -> Result<Vec<Profile>> {
         let removing = new.is_none();
+        let names = old
+            .as_ref()
+            .zip(new.as_ref())
+            .map(|(old, new)| (old.name.clone(), new.name.clone()));
+        let forgotten = old.as_ref().filter(|_| removing).map(|old| old.name.clone());
         let result = self.persist_profiles(old, new, mode);
+        // The change itself is saved, so this must not report that it failed.
+        if result.is_ok() && names.is_some_and(|(old, new)| self.look_renamed(&old, &new).is_err()) {
+            crate::debug("Could not move the picture and colour of a renamed connection");
+        }
+        if let Some(name) = forgotten.filter(|_| result.is_ok()) {
+            // Most forgotten connections have no folder.
+            let _ = self.look_forgotten(&name);
+        }
         crate::debug(match (removing, result.is_ok()) {
             (false, true) => "Connection saved",
             (false, false) => "Could not save connection",
@@ -668,10 +693,11 @@ impl Launcher {
         result
     }
 
-    fn persist_profiles(&self, old: Option<Profile>, new: Option<Profile>, mode: SaveMode) -> Result<Vec<Profile>> {
-        if let Some(p) = &new {
+    fn persist_profiles(&self, old: Option<Profile>, mut new: Option<Profile>, mode: SaveMode) -> Result<Vec<Profile>> {
+        if let Some(p) = &mut new {
             self.expand_profile(p.clone())?.args()?;
-            sign_in::live_arg(p)?;
+            sign_in::live_args(p)?;
+            sign_in::settle_site(p)?;
             if let Some(proxy) = &p.proxy {
                 proxy.args()?;
             }
@@ -731,6 +757,7 @@ impl Launcher {
         // Older launchers reject new fields even in the settings sidecars.
         let mut identities = Vec::new();
         let mut sign_ins = Vec::new();
+        let mut sites = Vec::new();
         let mut proxies = Vec::new();
         let mut opened = Vec::new();
         for profile in &profiles {
@@ -748,7 +775,14 @@ impl Launcher {
                     ..plain.clone()
                 });
             }
-            if !profile.sign_in.is_typed() {
+            // Older launchers know the browser sign-in only for one game. They show this one as typed.
+            if !profile.passkey_site.is_empty() {
+                sites.push(Profile {
+                    sign_in: profile.sign_in,
+                    passkey_site: profile.passkey_site.clone(),
+                    ..plain.clone()
+                });
+            } else if !profile.sign_in.is_typed() {
                 sign_ins.push(Profile {
                     sign_in: profile.sign_in,
                     ..plain.clone()
@@ -771,6 +805,7 @@ impl Launcher {
                 lua_compat: false,
                 script: None,
                 sign_in: Default::default(),
+                passkey_site: String::new(),
                 proxy: None,
                 open_at_start: false,
                 ..profile.clone()
@@ -804,6 +839,7 @@ impl Launcher {
             ("lua-compatibility.json", compat),
             ("ssh-identities.json", identities),
             ("sign-in.json", sign_ins),
+            ("passkey-sites.json", sites),
             ("proxies.json", proxies),
             ("open-at-start.json", opened),
         ] {
@@ -826,12 +862,6 @@ impl Launcher {
         }
         Ok(stored)
     }
-}
-
-/// The icon image of a profile, or an empty reply when it has none.
-#[tauri::command]
-async fn profile_icon(state: State<'_, Launcher>, name: String) -> Result<tauri::ipc::Response> {
-    Ok(tauri::ipc::Response::new(state.icon(&name).unwrap_or_default()))
 }
 
 /// Checks, installs or rolls back portable releases. See `updates::perform`.
@@ -879,25 +909,6 @@ fn sessions(state: State<Launcher>) -> BTreeMap<String, Option<bool>> {
     state.sessions.lock().unwrap().clone()
 }
 
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum LauncherTheme {
-    #[default]
-    Auto,
-    Light,
-    Dark,
-}
-
-impl LauncherTheme {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Light => "light",
-            Self::Dark => "dark",
-        }
-    }
-}
-
 const MAX_DISPLAY_BYTES: u64 = 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -909,7 +920,6 @@ struct LaunchArgs {
     snapshot: Option<snapshots::Selection>,
     safe: Option<bool>,
     pick_browser: Option<bool>,
-    theme: Option<LauncherTheme>,
 }
 
 /// Starts a profile in a window or a tab. A profile that is already running is refused.
@@ -940,7 +950,6 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
         snapshot,
         safe,
         pick_browser,
-        theme,
     } = args;
     let name = profile.name.clone();
     // Host keys, passphrases and certificates are questions for this window.
@@ -953,7 +962,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
         env::current_exe()
     };
     let mut cmd = crate::background_command(exe.map_err(|e| e.to_string())?);
-    cmd.env("MIST_UI_THEME", theme.unwrap_or_default().name());
+    state.send_theme(&mut cmd);
     // Preserve the external debug pipe across the second desktop process.
     cmd.stderr(Stdio::inherit());
     let safe = safe.unwrap_or(false);
@@ -1038,7 +1047,7 @@ enum CommandTarget {
 fn command_target(label: &str, command: &str) -> CommandTarget {
     match label {
         "launcher" => CommandTarget::Launcher,
-        _ if label.starts_with("strip-") && command == "profile_tabs" => CommandTarget::Strip,
+        _ if label.starts_with("strip-") && matches!(command, "profile_tabs" | "theme") => CommandTarget::Strip,
         _ => CommandTarget::Reject,
     }
 }
@@ -1065,7 +1074,9 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
         .invoke_handler(move |invoke| {
             let label = invoke.message.webview_ref().label();
             match command_target(label, invoke.message.command()) {
-                CommandTarget::Strip => return route(tauri::generate_handler![tabs::profile_tabs], invoke),
+                CommandTarget::Strip => {
+                    return route(tauri::generate_handler![tabs::profile_tabs, theme::theme], invoke)
+                }
                 CommandTarget::Reject => {
                     invoke.resolver.reject("Unavailable in a game view");
                     return true;
@@ -1098,7 +1109,12 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                     portable_data,
                     portable_updates,
                     profiles,
-                    profile_icon,
+                    look::profile_icon,
+                    look::profile_colour,
+                    look::profile_background,
+                    look::set_profile_icon,
+                    look::set_profile_colour,
+                    look::set_profile_background,
                     update_profile,
                     duplicate_profile,
                     logs::transcripts,
@@ -1109,6 +1125,8 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                     connect,
                     sessions,
                     requested_profile,
+                    theme::theme,
+                    theme::set_theme,
                     start::started,
                     links::telnet_links,
                     console::debug_console
@@ -1191,6 +1209,11 @@ mod tests {
             "portable_updates",
             "profiles",
             "profile_icon",
+            "profile_colour",
+            "set_profile_icon",
+            "set_profile_colour",
+            "profile_background",
+            "set_profile_background",
             "update_profile",
             "duplicate_profile",
             "transcripts",
@@ -1212,6 +1235,8 @@ mod tests {
         assert_eq!(command_target("game-1", "profile_tabs"), CommandTarget::Reject);
         assert_eq!(command_target("own:game-1:0", "profile_tabs"), CommandTarget::Reject);
         assert_eq!(command_target("strip-1", "profile_tabs"), CommandTarget::Strip);
+        assert_eq!(command_target("strip-1", "theme"), CommandTarget::Strip);
+        assert_eq!(command_target("strip-1", "set_theme"), CommandTarget::Reject);
     }
 
     #[test]
@@ -1248,24 +1273,14 @@ mod tests {
 
     #[test]
     fn launch_args_keep_flat_camel_case_fields() {
-        let body = serde_json::json!({"profile":example(), "pickBrowser":true, "theme":"dark", "safe":true});
+        let body = serde_json::json!({"profile":example(), "pickBrowser":true, "safe":true});
         let args = LaunchArgs::deserialize(&body).unwrap();
         assert_eq!(args.pick_browser, Some(true));
         assert_eq!(args.safe, Some(true));
-        assert_eq!(args.theme.unwrap().name(), "dark");
         assert!(args.replay.is_none());
         assert!(LaunchArgs::deserialize(&serde_json::json!({"profile":example(), "safe":1})).is_err());
     }
 
-    #[test]
-    fn only_known_launcher_themes_are_forwarded() {
-        assert_eq!(LauncherTheme::default().name(), "auto");
-        for theme in ["auto", "light", "dark"] {
-            let selected = serde_json::from_value::<LauncherTheme>(theme.into()).unwrap();
-            assert_eq!(selected.name(), theme);
-        }
-        assert!(serde_json::from_str::<LauncherTheme>(r#""custom""#).is_err());
-    }
     #[cfg(windows)]
     #[test]
     fn windows_prevents_profile_aliases() {
@@ -1305,6 +1320,7 @@ mod tests {
             lua_compat: false,
             script: None,
             sign_in: Default::default(),
+            passkey_site: String::new(),
             proxy: None,
             open_at_start: false,
             wrap_width: None,
@@ -1532,37 +1548,6 @@ mod tests {
         assert!(launcher.change(None, Some(p.clone())).is_err());
         p.history = tmp.path().join("local.json").to_str().unwrap().into();
         assert_eq!(launcher.change(None, Some(p.clone())).unwrap(), [p]);
-    }
-
-    #[test]
-    fn profile_icon_requires_saved_profile_and_valid_local_png() {
-        let root = tempfile::tempdir().unwrap();
-        let launcher = Launcher {
-            directory: root.path().to_owned(),
-            portable: false,
-            sessions: Mutex::default(),
-            start: Mutex::default(),
-        };
-        let profile = example();
-        let name = profile.name.clone();
-        let home = root.path().join("profiles").join(&name);
-        fs::create_dir_all(&home).unwrap();
-        let path = home.join("icon.png");
-        let image = include_bytes!("../icons/icon.png");
-        fs::write(&path, image).unwrap();
-        assert!(launcher.icon(&name).is_none());
-        launcher.change(None, Some(profile)).unwrap();
-        assert_eq!(launcher.icon(&name).unwrap(), image);
-        fs::write(&path, b"bad png").unwrap();
-        assert!(launcher.icon(&name).is_none());
-        #[cfg(unix)]
-        {
-            let target = root.path().join("external.png");
-            fs::write(&target, image).unwrap();
-            fs::remove_file(&path).unwrap();
-            std::os::unix::fs::symlink(&target, path).unwrap();
-            assert!(launcher.icon(&name).is_none());
-        }
     }
 
     #[test]

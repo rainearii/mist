@@ -309,6 +309,7 @@ pub fn publish_with_startup(
     }
     snapshot["viewAreas"] = json!(roomview::view_areas(session));
     snapshot["ownWindows"] = json!(windows.own_windows());
+    snapshot["windowSize"] = json!(windows.main_window_size);
     if let Some(can_dial) = startup_can_dial {
         snapshot["startupIdle"] = json!({"canDial":can_dial});
     }

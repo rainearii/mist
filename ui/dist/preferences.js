@@ -312,7 +312,9 @@ var Preferences;
         inputForeground: "#192934", inputBackground: "#ffffff", inputCaret: "#192934" };
     const mode = control("theme");
     const inherited = mode.options[0];
-    inherited.hidden = initialMode === "auto";
+    inherited.hidden = !!sharedMode || initialMode === "auto";
+    byId("theme-shared").hidden = !sharedMode;
+    const played = (settings) => sharedMode ?? settings?.theme ?? initialMode;
     function draftLight() {
         return resolveTheme((mode.value || initialMode)) === "light";
     }
@@ -570,7 +572,7 @@ var Preferences;
     }
     byId("irc-options").addEventListener("input", validateIrc);
     function open(settings) {
-        mode.value = settings.theme ?? (initialMode === "auto" ? "auto" : "");
+        mode.value = sharedMode ?? settings.theme ?? (initialMode === "auto" ? "auto" : "");
         control("menuLanguage").value = settings.menuLanguage ?? "en";
         const irc = settings.irc ?? { host: "irc.libera.chat", nick: "", tls: true, port: 6697, channels: [] };
         control("ircHost").value = irc.host;
@@ -617,8 +619,10 @@ var Preferences;
     function read(before) {
         const settings = { ...before };
         // Saving unrelated controls must not pin the launcher's inherited mode.
-        settings.theme = !mode.value || (mode.value === "auto" && initialMode === "auto" && !before.theme)
-            ? null : mode.value;
+        // The shared mode is saved on its own and leaves the profile's old one alone.
+        if (!sharedMode)
+            settings.theme = !mode.value || (mode.value === "auto" && initialMode === "auto" && !before.theme)
+                ? null : mode.value;
         settings.menuLanguage = control("menuLanguage").value;
         settings.irc = readIrc();
         settings.menuKeys = Object.fromEntries(Array.from(keyChoices, ([id, select]) => [id, select.value]));
@@ -653,19 +657,52 @@ var Preferences;
     Preferences.read = read;
     let applied = "";
     let live;
-    systemTheme.addEventListener("change", () => {
+    function repaint() {
         if (live) {
             apply(live);
             applyConsoleColors(live);
         }
         else
-            document.documentElement.dataset.theme = resolveTheme(initialMode);
+            document.documentElement.dataset.theme = resolveTheme(played());
         if (dialog.open)
             refreshDefaults();
-    });
+    }
+    systemTheme.addEventListener("change", repaint);
+    let saves = 0;
+    /** Counts the saves, so that a reply from before one is not taken for a change. */
+    function themeSaves() { return saves; }
+    Preferences.themeSaves = themeSaves;
+    /** Follows a change made in the connection manager or another game. */
+    function follow(theme, since) {
+        if (!sharedMode || since !== saves || theme === sharedMode || theme !== "auto" && theme !== "light" && theme !== "dark")
+            return;
+        // An unsaved choice in the open dialog stays.
+        if (mode.value === sharedMode) {
+            mode.value = theme;
+            rebase(mode);
+        }
+        sharedMode = theme;
+        repaint();
+    }
+    Preferences.follow = follow;
+    /** Saves the chosen mode for the connection manager and all games. */
+    async function saveTheme(auth) {
+        const theme = mode.value;
+        if (!sharedMode || theme === sharedMode)
+            return;
+        const result = await fetch("/theme", { method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify(theme), signal: AbortSignal.timeout(6000) });
+        if (!result.ok)
+            throw Error();
+        saves++;
+        sharedMode = theme;
+        rebase(mode);
+        repaint();
+    }
+    Preferences.saveTheme = saveTheme;
     function apply(settings) {
         live = settings;
-        const theme = resolveTheme(settings.theme ?? initialMode);
+        const theme = resolveTheme(played(settings));
         const stamp = theme + JSON.stringify(settings);
         if (stamp === applied)
             return;
@@ -742,6 +779,11 @@ var Preferences;
                 count++;
         }
         review.textContent = MenuLanguage.text("Changes") + " (" + count + ")";
+    }
+    function rebase(field) {
+        if (baseline.has(field))
+            baseline.set(field, fieldValue(field));
+        updateChanges();
     }
     // Keep the current groups mounted while editing, even when the last
     // change in a group is reverted. Refilter on explicit navigation only.

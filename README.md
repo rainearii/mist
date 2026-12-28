@@ -15,14 +15,16 @@ pronounced **Mist** and combines M\* with the last two letters of Rust.
 ## Download
 
 [Releases](https://github.com/rainearii/mist/releases) has builds for 64-bit
-Windows and Linux.
+Windows, Linux and Android.
 
 - On **Windows**, run the file that ends in `-setup.exe`. It installs M\*st for you
   alone, adds it to the Start menu and needs no administrator rights.
 - On **Linux**, or on Windows without installing, unpack the archive to a folder you
   can write to and run `mist` (`mist.exe` on Windows).
+- On **Android**, open the `.apk` file and let Android install it. See
+  [M\*st for Android](mobile/android/README.md).
 
-Your games and settings stay in the `data` folder beside the program.
+On Windows and Linux, your games and settings stay in the `data` folder beside the program.
 
 - **Windows** needs the Microsoft Edge WebView2 Runtime, which most PCs already
   have. The programs are not code-signed, so Windows may show a warning the
@@ -33,11 +35,10 @@ Your games and settings stay in the `data` folder beside the program.
 - **macOS** and iPhone have no build yet.
 
 It also runs [inside a web browser](docs/browser.md) and
-[on Android](mobile/android/README.md). Both are new and less tested. The releases
-have no Android app yet, so you have to build it yourself.
+[on Android](mobile/android/README.md). Both are new and less tested.
 
-Compare the file's SHA-256 checksum with the one on the release page. The
-connection manager looks for a newer version when it opens, checks its signature
+Compare the file's SHA-256 checksum with the one on the release page. On
+Windows and Linux, the connection manager looks for a newer version when it opens, checks its signature
 and uses it at the next start.
 [Updates](docs/portable.md#updates-from-github) explains how to turn this off.
 
@@ -69,7 +70,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Playing in a terminal](docs/terminal.md) or in
   [a browser on your own computer](docs/local-browser.md)
 - [Coming from MUSHclient](docs/mushclient-world.md)
-- [Sign in to Tsunami with a passkey](docs/passkey.md)
+- [Sign in with a passkey](docs/passkey.md)
 - [Let an AI assistant read or test a live profile (MCP)](docs/mcp.md), off by default
 
 ## Packages and scripts
@@ -86,6 +87,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
 You can [host M\*st for your players](server/README.md) and
 [allow only your game](server/README.md#allow-only-your-game).
+Your players can [sign in with a passkey](docs/passkey-gateway.md) if your website uses them.
 You can also [ask to have your game listed](games/README.md).
 
 ## For developers
@@ -99,7 +101,7 @@ You can also [ask to have your game listed](games/README.md).
 
 Version 1.0 waits for a checked list of games to choose from.
 
-Two plans are not finished: [sign-in through a game's website](docs/oidc.md) and
+Two plans are not finished: [OpenID Connect sign-in](docs/oidc.md) and
 [Steam](docs/steam.md).
 
 ## Licence and credit

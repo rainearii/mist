@@ -2,13 +2,15 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 body { display: flex; flex-direction: column; }
 iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
 iframe[hidden] { display: none; }
-#games { color-scheme: light dark; flex: 1; overflow: auto; padding: 24px max(16px, 50% - 480px); background: light-dark(#f4f8fa, #0d141b); color: light-dark(#192934, #dfe9ef); font: 16px/1.5 system-ui, sans-serif; }
-#games h1 { margin: 0 0 16px; font-size: 28px; }
+#games, #desktop { color-scheme: light dark; flex: 1; overflow: auto; padding: 24px max(16px, 50% - 480px); background: light-dark(#f4f8fa, #0d141b); color: light-dark(#192934, #dfe9ef); font: 16px/1.5 system-ui, sans-serif; }
+#games h1, #desktop h1 { margin: 0 0 16px; font-size: 28px; }
 #games h2 { margin: 24px 0 8px; font-size: 20px; }
 #games ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 #games li a { display: block; padding: 10px 14px; border-radius: 6px; background: light-dark(#dfe9ef, #1c2935); color: inherit; text-decoration: none; }
 #games li a:hover, #games li a:focus-visible { background: light-dark(#c9dbe5, #2b3e4f); }
 #games small { display: block; opacity: 0.75; }
+#desktop { overflow-wrap: anywhere; }
+#desktop button { font: inherit; padding: 8px 20px; }
 #login-games, #games p a { color: inherit; }
 #licences { color-scheme: light dark; display: block; overflow: auto; background: light-dark(#f4f8fa, #0d141b); color: light-dark(#192934, #dfe9ef); }
 #licences pre { margin: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }

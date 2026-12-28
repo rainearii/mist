@@ -354,6 +354,7 @@ namespace MenuLanguage {
     ["Auto (follow system)",["Automático (según el sistema)","Automatisch (wie System)"]],
     ["Light",["Claro","Hell"]],
     ["Dark",["Oscuro","Dunkel"]],
+    ["The connection manager and your other games use this mode too.",["El gestor de conexiones y tus otros juegos también usan este modo.","Die Verbindungsverwaltung und deine anderen Spiele nutzen diesen Modus auch."]],
     ["Auto follows your system as it changes. Custom colors stay in place.",["El modo automático sigue los cambios del sistema y conserva los colores personalizados.","Der automatische Modus folgt dem System. Eigene Farben bleiben erhalten."]],
     ["Font family",["Familia tipográfica","Schriftart"]],
     ["Profile default",["Predeterminada del perfil","Profilstandard"]],

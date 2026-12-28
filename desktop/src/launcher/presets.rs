@@ -61,6 +61,7 @@ impl Preset {
             lua_compat: false,
             script: None,
             sign_in: Default::default(),
+            passkey_site: String::new(),
             proxy: None,
             open_at_start: false,
             history: String::new(),
@@ -241,6 +242,7 @@ mod tests {
             ("transport", serde_json::json!("http")),
             ("automation", serde_json::json!("script")),
             ("user", serde_json::json!("Alice")),
+            ("passkey_site", serde_json::json!("https://play.example/")),
         ] {
             let mut json = serde_json::to_value(endpoint()).unwrap();
             json[change.0] = change.1;

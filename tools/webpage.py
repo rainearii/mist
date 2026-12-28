@@ -21,15 +21,15 @@ def assemble(client: Path, output: Path) -> None:
         raise SystemExit("cannot read the console's file list")
     # page.js sends these to the client. Any it does not name would go to the web server.
     answered = {path for path in re.findall(r'\.route\(\s*"(/[^"]*)"', source)
-                if not path.startswith(("/launch/", "/test-"))}
+                if path != "/theme.js" and not path.startswith(("/launch/", "/test-"))}
     named = re.search(r"const local = new Set\((\[.*?\])\)", (ROOT / "web/page.js").read_text(), re.S)
     if not named or answered != set(re.findall(r'"([^"]+)"', named[1])):
         raise SystemExit("web/page.js must name the same addresses as the routes in bridge.rs")
     for path, file in routes:
-        if path not in ("/", "/theme.js"):
+        if path != "/":
             shutil.copyfile(ROOT / "crates/mud-client/src" / file, output / path[1:])
     dist = ROOT / "ui/dist"
-    (output / "theme.js").write_text("const launchTheme = 'auto';" + (dist / "theme.js").read_text())
+    (output / "theme.js").write_text("const launchTheme = 'auto', themeIsShared = false;" + (dist / "theme.js").read_text())
     page, boot = (dist / "index.html").read_text(), '<script src="/boot.js"></script>'
     if page.count(boot) != 1:
         raise SystemExit("cannot find where the page starts")
@@ -42,7 +42,7 @@ def assemble(client: Path, output: Path) -> None:
     # Relative, so the folder also works below another site's address.
     (output / "index.html").write_text(re.sub(r'\b(src|href)="/', r'\1="', page))
     (output / "boot.js").unlink()
-    for name in ("page.js", "play.css", "play.html", "play.js", "worker.js"):
+    for name in ("desktop.html", "desktop.js", "page.js", "passkey.js", "play.css", "play.html", "play.js", "worker.js"):
         shutil.copyfile(ROOT / "web" / name, output / name)
     # Whoever hosts the page names its games, here or with MIST_ONLY_GAME.
     (output / "games.json").write_text("[]\n")

@@ -23,6 +23,7 @@ The files are in `.mud-client` in your home folder, unless you started M\*st wit
 | File or folder | Contents |
 |---|---|
 | `connections.json` | your list of games |
+| `theme` | Light, Dark or Auto |
 | `profiles/NAME/` | everything that belongs to one game |
 | `profiles/NAME/mist-automation.json` | aliases, triggers, timers, keys and scripts |
 | `profiles/NAME/SavedVariables.lua` | saved [variables](variables.md) |

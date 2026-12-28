@@ -11,6 +11,7 @@ try {
       // One credential per profile, host, port and transport, as on Windows.
       const key = s => [s.name,s.host,s.port,s.transport].join("|");
       window.profiles = [{name:"Old",host:"old.example",port:443,transport:"tls",sign_in:"saved"},
+        {name:"Pass",host:"pass.example",port:4000,transport:"tls",sign_in:"browser",passkey_site:"https://play.example/"},
         {name:"Key",host:"ssh.example",port:22,transport:"ssh",user:"pilot"}];
       window.store = {"Old|old.example|443|tls":"Mira","Old|slow.example|443|tls":"Slow"};
       window.calls = [];
@@ -90,10 +91,11 @@ try {
     // A new Telnet game needs the warning ticked, and is saved before its password.
     await open(null);
     assert.equal(await page.inputValue("#sign-in"),"typed");
-    assert.deepEqual(await offered(),["typed","saved"]);
+    assert.deepEqual(await offered(),["typed","saved","browser"]);
     await page.fill("#name","New");
     await page.fill("#host","new.example");
     await page.selectOption("#transport","tcp");
+    assert.deepEqual(await offered(),["typed","saved"]);
     await page.selectOption("#sign-in","saved");
     await page.fill("#login-name","Mira");
     await page.fill("#login-password","secret words");
@@ -126,10 +128,58 @@ try {
     await page.evaluate(() => { window.supported = false; });
     await open(null);
     await page.waitForFunction(() => document.querySelector("#sign-in option[value=saved]").hidden);
-    assert.deepEqual(await offered(),["typed"]);
+    assert.deepEqual(await offered(),["typed","browser"]);
+
+    // Another game signs in at the site that the player typed, and the form names it.
+    await page.fill("#name","Web");
+    await page.fill("#host","web.example");
+    assert.ok(await page.isHidden("#passkey-site"));
+    await page.selectOption("#sign-in","browser");
+    await page.waitForSelector("#passkey-site:focus");
+    const site = page.getByLabel("Sign-in site"), opens = () => page.innerText("#passkey-opens");
+    assert.match(await opens(),/^The game’s website tells you this address/);
+    await page.click("#connect");
+    assert.deepEqual(await calls(),[]);
+    await site.fill("signin.web.example:8443/mist");
+    assert.match(await opens(),/^Opens signin\.web\.example:8443 in your browser .*M\*st cannot reconnect by itself this way\.$/);
+    assert.equal(await page.isVisible("#pick-browser"),false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.click("#connect");
+    await page.waitForFunction(() => window.calls.some(c => c[0] === "connect"));
+    made = await calls();
+    assert.deepEqual(names(made),["update_profile","connect"]);
+    assert.deepEqual([made[1][1].profile.sign_in,made[1][1].profile.passkey_site,made[1][1].pickBrowser],
+      ["browser","signin.web.example:8443/mist",false]);
+    assert.equal(await page.innerText("#status"),"Complete sign-in at signin.web.example:8443 in your browser.");
+
+    // A saved site stays with its server. Coming back restores it.
+    await open("Pass");
+    assert.deepEqual([await page.inputValue("#sign-in"),await site.inputValue()],["browser","https://play.example/"]);
+    for (const [id,other,own] of [["host","other.example","pass.example"],["port","4001","4000"]]) {
+      await page.fill("#" + id,other);
+      assert.equal(await site.inputValue(),"");
+      await page.click("#connect");
+      assert.deepEqual(await calls(),[]);
+      await page.fill("#" + id,own);
+      assert.equal(await site.inputValue(),"https://play.example/");
+    }
+    // The player's own new address is kept.
+    await site.fill("https://new.example/");
+    await page.fill("#host","other.example");
+    assert.equal(await site.inputValue(),"https://new.example/");
+    await open("Pass");
+    await page.selectOption("#transport","tcp");
+    assert.equal(await page.inputValue("#sign-in"),"typed");
+    assert.ok(await page.isHidden("#passkey-site"));
+    await page.selectOption("#transport","tls");
+    assert.equal(await page.inputValue("#sign-in"),"typed");
+    await page.click("#connect");
+    await page.waitForFunction(() => window.calls.some(c => c[0] === "connect"));
+    made = await calls();
+    assert.ok(!("passkey_site" in made[0][1].profile));
     await page.close();
   }
-  console.log("Saved login, Telnet consent, refused storage and sign-in choices passed");
+  console.log("Saved login, Telnet consent, refused storage, sign-in sites and choices passed");
 } finally {
   await browser.close();
 }

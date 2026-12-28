@@ -69,7 +69,7 @@
 <button type="button" role="tab" id="tab-connection" aria-controls="panel-connection" aria-selected="true">Connect to</button>
 <button type="button" role="tab" id="options" aria-controls="option-tabs" aria-selected="false" tabindex="-1">Options</button>
 </div>
-<label class="theme-picker"><span>Theme</span><select id="launcher-theme" aria-label="Launcher theme" title="Auto follows your system"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label class="theme-picker"><span>Theme</span><select id="launcher-theme" form="" aria-label="Theme" title="For this window and all your games. Auto follows your system"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 </div>
 <div id="option-tabs" class="tabs" role="tablist" aria-label="Profile settings" hidden>
 <button type="button" role="tab" id="tab-session" aria-controls="panel-session" aria-selected="false" tabindex="-1">Session</button>
@@ -99,7 +99,8 @@
 <button type="button" id="login-forget" hidden>Forget password</button>
 </div>
 <div id="browser-login" hidden>
-<p>Opens client.thebigwave.net in your browser to sign in, and again each time you reconnect. Automatic retries and map sync do not work this way yet.</p>
+<label id="passkey-site-row">Sign-in site<input id="passkey-site" maxlength="512" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://play.example" aria-describedby="passkey-opens"></label>
+<p id="passkey-opens"></p>
 <label class="check" id="pick-browser-row" hidden><input type="checkbox" id="pick-browser">Choose a browser for this sign-in</label>
 </div>
 <details id="advanced"><summary>Advanced connection settings</summary>
@@ -136,6 +137,27 @@
 </section>
 <section id="panel-session" role="tabpanel" aria-labelledby="tab-session" hidden>
 <p id="later-note" hidden>Scripts, map and replays appear here after you open this game once.</p>
+<fieldset id="look"><legend>Picture and colour</legend>
+<div class="row"><img id="look-picture" alt="" hidden>
+<button type="button" id="choose-picture">Choose picture…</button><button type="button" id="remove-picture" hidden>Remove picture</button>
+<input type="file" id="picture-file" form="" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" aria-label="Picture for this game" hidden></div>
+<div class="swatches" id="picture-layout" role="radiogroup" aria-label="Show the picture as" hidden>
+<label class="swatch"><input type="radio" name="picture-layout" form="" value="icon" checked>Icon</label>
+<label class="swatch"><input type="radio" name="picture-layout" form="" value="background">Background</label>
+</div>
+<div class="swatches" role="radiogroup" aria-label="Colour">
+<label class="swatch"><input type="radio" name="tile-colour" form="" value="" checked>Auto</label>
+<label class="swatch" data-colour="red" title="Red"><input type="radio" name="tile-colour" form="" value="red" aria-label="Red"></label>
+<label class="swatch" data-colour="orange" title="Orange"><input type="radio" name="tile-colour" form="" value="orange" aria-label="Orange"></label>
+<label class="swatch" data-colour="yellow" title="Yellow"><input type="radio" name="tile-colour" form="" value="yellow" aria-label="Yellow"></label>
+<label class="swatch" data-colour="green" title="Green"><input type="radio" name="tile-colour" form="" value="green" aria-label="Green"></label>
+<label class="swatch" data-colour="teal" title="Teal"><input type="radio" name="tile-colour" form="" value="teal" aria-label="Teal"></label>
+<label class="swatch" data-colour="blue" title="Blue"><input type="radio" name="tile-colour" form="" value="blue" aria-label="Blue"></label>
+<label class="swatch" data-colour="purple" title="Purple"><input type="radio" name="tile-colour" form="" value="purple" aria-label="Purple"></label>
+<label class="swatch" data-colour="grey" title="Grey"><input type="radio" name="tile-colour" form="" value="grey" aria-label="Grey"></label>
+</div>
+<p id="look-note">Changes show in the list at once.</p>
+</fieldset>
 <div class="row"><label>Character name (optional)<input id="character" autocomplete="off" maxlength="256"></label>
 <label>Server encoding<select id="encoding"><option value="">Default (UTF-8)</option></select></label></div>
 <label>Command history file (optional)<input id="history" placeholder="Absolute path to history.json"></label>

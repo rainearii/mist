@@ -44,6 +44,15 @@ try {
   await page.click("#save");
   assert.equal(await page.evaluate(()=>window.saved.identity),path);
   assert.equal(await page.inputValue("#auth"),"file");
+  const copied = String.raw`C:\Users\example\AppData\Roaming\keys\game key`;
+  await page.fill("#identity",`"${copied}"`);
+  await page.click("#save");
+  assert.equal(await page.evaluate(()=>window.saved.identity),copied);
+  await page.fill("#identity",`"${copied}.pub"`);
+  await page.click("#save");
+  assert.match(await page.innerText("#status"),/private key/);
+  await page.fill("#identity",path);
+  await page.click("#save");
   await page.click("#connect");
   assert.equal(await page.evaluate(()=>window.launch.identity),path);
   await page.click("#generate-key");

@@ -1,0 +1,11 @@
+Guards broken on purpose, one at a time, and the check that failed.
+
+test-desktop-client.mjs, 27-DEC-2026, in server/desktop.js unless it says otherwise:
+- a refused ticket answered with desktop.accepted: the client did not end
+- the game's text from before the login sent on: the client gave up the sign-in
+- GMCP from the client dropped: the game never got Core.Hello
+- crates/mud-client/src/passkey.rs takes a code from any site: another game's site got the code
+- web/desktop.js leaves out the site: the client stopped every sign-in
+
+test-desktop-passkey.mjs, 27-DEC-2026:
+- web/passkey.js without the check of the website's domain: one game's website could use another's passkey

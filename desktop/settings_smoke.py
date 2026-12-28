@@ -28,8 +28,8 @@ def check(binary, home):
             keyboard("search", "--sync", "--onlyvisible", "--name", "M[*]st", "windowfocus")
             wait_for(ready)
             save_opened(root, "Harbour", server.getsockname()[1])
-            # Character, encoding, history, Browse, reconnect, open at start, automatic logs.
-            panel("session", 7)
+            # Picture, colour, character, encoding, history, Browse, reconnect, open at start, automatic logs.
+            panel("session", 9)
             keyboard("key", "Return", "Tab", "Down", "Down", "Tab", "space")
             # Automation, Browse, Edit automation, Lua startup script.
             panel("scripts", 4)

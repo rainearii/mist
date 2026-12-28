@@ -108,7 +108,7 @@ pub(crate) async fn prepare(options: &mut Options) -> Result<()> {
             other => other?,
         };
         options.ssh_session.connected = Some(negotiate(socket, options, Prompts::Launcher).await?);
-    } else if options.tls && !options.passkey && (launcher || attended()) {
+    } else if options.tls && !options.signs_in_with_browser() && (launcher || attended()) {
         options.ssh_session.early = Some(first_tls(options, launcher).await?);
     } else {
         return Ok(());
@@ -336,7 +336,7 @@ fn roots(ca: Option<&Path>) -> Result<RootCertStore> {
 }
 
 /// Never accepts a certificate that a player trusted for one game.
-fn tls_config(ca: Option<&Path>) -> Result<ClientConfig> {
+pub(crate) fn tls_config(ca: Option<&Path>) -> Result<ClientConfig> {
     let config = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()?
         .with_root_certificates(roots(ca)?)
@@ -511,7 +511,9 @@ async fn authenticate(
                 }
                 key
             }
-            result => Arc::new(result?),
+            result => Arc::new(result.map_err(|error| {
+                format!("Could not read the SSH private key. Check its path in the connection settings. ({error})")
+            })?),
         };
         let identity = PrivateKeyWithHashAlg::new(key, None);
         return Ok(session.authenticate_publickey(user, identity).await?.success());

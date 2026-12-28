@@ -417,7 +417,7 @@ try {
   await page.evaluate(() => {
     const real = window.__TAURI_INTERNALS__.invoke;
     window.__TAURI_INTERNALS__.invoke = async (command,args) => {
-      if (args.action === "list") return real(command,args);
+      if (command !== "profile_tabs" || args.action === "list") return real(command,args);
       calls.push(args);
       throw Error("Refused");
     };

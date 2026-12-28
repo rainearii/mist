@@ -47,11 +47,13 @@ passkey sessions show it as soon as sign-in is complete, so it never covers
 a question. Profile tabs appear once the client is ready.
 When the game ends the session, the window stays open with the last text.
 Type `/reconnect` or press **Alt+R** to connect again, or close the window.
-**Theme** at the top right sets the manager to Light or Dark. Auto follows your system.
+**Theme** at the top right sets the manager and all your games to Light or Dark. Auto follows
+your system. It is the same setting as **Interface mode** in a game's preferences.
 The manager prevents a second launch of an open profile from that instance.
 **Save** stores the form in `~/.mud-client/connections.json`. Changing the
 name changes the client profile directory used on the next connection.
 Neither renaming nor forgetting an entry moves or deletes old profile data.
+Only its picture and colour follow a new name, and go with a game you never opened.
 A stale edit is rejected. Reload the list to see changes from another process.
 
 ### Open games when M\*st starts
@@ -222,7 +224,12 @@ rest of that login to you.
 Telnet sends the password unencrypted, so you have to tick a warning before
 one is saved. **Forget password** deletes the saved login. So does
 removing the profile or saving it with another server. Renaming keeps the login.
-Tsunami also offers a [browser passkey](../docs/passkey.md).
+**Browser passkey** signs you in on a website instead. For
+[Tsunami](../docs/passkey.md) M\*st knows the site. For another game that
+offers it, enter the game's **Sign-in site**, an `https` address. It needs TLS and
+UTF-8, does not work through a proxy, and stays with that server: another
+address asks for its own site. It is stored in `passkey-sites.json` beside
+`connections.json`; an older M\*st ignores that file and lets you type your login.
 SSH signs in with your key.
 
 The launcher reads the profile files back from disk before confirming
@@ -237,6 +244,18 @@ the profile has been opened for the first time, or if it already uses them. Ctrl
 returns to Connect to and Ctrl+2 through Ctrl+5 open those options. With a tab
 focused, use the arrow keys or Home and End. Ctrl+S saves and Ctrl+Enter
 connects.
+
+### Picture and colour
+
+Under **Options → Session**, choose a picture and one of eight colours for a saved game.
+They show in **My games** at once, without **Save**. PNG, JPEG, WebP, GIF and BMP files
+work. M\*st keeps a small PNG copy and does not change your file. As an **Icon**, the
+picture takes the place of the letter. As a **Background**, it fills the tile behind the
+name, and its edges are cut off where the shape differs. **Remove picture** brings the
+letter back, and **Auto** the usual colour.
+
+They move along when you rename the game. Its other files stay in the folder of the old
+name.
 
 After connecting, use **Options → Preferences** to change encoding (**Connection**)
 and rejoin wrapped lines (**Main display**).

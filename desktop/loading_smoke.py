@@ -12,6 +12,8 @@ import tempfile
 import threading
 import time
 
+import virtual_screen
+
 CLIENT = """#!/bin/sh
 echo $$ > "$STAGE/pid"
 if [ -n "$SIGN_IN" ]; then

@@ -48,7 +48,7 @@ impl Redial {
     pub fn of(options: &Options) -> Self {
         match options {
             Options { password: true, .. } => Self::No,
-            Options { passkey: true, .. } => Self::Player,
+            _ if options.signs_in_with_browser() => Self::Player,
             _ => Self::Any,
         }
     }

@@ -174,6 +174,7 @@ interface State {
   encoding:string; encodings:string[];
   protocols?:{current:Record<string,boolean>; saved:Record<string,boolean>};
   profileGeneration:number;
+  windowSize?:[number,number] | null;
   gameLink?: [number, {host: string; port: number; tls: boolean}] | null;
   packageOffer?: PackageOffer.Offer | null;
   mapOffer?: MapOffer.Offer | null; mapDownload?: string | null;
@@ -310,7 +311,7 @@ const auth = { Authorization: "Bearer " + token };
 let current: State | undefined;
 let connected = false;
 let finished = false;
-let lastSize = "";
+let lastSize = "", sentSize = "", lastView = "", sizeOurs = true;
 let etag = "";
 let fontSize = 18;
 let paused = false;
@@ -499,6 +500,7 @@ namespace DisplayOptions {
     pending = true;
     status.textContent = MenuLanguage.text("Applying…");
     try {
+      await Preferences.saveTheme(auth);
       const result = await fetch("/display", {method:"POST",headers:{...auth,"Content-Type":"application/json"},
         body:JSON.stringify({profile:current.profileGeneration,before,after,persist}),signal:AbortSignal.timeout(6000)});
       if (!result.ok) throw Error();
@@ -1081,6 +1083,8 @@ function resize() {
   // A package can reserve almost all of a small window. Keep reporting
   // size changes so its resize handler gets a chance to adapt.
   if (!surface.clientWidth || !surface.clientHeight) return;
+  const view = innerWidth + "x" + innerHeight;
+  if (!sizeOurs && view === lastView) return;
   // Lines are wrapped at this width, so allow for the rounding of clientWidth.
   const fit = Math.max(1, Math.floor((width - .5) / ctx.measureText("M").width));
   const cols = Math.min(fit, current?.display?.interface.columns ?? fit);
@@ -1090,12 +1094,33 @@ function resize() {
   const key = JSON.stringify(size);
   if (key === lastSize) return;
   lastSize = key;
+  lastView = view;
+  sentSize = size.width + "," + size.height;
+  sizeOurs = true;
   post(size).catch(() => {
     if (lastSize !== key) return; // A newer size is on its way.
-    lastSize = "";
+    lastSize = lastView = ""; // Else the game's old size would stop the retry.
     setTimeout(resize, 1000);
   });
+  // Only now, or the page that had the layout would still answer for its own docks.
+  Widgets.reportSizes(true);
 }
+
+// Windows are laid out for one size. When the game is open in several pages,
+// the page used or resized last decides. The others must not take it back.
+function takeSize(size: State["windowSize"]) {
+  sizeOurs = !size || size.join() === sentSize;
+  Widgets.reportSizes(sizeOurs);
+}
+function claimSize() {
+  if (sizeOurs) return;
+  sizeOurs = true;
+  lastSize = "";
+  resize();
+}
+OwnWindow.onDocument("pointerup", claimSize, true);
+OwnWindow.onDocument("keydown", claimSize, true);
+OwnWindow.onWindow("focus", claimSize);
 
 // The original dim ANSI palette assumes a black background. Use brighter
 // counterparts on the console background, leaving explicit backgrounds alone.
@@ -4762,6 +4787,7 @@ function update(s: State) {
   (el("menu-find") as HTMLButtonElement).disabled = findOpen.disabled;
   if (focusLog.hidden && workspace.classList.contains("console-only")) focusConsole(false);
   Widgets.recallSelection(s.display?.interface.selectHistory === true);
+  takeSize(s.windowSize);
   Widgets.render(s.widgets);
   recallOwnWindows(s);
   updateWindowList(s);
@@ -4792,12 +4818,16 @@ async function poll() {
   if (finished) return;
   const notifyDisplay=displayWaiter;
   displayWaiter=undefined;
+  const themeSaves=Preferences.themeSaves();
   try {
     const response = await fetch("/state", {
       headers: { ...auth, "If-None-Match": etag || '"none"' },
       signal: AbortSignal.timeout(6000),
     });
-    if (response.ok || response.status === 304) showBusy(response.headers.get("X-Scripts-Busy"));
+    if (response.ok || response.status === 304) {
+      showBusy(response.headers.get("X-Scripts-Busy"));
+      Preferences.follow(response.headers.get("X-Theme"),themeSaves);
+    }
     if (response.status === 304) {
       void reportFocus();
       if (current && !connected && current.connected) update(current);

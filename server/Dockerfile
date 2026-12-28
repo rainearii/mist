@@ -27,7 +27,7 @@ LABEL org.opencontainers.image.source=https://github.com/rainearii/mist \
   org.opencontainers.image.licenses=GPL-3.0-or-later
 ENV NODE_ENV=production MIST_HOST=0.0.0.0
 WORKDIR /mist
-COPY server/package.json server/server.js server/gateway.js server/settings.js COPYING ./
+COPY server/package.json server/server.js server/gateway.js server/desktop.js server/settings.js COPYING ./
 COPY --from=modules /mist/node_modules ./node_modules
 COPY --from=page /site ./site
 USER node

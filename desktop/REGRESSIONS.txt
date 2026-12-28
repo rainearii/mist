@@ -1,0 +1,9 @@
+Guards broken on purpose, one at a time, and the check that failed.
+
+27-DEC-2026:
+- own_windows_smoke.py clicks Bob's menu before the unread number is drawn: timed out: the detached tab
+
+28-DEC-2026:
+- look.rs makes the game's folder readable by others: a_folder_made_for_a_look_is_private
+- launcher.rs ties the sign-in site to the whole connection, or only to the name: a_sign_in_site_belongs_to_the_saved_server
+- ui/app.ts keeps lastView after a failed size report: ui/two-pages-test.mjs, the size after a failed report

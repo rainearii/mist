@@ -186,6 +186,14 @@ mod tests {
         assert!(profile.live_args(None).is_err());
         profile.proxy = None;
         assert!(profile.live_args(None).is_ok());
+        let mut other = Profile {
+            sign_in: sign_in::SignIn::Browser,
+            passkey_site: "https://play.example/".into(),
+            ..proxied()
+        };
+        assert!(other.live_args(None).is_err());
+        other.proxy = None;
+        assert!(other.live_args(None).is_ok());
     }
 
     #[test]
