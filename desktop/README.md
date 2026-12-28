@@ -373,16 +373,16 @@ the bytes before execution. If the script changes, review it again. To
 remove the setting, clear the path and save. The file stays on disk.
 Duplicates and exported server presets omit the script.
 
-## DisdainUI and version checks
+## Packages and version checks
 
 M\*st automatically reports `5.1.0-compat-mud-client` through
 `getMudletVersion("string")` for connections, snapshot restores and replays.
 Older profiles and imported presets use the same default. The network
 handshake keeps the actual client identity.
 
-This lets version-gated packages such as DisdainUI start.
+This lets packages that check the Mudlet version start.
 Some scripts may depend on unimplemented features. Only use trusted packages.
-Give DisdainUI its own profile because it can migrate settings from TsunamiUI.
+Give a UI package its own profile if it migrates settings from another one.
 
 For troubleshooting, set `MUD_CLIENT_LUA_COMPAT=native` before starting the
 launcher to report the native version in all its sessions. See
@@ -615,8 +615,8 @@ With `TSUNAMI_UI_PACKAGE` unset, the smoke test requests
 `setMainWindowSize(720, 510)` on startup and checks the resulting
 `handleWindowResizeEvent` callback and window geometry.
 
-Set `TSUNAMI_UI_PACKAGE` to the absolute path of a trusted TsunamiUI.mpackage
-to require TsunamiUI and its bundled TsunamiMapper to report loaded.
+Set `TSUNAMI_UI_PACKAGE` to the absolute path of a trusted copy of the game's UI
+package to require it and its bundled mapper to report loaded.
 The package runs Lua with your account's permissions.
 
 ## Migrate automation from Mudlet

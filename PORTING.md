@@ -22,7 +22,7 @@ names the Mudlet file it comes from in its header.
 | Lua argument checks (`getVerifiedInt/String/Bool`, `dirToNumber`, `dirToString`), `warnArgumentValue` | `mud-lua/src/args.rs`, `mud-lua/src/lib.rs` | Message texts are Mudlet's. |
 | JSON map file, format 1.000 (`TMap::writeJsonMapFile`, `readJsonMapFile`, `TRoom`/`TArea`/`TMapLabel` `writeJson*`/`readJson*`) | `mud-core/src/map/json.rs` | Checked on the same 233 maps: each one written as JSON, read back and saved as binary gives the bytes of the original, apart from what the format drops (below). |
 | Pathfinding (`TMap::initGraph`, `findPath`, `gotoRoom`, `TAstar.h`) | `mud-core/src/map/path.rs` | Costs checked against an exhaustive search on a random grid and on real maps. |
-| 157 mapper functions of `TLuaInterpreterMapper.cpp` (list: `mud_lua::mapper::function_names()`) | `mud-lua/src/mapper.rs` | Covers all 30 mapper names in the TsunamiUI test list. See [map audit and PNG export](docs/export.md). |
+| 157 mapper functions of `TLuaInterpreterMapper.cpp` (list: `mud_lua::mapper::function_names()`) | `mud-lua/src/mapper.rs` | Covers all 30 mapper names in the UI package test list. See [map audit and PNG export](docs/export.md). |
 | Console text, window state, borders and fonts (`TConsoleModel`, `TLuaInterpreterUI`), 124 Lua functions | `mud-core/src/console.rs`, `mud-lua/src/console.rs` | See "Console text" below. |
 | Commands and GMCP (`Host::send`, `TLuaInterpreter`, `TLuaInterpreterNetworking`), 3 Lua functions | `mud-lua/src/automation.rs` | See "Outgoing commands and GMCP" below. |
 | Triggers, aliases, timers, events (`TTrigger`, `TAlias`, `TTimer`, their `*Unit` classes, `TEvent`), 75 names in the automation function list | `mud-core/src/automation.rs`, `mud-lua/src/automation.rs` | Own design, not a translation. See "Triggers, aliases, timers, events" below. |
@@ -585,7 +585,7 @@ The main graphical command line and interactive Unix terminal support saved hist
 
 `mud_lua::profile::Profile::new(name, home)` sets the map's profile name and
 home directory. Call `profile.register(&lua)` once on a fresh Lua state.
-The test in `tests/profile.rs` checks all 86 names from the saved TsunamiUI
+The test in `tests/profile.rs` checks all 86 names from the saved UI package
 list, including the nested mapper. It checks registration separately from
 the behavior tests. Separate CLI tests check package startup.
 See [catalogue checks](docs/catalogue.md) for pinned community fixtures.
@@ -825,7 +825,7 @@ Priority is metadata only. Sync follows edits to trusted files without writing b
   provides `debug.traceback` and a LuaFileSystem subset for real paths including
   mkdir, directory iteration and mode/size attributes. Lua settings saved
   with Mudlet's table.save are executable Lua when read with table.load.
-- TsunamiUI 36 and its bundled TsunamiMapper 2 reported loaded together
+- A large game UI package and its bundled mapper reported loaded together
   in a fresh desktop profile on loopback. These checks do not cover live
   game behavior or automatic map imports.
 

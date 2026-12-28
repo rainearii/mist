@@ -29,9 +29,9 @@ Lua result in [the per-file table](../results/spec-files.tsv).
 | zz_MapperAreaGraph | 2 | Compare graph positions after growth and deletion with ID reuse. Check the Lua graph data as well. |
 | MXP | 1 | Measure a character-sized frame using a proportional font. |
 
-## Tideglass settings
+## Settings page of a UI package
 
-The package hides its own pager in `custom/minimal-waves.lua:207–210`.
+The package in the [settings and colour picker check](user-windows.md#a-ui-package-with-its-own-settings-and-colour-picker) hides its own pager in `custom/minimal-waves.lua:207–210`.
 The vendored Geyser code has the same visibility guard as Mudlet by
 source inspection. Mudlet's `TMainConsole.cpp:1529–1554` calls `show()`
 on the new scroll box itself. `TScrollBox.cpp:32` installs a content

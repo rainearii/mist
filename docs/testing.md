@@ -8,14 +8,14 @@ It exercises stdin, Lua callbacks, Telnet negotiation, GMCP, compression,
 prompts, timers and disconnects. Encrypted transport tests use temporary
 certificates and SSH keys. The Unix agent test creates its own local socket.
 
-To check startup against your own trusted TsunamiUI and TsunamiMapper
-archives, point the tests at a directory containing both .mpackage files
+To check startup against your own trusted copies of the game's UI and
+mapper packages, point the tests at a directory containing both .mpackage files
 and the corresponding assets/ directory.
 
     TSUNAMI_PACKAGE_DIR=/path/to/packages cargo test -p mud-client --test loopback -- --ignored
 
-For an offline TsunamiUI session check, use a trusted
-`TsunamiUI.mpackage` (tested with v35) and a Mudlet recording that ends
+For an offline session check of the UI package, use a trusted
+copy (tested with v35) and a Mudlet recording that ends
 at the Account Name prompt before login. Keep both outside the
 repository. This test runs the
 package's Lua in a disposable profile, replays the greeting, and feeds
@@ -28,10 +28,10 @@ opening a graphical window.
     TSUNAMI_PACKAGE_DIR=/path/to/packages TSUNAMI_PRELOGIN=/path/to/prelogin.dat \
         cargo test -p mud-client --bin mist-client tsunami_ui_offline -- --ignored
 
-The DisdainUI checks use your own trusted copy of the package. No package,
+These checks use your own trusted copy of a second UI package. No package,
 updater credentials or game account are included.
 
-    export DISDAIN_UI_PACKAGE=/absolute/path/to/DisdainUI.mpackage
+    export DISDAIN_UI_PACKAGE=/absolute/path/to/package.mpackage
     export DISDAIN_UI_VERSION=VERSION  # the version of that copy
     cargo test -p mud-client --test loopback disdain_ui -- --ignored
     node ui/disdain-test.mjs
@@ -70,8 +70,8 @@ guides, using the same two variables.
 After building the client, run `python3 tools/api-coverage.py`. It checks a
 fresh profile and a temporary profile with a package and asset source.
 It uses the 645 global names extracted from Mudlet revision `e78d575` and
-the 86 TsunamiUI names. Add `--json` for missing names. The script exits
-with a failure if a TsunamiUI name is missing. Registration includes partial
+the 86 names a large game UI package uses. Add `--json` for missing names. The script exits
+with a failure if one of those 86 is missing. Registration includes partial
 implementations. Use the behavior tests to check what functions do.
 
 On network-mounted workspaces, point Cargo at a local directory to keep

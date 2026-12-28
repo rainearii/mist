@@ -127,14 +127,14 @@ After building the console, run `CHROMIUM=/path/to/chromium node ui/window-test.
 and `node ui/own-window-test.mjs`. `node ui/map-window-test.mjs` checks the map in these windows.
 Set `MUD_CLIENT` when the executable is outside the default target directory.
 
-### TideglassUI settings and colour picker
+### A UI package with its own settings and colour picker
 
 With a built console and Chromium, run these checks against trusted copies.
 Each run uses a fresh temporary profile and a loopback server.
 
 ```sh
-TIDEGLASS_UI_PACKAGE=/path/to/TideglassUI.mpackage node ui/tideglass-test.mjs
-TIDEGLASS_UI_PACKAGE=/path/to/TideglassUI-settings-fixed.mpackage node ui/tideglass-test.mjs
+TIDEGLASS_UI_PACKAGE=/path/to/original.mpackage node ui/tideglass-test.mjs
+TIDEGLASS_UI_PACKAGE=/path/to/settings-fixed.mpackage node ui/tideglass-test.mjs
 ```
 
 In Mist the original archive times out after 90 seconds at

@@ -33,11 +33,11 @@ Local archive inspection supports up to 768 MiB using the Package Manager’s
 indexed PNG reader. For archives above 48 MiB, install through **Toolbox →
 Package Manager**. The startup `--package` limit remains 48 MiB.
 
-    mist --terminal --inspect-package TsunamiUI.mpackage
+    mist --terminal --inspect-package GameUI.mpackage
 
 Load trusted packages in command-line order before the startup script.
 
-    mist --terminal localhost 4000 --home ./demo-profile --package TsunamiMapper.mpackage --package TsunamiUI.mpackage
+    mist --terminal localhost 4000 --home ./demo-profile --package GameMapper.mpackage --package GameUI.mpackage
 
 **Only use trusted packages and profiles.** Lua can run local commands,
 read files, make network requests and write settings. The client creates a directory per package
@@ -47,9 +47,9 @@ automatically. Either can send commands. Use a separate test profile.
 For command-line startup, specify packages individually or supply a list.
 To remember local archives, use a trusted list file.
 
-    mist --terminal localhost 4000 --package-list ./packages.json --package TsunamiUI.mpackage
+    mist --terminal localhost 4000 --package-list ./packages.json --package GameUI.mpackage
     mist --terminal localhost 4000 --package-list ./packages.json
-    mist --terminal --package-list ./packages.json --forget-package TsunamiUI
+    mist --terminal --package-list ./packages.json --forget-package GameUI
 
 Keep the list private and under your control. It stores absolute paths and
 SHA-256 digests. A missing or changed archive stops startup. After verifying
@@ -59,7 +59,7 @@ in place.
 
 The terminal runs the widget code headlessly. Add `--web` or use the
 desktop launcher to see the widgets. A trusted package can load a bundled
-package such as the copy of TsunamiMapper inside TsunamiUI.
+package, such as a mapper inside a UI package.
 
 ## Modules
 
@@ -82,20 +82,20 @@ addresses known bugs in three specific versions. A separate
 [arithmetic module](arithmetic.md) supplies `doMath` for profiles
 missing an evaluator.
 
-## Artwork and map data for TsunamiUI
+## Artwork and map data for a UI package
 
 The client fetches no artwork over the network by default. Add one of these options
-when loading a trusted TsunamiUI package.
+when loading a trusted package that lists its artwork.
 
 - `--asset-dir DIR` reads .mpackage files from a local mirror. No network
   fallback is attempted.
 - `--download-assets` lets the package fetch the HTTPS URLs listed in its
-  asset-manifest.json. TsunamiUI 36 requests about 299 MB of artwork on
-  first use. The optional explored map is separate.
+  asset-manifest.json. A large UI package can request several hundred MB on
+  first use.
 
 For example, with a local mirror you can run
 
-    mist --terminal localhost 4000 --home ./demo-profile --package TsunamiUI.mpackage --asset-dir ./assets
+    mist --terminal localhost 4000 --home ./demo-profile --package GameUI.mpackage --asset-dir ./assets
 
 Each archive must match the trusted manifest's SHA-256 and byte count.
 Verified data files are installed in a new directory under the profile.
@@ -112,10 +112,10 @@ Replace `NAME` below with a bundle name from the first column. The list
 checks installation markers only. Use `verify` to compare each declared
 file with a verified local archive, even when file sizes still match.
 
-    mist --terminal --asset list --home ./demo-profile --package TsunamiUI.mpackage
-    mist --terminal --asset verify NAME --home ./demo-profile --package TsunamiUI.mpackage --asset-dir ./assets
-    mist --terminal --asset repair NAME --home ./demo-profile --package TsunamiUI.mpackage --asset-dir ./assets
-    mist --terminal --asset remove NAME --home ./demo-profile --package TsunamiUI.mpackage
+    mist --terminal --asset list --home ./demo-profile --package GameUI.mpackage
+    mist --terminal --asset verify NAME --home ./demo-profile --package GameUI.mpackage --asset-dir ./assets
+    mist --terminal --asset repair NAME --home ./demo-profile --package GameUI.mpackage --asset-dir ./assets
+    mist --terminal --asset remove NAME --home ./demo-profile --package GameUI.mpackage
 
 These commands run offline without executing package Lua. Repair replaces
 a damaged bundle. Removal takes a bundle out of service. Both print the
@@ -125,13 +125,13 @@ its original location if that path is still absent. A matching
 installation marker and filesystem support for atomic moves are required.
 A package may request removed data again if an asset source is enabled.
 
-## DisdainUI
+## Packages that check the Mudlet version
 
-DisdainUI checks for Mudlet 5.1 before starting. M\*st
+Some packages check for Mudlet 5.1 before starting. M\*st
 reports `5.1.0-compat-mud-client` to Lua automatically. Start a separate
-profile because DisdainUI can migrate settings and retire TsunamiUI.
+profile for a UI package that migrates settings from another one or replaces it.
 
-    mist --terminal localhost 4000 --web --home /path/to/disdain-profile --package /path/to/DisdainUI.mpackage
+    mist --terminal localhost 4000 --web --home /path/to/new-profile --package /path/to/GameUI.mpackage
 
 The [Lua compatibility version](diagnostics.md#client-and-encoding)
 allows version-gated packages to start. Individual APIs can still differ
