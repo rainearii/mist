@@ -9,3 +9,8 @@ test-desktop-client.mjs, 27-DEC-2026, in server/desktop.js unless it says otherw
 
 test-desktop-passkey.mjs, 27-DEC-2026:
 - web/passkey.js without the check of the website's domain: one game's website could use another's passkey
+
+test.mjs, 28-DEC-2026, the "TLS" label:
+- the page as in 0.6.0: a game listed with tls was called unencrypted
+- web/play.js marks every listed game: the game without tls was called TLS
+- web/library.js keeps its first answer: a script's switch to the other game kept the label

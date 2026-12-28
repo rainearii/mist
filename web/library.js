@@ -84,6 +84,9 @@ addToLibrary({
         socket.onclose = ({ reason }) => Mist.event(id, 2, new TextEncoder().encode(reason));
         Mist.sockets.set(id, socket);
     },
+    // The gateway makes the connection to the game, so only the site's list of games knows this.
+    mist_encrypted__deps: ["$Mist"],
+    mist_encrypted: (host, len, port) => Module["encrypted"].includes(`${Mist.text(host, len)}:${port}`.toLowerCase()),
     mist_socket_send__deps: ["$Mist"],
     mist_socket_send: (id, data, len) => Mist.sockets.get(id)?.send(Mist.bytes(data, len)),
     mist_socket_close__deps: ["$Mist"],

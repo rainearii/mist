@@ -8,6 +8,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 extern "C" {
     fn mist_socket_open(id: u32, host: *const u8, len: usize, port: u32);
+    fn mist_encrypted(host: *const u8, len: usize, port: u32) -> bool;
     fn mist_socket_send(id: u32, data: *const u8, len: usize);
     fn mist_socket_close(id: u32);
 }
@@ -59,6 +60,12 @@ pub(crate) async fn open(host: &str, port: u16) -> io::Result<Socket> {
     } else {
         Err(io::ErrorKind::ConnectionRefused.into())
     }
+}
+
+/// True for a game that the site lists with `tls`. The page itself needs HTTPS.
+pub(crate) fn encrypted(host: &str, port: u16) -> bool {
+    // SAFETY: the page reads the host before it returns.
+    unsafe { mist_encrypted(host.as_ptr(), host.len(), port.into()) }
 }
 
 /// Events: 0 opened, 1 data, 2 closed, with the reason as data.

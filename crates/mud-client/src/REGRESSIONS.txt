@@ -58,3 +58,7 @@ a_save_that_fails_late_is_told_and_tried_again: the broken disk answered at once
 
 Provider page on portable Windows, 27-DEC-2026.
 browser.rs and oidc_tests.rs: every https address allowed, or no provider page allowed
+
+offers_tests.rs, 28-DEC-2026, the "Updated" line:
+- never told as an update: always_covers_one_package_of_one_game_from_one_site
+- no look at whether the old version is still there: a_package_the_player_removed_is_not_put_back_silently

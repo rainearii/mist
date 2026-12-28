@@ -121,7 +121,8 @@ if file then file:close() end
 file = assert(io.open(getMudletHomeDir() .. "/count", "w")) file:write(count + 1) file:close()
 echo("count " .. count + 1 .. " in " .. _VERSION .. "\\n")`;
 const pack = `<MudletPackage><ScriptPackage><Script isActive="yes"><name>map</name><script><![CDATA[${script}]]></script></Script></ScriptPackage>
-<AliasPackage><Alias isActive="yes"><name>count</name><script><![CDATA[${alias}]]></script><command></command><regex>^count$</regex></Alias></AliasPackage></MudletPackage>`;
+<AliasPackage><Alias isActive="yes"><name>count</name><script><![CDATA[${alias}]]></script><command></command><regex>^count$</regex></Alias>
+<Alias isActive="yes"><name>away</name><script>connectToServer("other.example", 23)</script><command></command><regex>^away$</regex></Alias></AliasPackage></MudletPackage>`;
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 try {
@@ -367,6 +368,7 @@ try {
     await licences.close();
     await page.click("#all a");
     frame = await play(page);
+    assert.equal(await frame.innerText("#transport"), "Unencrypted Telnet");
     assert.deepEqual(asked, ["/games/gateway?host=other.example&port=23"]);
     // The other game's package and files are not here.
     await say(frame, "count", "You typed count.");
@@ -377,6 +379,14 @@ try {
     await page.click("#recent a:text('Test game')");
     frame = await play(page);
     await say(frame, "count", "count 13 in Lua 5.1");
+    assert.equal(await frame.innerText("#transport"), "TLS");
+    // A script's switch to the other game does not take the label along.
+    asked.length = 0;
+    await frame.fill("#line", "away");
+    await frame.press("#line", "Enter");
+    await frame.locator("#transport:text-is('Unencrypted Telnet')").waitFor();
+    await frame.locator("#line:enabled").waitFor();
+    assert.deepEqual(asked, ["/games/gateway?host=other.example&port=23"]);
     await page.goBack();
     await page.locator("#games").waitFor();
     assert.deepEqual(errors, []);

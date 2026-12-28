@@ -67,6 +67,7 @@
             self.Module = {
                 arguments: [...data.args, "--home", `${home}/games/${data.profile}`],
                 gateway: data.gateway,
+                encrypted: data.encrypted,
                 preRun: [load],
                 onRuntimeInitialized: () => { running = true; },
                 // Before it runs, this is a program that could not be loaded. Later the profile is in use.

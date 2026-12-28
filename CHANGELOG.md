@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.1 (December 2026)
+
+- Browser version: a game that the site lists with `tls` is no longer called "Unencrypted Telnet".
+  "Always install from this game" works there too; it used to ask every time.
+- When a game's package is updated, the console says from which version to which.
+
 ## 0.6.0 (December 2026)
 
 - [Passkey sign-in](docs/passkey.md) works for any game that has a sign-in site for it.

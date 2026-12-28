@@ -152,7 +152,11 @@ impl Control {
                 "Connecting to {}:{} via {}.",
                 options.host,
                 options.port,
-                if options.tls { "TLS" } else { "unencrypted Telnet" }
+                if options.expected_transport() == mud_client::Transport::Telnet {
+                    "unencrypted Telnet"
+                } else {
+                    "TLS"
+                }
             );
         }
     }

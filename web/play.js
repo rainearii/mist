@@ -147,7 +147,7 @@
         }
     };
     const address = ({ host, port }) => `${host}:${port}`;
-    const launch = (game) => {
+    const launch = (game, games) => {
         document.title = `${game.name} – M*st`;
         offerPasskey(game);
         try {
@@ -158,6 +158,7 @@
             gateway: gateway.href,
             profile: `${game.host}_${game.port}`,
             args: [game.host, String(game.port), "--web", "--no-browser"],
+            encrypted: games.filter(({ tls }) => tls).map((one) => address(one).toLowerCase()),
         });
         const console = document.querySelector("iframe");
         console.src = "./";
@@ -191,7 +192,7 @@
         if (!games.length)
             tell("This site has no game set up yet.");
         else if (game)
-            launch(game);
+            launch(game, games);
         else
             pick(games);
     }).catch(() => tell("The list of games could not be loaded. Reload this page to try again."));

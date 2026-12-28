@@ -1480,6 +1480,8 @@ impl Options {
             (Some(_), Some(_)) => mud_client::Transport::SshSubsystem,
             (Some(_), None) => mud_client::Transport::SshShell,
             _ if self.tls => mud_client::Transport::Tls,
+            #[cfg(target_os = "emscripten")]
+            _ if web::encrypted(&self.host, self.port) => mud_client::Transport::Tls,
             _ => mud_client::Transport::Telnet,
         }
     }
@@ -1848,7 +1850,7 @@ async fn run() -> Result<()> {
         }
     } else if options.web {
         eprintln!("Keep the console URL private. Anyone with it can control this session and save Lua code that runs on your computer.");
-        if !options.tls && options.ssh.is_none() {
+        if options.expected_transport() == mud_client::Transport::Telnet {
             eprintln!("Warning: plain TCP is unencrypted. Do not enter passwords.");
         }
     } else {

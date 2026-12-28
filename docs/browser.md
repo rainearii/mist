@@ -62,7 +62,8 @@ reads it in the console.
 `server/gateway.js` does this. For another gateway:
 
 - Serve `games.json` with exactly the games that the gateway allows, and each
-  host and port only once.
+  host and port only once. The client tells players that a game with `"tls": true` is
+  encrypted, so say so only if nobody outside can read the way from the gateway to the game.
 - Only connect to games that the gateway lists itself. One that follows the
   address in the request is an open proxy.
 - Check the `Origin` header, or any website can open a game from its visitors'

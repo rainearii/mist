@@ -363,6 +363,9 @@ async fn always_covers_one_package_of_one_game_from_one_site() {
     let mut play = play.restart();
     play.trust(&site);
     assert!(play.offer(&url, "2").await.is_null(), "always asked again");
+    assert!(play
+        .text()
+        .contains("Updated “ui” from version 1 to 2, offered by the game."));
     assert_eq!(play.lua("return mark..':'..tostring(told)"), "two:ui");
 
     // Another package, another site, plain http, and another game all ask.
@@ -404,8 +407,16 @@ async fn a_package_the_player_removed_is_not_put_back_silently() {
     package_manager::run(&play.now.session, remove).unwrap();
     let mut play = play.restart();
     assert!(!play.has("ui"));
-    assert_eq!(play.offer(&url, "2").await["name"], "ui");
+    play.trust(&site);
+    let asked = play.offer(&url, "2").await;
+    assert_eq!(asked["name"], "ui");
     assert_eq!(site.hits(), 1);
+    site.put("/ui.xml", page(&xml("two")));
+    play.answer(&asked, Answer::Once).await;
+    assert!(
+        play.text().contains("Installed “ui” (version 2)"),
+        "nothing was there to update"
+    );
 }
 
 #[tokio::test]

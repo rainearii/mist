@@ -227,6 +227,8 @@ struct Done {
     offer: Pending,
     package: String,
     sha256: String,
+    /// The version it replaced, if that was still installed.
+    from: Option<String>,
 }
 
 type Configure = Arc<dyn Fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder + Send + Sync>;
@@ -524,13 +526,13 @@ pub fn installed(session: &mut Session) {
     offers
         .borrow()
         .record(session, &done.offer, &done.package, &done.sha256);
-    notice(
-        session,
-        &format!(
-            "Installed “{}” (version {}), offered by the game. You can remove it in Package Manager.\n",
-            done.package, done.offer.version
-        ),
-    );
+    let (package, version) = (&done.package, &done.offer.version);
+    let what = match &done.from {
+        Some(from) => format!("Updated “{package}” from version {from} to {version}"),
+        None => format!("Installed “{package}” (version {version})"),
+    };
+    let text = format!("{what}, offered by the game. You can remove it in Package Manager.\n");
+    notice(session, &text);
     session.server_gui_installed(&done.package);
 }
 
@@ -943,13 +945,22 @@ impl Offers {
             self.show(session);
             return Ok(false);
         }
+        let from = record
+            .filter(|r| r.package == package && r.version != offer.version)
+            .filter(|r| package_manager::is_installed(session, &r.package, &r.sha256))
+            .map(|r| r.version.clone());
         let install = package_manager::Request::Install {
             sha256: sha256.clone(),
             revision: text(&reply["revision"]),
         };
         package_manager::run(session, install)?;
         offer.bytes = None;
-        self.done = Some(Done { offer, package, sha256 });
+        self.done = Some(Done {
+            offer,
+            package,
+            sha256,
+            from,
+        });
         Ok(true)
     }
 

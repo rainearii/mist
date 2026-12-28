@@ -3,7 +3,7 @@
 //! same router the desktop serves, and carries the game's bytes.
 pub(crate) mod reqwest;
 mod socket;
-pub(crate) use socket::{open, Socket};
+pub(crate) use socket::{encrypted, open, Socket};
 
 use axum::{body::Body, extract::Request, Router};
 use std::cell::RefCell;

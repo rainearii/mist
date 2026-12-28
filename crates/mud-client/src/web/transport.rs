@@ -49,7 +49,7 @@ pub async fn negotiate(socket: Socket, options: &Options, _: Prompts) -> Result<
     if options.ssh.is_some() || options.tls {
         return Err("This connection type is not available in the browser version yet".into());
     }
-    Ok((Box::new(socket), Transport::Telnet))
+    Ok((Box::new(socket), options.expected_transport()))
 }
 
 impl Options {
