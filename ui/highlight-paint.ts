@@ -274,7 +274,8 @@ namespace HighlightPaint {
     }
   }
 
-  export function paint(row: HTMLElement): void {
+  export function paint(row: HTMLElement, refilled = false): void {
+    if (refilled) painted.delete(row);
     apply(row, active);
   }
 

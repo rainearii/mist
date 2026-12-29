@@ -1169,16 +1169,6 @@ impl Session {
         self.package_offers.extend(read());
     }
 
-    fn read_ahead_eligible(&self, data: &[u8]) -> bool {
-        data.contains(&0x1b)
-            && !self.synthetic
-            && !self.local_text
-            && self.feed.mxp.borrow().is_none()
-            && !self.force_mxp()
-            && self.wrap_width().is_none()
-            && data.iter().filter(|&&b| b == b'\n').nth(15).is_some()
-    }
-
     fn game_text(&mut self, data: &[u8]) -> io::Result<()> {
         // Pin the decoder for this read. A nested feed starts its own read
         // and may replace the shared decoder before we resume.
@@ -1189,56 +1179,6 @@ impl Session {
                 self.feed.encoding.set(encoding);
             }
         }
-        // Reading ahead needs a second thread, which a page does not have.
-        let eligible = !cfg!(target_os = "emscripten") && self.read_ahead_eligible(data);
-        let worker = eligible
-            .then(|| self.profile.windows.borrow().main.buffer.ingest_pipeline())
-            .flatten();
-        let Some(mut worker) = worker else {
-            return self.serial_text(data);
-        };
-        std::thread::scope(|scope| {
-            let (tx, rx) = std::sync::mpsc::sync_channel(8);
-            let task = std::thread::Builder::new()
-                .name("mud-ingest".into())
-                .spawn_scoped(scope, move || {
-                    for part in data.split_inclusive(|b| *b == b'\n') {
-                        let Some(row) = worker.predict(part) else { break };
-                        if tx.send(row).is_err() {
-                            break;
-                        }
-                    }
-                });
-            if task.is_err() {
-                return self.serial_text(data);
-            }
-            let mut rest = data;
-            while let Ok(prediction) = rx.recv() {
-                if self.feed.mxp.borrow().is_some()
-                    || self.force_mxp()
-                    || self.wrap_width().is_some()
-                    || encoding != self.feed.encoding.get()
-                {
-                    break;
-                }
-                let row = self
-                    .profile
-                    .windows
-                    .borrow_mut()
-                    .main
-                    .buffer
-                    .accept_prediction(prediction);
-                let Some(row) = row else { break };
-                self.flush_server_wrap();
-                self.render_line(&[], false, Some(row));
-                rest = &rest[rest.iter().position(|&b| b == b'\n').unwrap() + 1..];
-            }
-            drop(rx);
-            self.serial_text(rest)
-        })
-    }
-
-    fn serial_text(&mut self, data: &[u8]) -> io::Result<()> {
         for part in data.split_inclusive(|b| *b == b'\n' || *b == 4) {
             self.text(part, false);
             if self.profile.windows.borrow().main.buffer.pending_units().len() > 1024 * 1024 {
@@ -1392,9 +1332,7 @@ impl Session {
                     }
                 }
                 let raw = &buffer.lines[index].text;
-                self.display.push_str(&String::from_utf16_lossy(
-                    raw.get(self.feed.shown.get()..).unwrap_or_default(),
-                ));
+                mud_core::buffer::push_utf16(&mut self.display, raw.get(self.feed.shown.get()..).unwrap_or_default());
                 self.feed.shown.set(0);
                 let styles = needs_styles.then(|| (buffer.lines[index].format.clone(), buffer.palette.clone()));
                 let text = buffer.lines[index].text_string();
@@ -1485,6 +1423,7 @@ impl Session {
                 },
                 &self.profile.windows,
                 index,
+                staged,
             );
             removed += output.trimmed;
             self.feed.pass_mark.set(outer.0);
@@ -1535,16 +1474,4 @@ impl Session {
             self.profile.automation.borrow_mut().errors.push(e.to_string());
         }
     }
-}
-
-#[test]
-fn short_plain_bursts_stay_serial_and_ansi_bursts_use_read_ahead() {
-    let home = tempfile::tempdir().unwrap();
-    let mut session = Session::new("test", home.path()).unwrap();
-    session.connect("example.invalid", 4000);
-    let plain = ("x".repeat(80) + "\n").repeat(100);
-    assert!(!session.read_ahead_eligible(plain.as_bytes()));
-    let ansi = ("\x1b[31m".to_owned() + &"x".repeat(1024) + "\x1b[0m\n").repeat(100);
-    assert!(session.read_ahead_eligible(ansi.as_bytes()));
-    assert!(!session.read_ahead_eligible(b"\x1b[31mshort\n"));
 }

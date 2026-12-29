@@ -2309,4 +2309,29 @@ mod tests {
             .exec()
             .unwrap();
     }
+
+    #[test]
+    fn patterns_that_grow_when_compiled_are_refused_before_anyone_agrees() {
+        let review = |kind: &str, count: usize, pattern: &str| {
+            let items = if kind == "Alias" {
+                format!(r#"<Alias isActive="yes"><name>a</name><regex>{pattern}</regex></Alias>"#).repeat(count)
+            } else {
+                format!(
+                    r#"<Trigger isActive="yes"><name>a</name><regexCodeList>{}</regexCodeList><regexCodePropertyList>{}</regexCodePropertyList></Trigger>"#,
+                    format!("<string>{pattern}</string>").repeat(count),
+                    "<integer>1</integer>".repeat(count),
+                )
+            };
+            let xml = format!("<MudletPackage><{kind}Package>{items}</{kind}Package></MudletPackage>");
+            check(Package::from_xml("Large", xml.as_bytes()).unwrap()).map_err(|error| error.to_string())
+        };
+        let large = "(?:(?:(?=a)(?!b)(?&lt;=c)){0,40}){0,40}";
+        for kind in ["Trigger", "Alias"] {
+            review(kind, 3, large).unwrap();
+            review(kind, 5000, r"^(\w+) hits (.+) with (\d+)$").unwrap();
+            let error = review(kind, 1000, large).unwrap_err();
+            assert!(error.contains("too large"), "{error}");
+            assert!(!review(kind, 1, "(").unwrap_err().contains("too large"));
+        }
+    }
 }

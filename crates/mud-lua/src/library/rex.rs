@@ -89,6 +89,16 @@ fn error(rc: i32) -> Error {
     ))
 }
 
+/// Bytes that a pattern takes once compiled, without the machine code made from it. Zero if it is not valid.
+pub fn compiled_size(pattern: &str) -> usize {
+    let mut size = 0usize;
+    if let Ok(code) = Code::new(pattern.as_bytes(), 0, true, None) {
+        // SAFETY: live code, and this query writes size_t.
+        unsafe { pcre2_pattern_info_8(code.ptr.as_ptr(), PCRE2_INFO_SIZE, (&raw mut size).cast()) };
+    }
+    size
+}
+
 impl Code {
     fn new(pattern: &[u8], flags: u32, utf: bool, tables: Option<Rc<Tables>>) -> Result<Self> {
         if flags & !COMPILE != 0 || (!utf && flags & PCRE2_UTF != 0) {

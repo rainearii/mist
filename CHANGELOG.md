@@ -1,5 +1,26 @@
 # Changes
 
+## 0.6.2 (December 2026)
+
+- Portable version: old versions no longer pile up. After an update M*st keeps the current
+  version and the three before it, and removes the rest. **Updates** shows how much space they use,
+  with a button to remove them now and a switch to keep them all.
+- Portable version: **Roll back** works more than once, one version at a time.
+- New text from the game shows sooner, and long bursts of text and many triggers take less time.
+  The end of a burst no longer waits for its turn on the screen.
+- M*st uses less memory after long or colourful text. The console loads 200 rows at a time, not 400, as
+  you scroll up.
+- Windows: a window that opens no longer takes the keyboard from another program you have gone on to.
+- Games side by side: [drag the gap between them](desktop/README.md#profile-tabs) to change their sizes.
+  Double-click it for even sizes. M*st remembers them.
+- A package whose patterns take far too much memory is refused. Before, a tiny one could freeze M*st while
+  you only looked at it.
+- Portable version: an update whose last step fails, for example on a full disk, is tried again. It used to
+  be skipped until the next release. This part is in the `mist` program itself, which
+  [updates do not replace](docs/portable.md#signed-updates).
+- Uninstalling a package named `AdjustableContainer`, `AdjustableTabWindow` or `speech` no longer deletes the
+  saved windows or speech files of other scripts.
+
 ## 0.6.1 (December 2026)
 
 - Browser version: a game that the site lists with `tls` is no longer called "Unencrypted Telnet".

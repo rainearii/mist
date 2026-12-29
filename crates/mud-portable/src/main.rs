@@ -271,6 +271,13 @@ fn run(#[cfg(windows)] detached: bool) -> Result<i32> {
             windows::share_console(&mut child);
         }
         child.args(args);
+        // Windows lets this program take the keyboard, because the player started it. Pass that on.
+        #[cfg(windows)]
+        if !terminal {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+            // SAFETY: It takes a number, and Windows may refuse.
+            unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+        }
         #[cfg(windows)]
         if let Some(monitor) = monitor {
             monitor.note(format!("Portable release {}", state.current));

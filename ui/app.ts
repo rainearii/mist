@@ -2,8 +2,8 @@
 //
 // It shows what the client says and keeps no game state of its own. boot.ts
 // takes the key from the address and hands it over in window.mistBoot. poll()
-// then asks /state for a new snapshot, several times a second while a game is
-// open, and update() spreads it over the page. Commands go to /input one at
+// then asks /state for the next snapshot, which the client sends as soon as it
+// has one, and update() spreads it over the page. Commands go to /input one at
 // a time and in order. A replay is shown in the same way.
 //
 // This is a plain script without modules. It loads last, after the scripts
@@ -1902,28 +1902,51 @@ function renderLog(lines: Span[][]) {
   logView.scrollTop = logView.scrollHeight;
 }
 
+// Rows without links or anything else to click.
+const plainRows = new WeakSet<HTMLElement>();
 function drawRows(view: HTMLElement, lines: Span[][], gone: number) {
+  // Rows are used again, because a stream of new ones takes a lot of memory
+  // until the browser clears it up. Selected text must not change, though.
+  const selected = OwnWindow.home(view).getSelection();
+  const reuse = !selected || selected.isCollapsed;
+  const spare: HTMLElement[] = [];
   // Rows that scrolled off go first, so that the others keep their place.
-  if (gone > 0 && gone < view.children.length) for (let i = 0; i < gone; i++) view.firstChild!.remove();
+  if (gone > 0 && gone < view.children.length) for (let i = 0; i < gone; i++) {
+    const row = view.firstChild as HTMLElement;
+    row.remove();
+    if (reuse && plainRows.has(row)) spare.push(row);
+  }
   // Keep unchanged rows in place, especially while selecting text.
   lines.forEach((line, index) => {
     const old = view.children[index] as HTMLElement | undefined;
     const key = rowKey(line);
     if (old?.dataset.row === key) return;
-    const row = document.createElement("div");
+    const plain = !line.some(run=>run.link || run.suggestion || run.look || run.uri);
+    const used = !plain || !reuse ? undefined : old ? plainRows.has(old) ? old : undefined : spare.pop();
+    const row = used ?? document.createElement("div");
+    if (used) {
+      for (const name of row.getAttributeNames()) row.removeAttribute(name);
+      while (row.childNodes.length > line.length) row.lastChild!.remove();
+    }
+    if (plain) plainRows.add(row);
     row.dataset.row = key;
     if (line.every(run=>run.timestamp || !run.text)) row.classList.add("empty-output");
     if (line[0]?.origin) row.dataset.origin = line[0].origin.join(",");
     // A link took its line off display. The row stays, so row numbers hold.
     if (line.length && line.every(run=>run.gone)) row.style.display = "none";
     const live = current?.connected && !current.secret && !current.replay;
-    for (const run of line) {
+    for (const [place, run] of line.entries()) {
+      const before = used?.children[place] as HTMLElement | undefined;
+      before?.removeAttribute("style");
+      before?.removeAttribute("class");
       const look = run.link || run.suggestion ? undefined : run.look;
       const node = run.link ? linkButton(run.link) : run.suggestion ? MxpReview.button(run.suggestion) :
         look?.spoiler ? LinkLooks.spoiler(look) :
         look?.commands?.length && live ? MxpReview.button([look.id, look.commands], look) :
-        run.uri && live ? GameUrl.label(run.uri, look?.id) : document.createElement("span");
-      node.textContent = run.text;
+        run.uri && live ? GameUrl.label(run.uri, look?.id) : before ?? document.createElement("span");
+      const text = node.childNodes.length === 1 ? node.firstChild : null;
+      if (text instanceof Text) text.data = run.text;
+      else node.textContent = run.text;
       node.style.color = run.defaultFg ? "var(--console-fg)" :
         consoleColor(run.fg,run.bg === "#000000" ? (darkPalette[run.fg] ?? run.fg) : run.fg,run.defaultBg);
       if (!run.defaultBg) node.style.backgroundColor = consoleColor(run.bg);
@@ -1934,12 +1957,12 @@ function drawRows(view: HTMLElement, lines: Span[][], gone: number) {
         " ",
       );
       if (look) LinkLooks.apply(node, look, run);
-      row.append(node);
+      if (!before) row.append(node);
     }
     if (/\p{M}{8}/u.test(row.textContent ?? "")) row.classList.add("stacked-marks");
-    HighlightPaint.paint(row);
-    if (old) old.replaceWith(row);
-    else view.append(row);
+    HighlightPaint.paint(row, !!used);
+    if (old && old !== row) old.replaceWith(row);
+    else if (!old) view.append(row);
   });
   while (view.children.length > lines.length) view.lastChild!.remove();
 }
@@ -4811,19 +4834,21 @@ function nextDisplayPoll():Promise<boolean> {
   if (finished) return Promise.resolve(false);
   return new Promise(resolve=>{ displayWaiter=resolve; });
 }
-// The reply to a command shows sooner when the page asks more often for a moment.
-let replyDue = 0;
-let pollNow: (() => void) | undefined;
 async function poll() {
   if (finished) return;
   const notifyDisplay=displayWaiter;
   displayWaiter=undefined;
   const themeSaves=Preferences.themeSaves();
+  let pause = 0;
   try {
+    // The client answers when there is something new, or after a moment.
     const response = await fetch("/state", {
       headers: { ...auth, "If-None-Match": etag || '"none"' },
       signal: AbortSignal.timeout(6000),
     });
+    // The game ended while the client held the request.
+    if (finished) return notifyDisplay?.(false);
+    const began = performance.now();
     if (response.ok || response.status === 304) {
       showBusy(response.headers.get("X-Scripts-Busy"));
       Preferences.follow(response.headers.get("X-Theme"),themeSaves);
@@ -4845,12 +4870,17 @@ async function poll() {
       etag = response.headers.get("ETag") || "";
     }
     notifyDisplay?.(true);
+    // Leave a slow page as much time for the player as it takes to draw. The
+    // client's own pauses, up to 80 ms in a stream, are enough for a quick one.
+    const took = performance.now() - began;
+    pause = took > 40 ? Math.min(130, took) : 0;
   } catch {
+    pause = 900;
     notifyDisplay?.(false);
     if (current?.startupIdle) etag = ""; // Restore idle permissions from a fresh state after an outage.
     if (!finished) setStatus(false, "Offline",true);
   }
-  if (!finished) pollNow = OwnWindow.later(poll, connected && performance.now() < replyDue ? 25 : connected || current?.replay ? 130 : 900);
+  if (!finished) OwnWindow.later(poll, pause);
 }
 
 // Mirror mud_client::auth::credential_command for local recall.
@@ -4861,8 +4891,6 @@ async function send(text: string, secret: boolean, entry = false) {
   try {
     const server = historyServer;
     await post({ type: "send", text, secret, entry });
-    replyDue = performance.now() + 600;
-    if (connected) pollNow?.();
     if (historyServer !== server) return;
     notice("");
     if (!secret && !current?.secret && !credentialCommand(text) && text && commands.at(-1) !== text) {

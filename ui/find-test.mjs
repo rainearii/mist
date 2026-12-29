@@ -82,19 +82,34 @@ try {
   assert.ok(crowded.equals(await aboveView()),"stacked accents do not cover other rows");
   await stacked.evaluate(n=>n.style.visibility="");
   await page.locator("#latest").click();
-  // The page asks more often while the reply to a command is due.
+  // The page asks once and the client answers when there is news.
   let asked=0;
   page.on("request",request=>{ if(request.url().endsWith("/state")) asked++; });
   await cmd.fill("knock");
   await cmd.press("Enter");
   await until(()=>received.includes("knock"));
-  asked=0;
   await pause(500);
-  assert.ok(asked>=7,"asked "+asked+" times for the reply");
+  asked=0;
+  let answered=0,gap=Infinity;
+  const isState=request=>request.url().endsWith("/state");
+  const onAnswer=request=>{ if(isState(request)) answered=performance.now(); };
+  const onAsk=request=>{ if(isState(request)&&answered) gap=Math.min(gap,performance.now()-answered); };
+  page.on("requestfinished",onAnswer);
+  page.on("request",onAsk);
+  await pause(1500);
+  page.off("requestfinished",onAnswer);
+  page.off("request",onAsk);
+  assert.ok(asked>=2&&asked<=7,"asked "+asked+" times in 1.5 s without news");
+  assert.ok(gap<80,"news can wait "+gap+" ms for the page to ask");
+  // A client that does not answer is not asked all the time.
+  await page.route("**/state",route=>route.abort());
   await pause(400);
   asked=0;
-  await pause(500);
-  assert.ok(asked<=5,"asked "+asked+" times while nothing is due");
+  await pause(1500);
+  assert.ok(asked<=2,"asked "+asked+" times in 1.5 s without a client");
+  await page.unroute("**/state");
+  asked=0;
+  await until(()=>asked>=3);
   await cmd.fill("remaining draft");
   // The bottom search is usable before invoking Ctrl+F. Search controls
   // never submit the enclosing game command form.

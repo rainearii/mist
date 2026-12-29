@@ -108,6 +108,7 @@ pub struct LineOutput {
 pub struct Automation {
     pub triggers: Triggers,
     pass: pass::Pass,
+    index: mud_core::automation::TriggerIndex,
     pending_triggers: inspect::Pending,
     pending_aliases: inspect::Pending,
     pending_keys: inspect::Pending,
@@ -123,6 +124,8 @@ pub struct Automation {
     conditions: HashMap<ItemId, HashMap<usize, (RegistryKey, String)>>,
     stay_open: HashMap<ItemId, u32>,
     remaining_open: HashMap<ItemId, u32>,
+    /// Goes up whenever a trigger is held open.
+    opened: u64,
     sequences: HashMap<ItemId, mud_core::automation::Multiline<Option<Rc<Source>>>>,
     // Retain source only for named Lua constructors. XML is reloaded
     // from its trusted archive, and callbacks can be arbitrary closures.
@@ -278,6 +281,7 @@ impl Automation {
         Self {
             triggers: Triggers::new(),
             pass: pass::Pass::default(),
+            index: Default::default(),
             pending_triggers: Default::default(),
             pending_aliases: Default::default(),
             pending_keys: Default::default(),
@@ -293,6 +297,7 @@ impl Automation {
             conditions: HashMap::new(),
             stay_open: HashMap::new(),
             remaining_open: HashMap::new(),
+            opened: 0,
             sequences: HashMap::new(),
             sources: Default::default(),
             watches: Default::default(),
@@ -411,6 +416,11 @@ impl Automation {
         !self.triggers.is_empty()
     }
 
+    fn hold_open(&mut self, id: ItemId, lines: u32) {
+        self.remaining_open.insert(id, lines);
+        self.opened += 1;
+    }
+
     fn begin_trigger_match(&mut self, id: ItemId) {
         if let Some(options) = self.named_options.get(&id) {
             self.line_output.hide_output |= options.hide_output;
@@ -428,7 +438,7 @@ impl Automation {
             }
         }
         if let Some(&lines) = self.stay_open.get(&id) {
-            self.remaining_open.insert(id, lines);
+            self.hold_open(id, lines);
         } else {
             self.remaining_open.remove(&id);
         }
@@ -917,7 +927,7 @@ pub fn process_console_line(
     windows: &crate::console::SharedWindows,
     index: usize,
 ) -> mlua::Result<()> {
-    process_console_output(lua, shared, line, windows, index).1
+    process_console_output(lua, shared, line, windows, index, false).1
 }
 
 /// Removes the rows of a hidden line. The filter hides game text and whatever
@@ -976,6 +986,7 @@ pub fn process_console_output(
     line: LineInput<'_>,
     windows: &crate::console::SharedWindows,
     index: usize,
+    keep_row: bool,
 ) -> (LineOutput, mlua::Result<()>) {
     let outer = std::mem::take(&mut shared.borrow_mut().line_output);
     let track = {
@@ -1013,12 +1024,7 @@ pub fn process_console_output(
             model.engine_cursor.replace(index),
             open_row,
             // The last row of the input, to tell joined echoes from it later.
-            model
-                .main
-                .buffer
-                .lines
-                .back()
-                .map(|row| (row.trigger_row, row.text.clone())),
+            model.main.buffer.lines.back().map(|row| row.trigger_row),
             from,
             above,
             passes,
@@ -1038,12 +1044,12 @@ pub fn process_console_output(
     };
     b.end_passes(passes);
     output.row = fired
-        .as_ref()
-        .and_then(|(marker, _)| find(b, *marker))
+        .filter(|_| keep_row)
+        .and_then(|marker| find(b, marker))
         .map(|y| unwrapped_row(b, y, line.text));
     if output.hide_output {
         let positions = target.layout.positions(&model.main.buffer);
-        let fired = fired.as_ref().filter(|_| open_row.is_some()).map(|(marker, _)| *marker);
+        let fired = fired.filter(|_| open_row.is_some());
         hide_rows(&mut model.main, positions, fired);
     }
     // TBuffer::commitLineData wraps after the triggers: the rows of this
@@ -1073,8 +1079,8 @@ pub fn process_console_output(
     let cleared = lines.len() == 1
         && lines
             .back()
-            .zip(fired.as_ref())
-            .is_some_and(|(row, (before, _))| row.is_empty() && row.trigger_row > *before);
+            .zip(fired)
+            .is_some_and(|(row, before)| row.is_empty() && row.trigger_row > before);
     if cleared {
         model.main.buffer.reopen_row(u64::MAX);
         joined = None;
@@ -1108,12 +1114,12 @@ fn dispatch_line(
     }
     // The trigger snapshot is independent of selections and edits. A nested
     // feed restores the outer globals before returning to the calling script.
-    capture_globals::publish(lua, "line", line.text)?;
+    capture_globals::publish_line(lua, line.text)?;
     // Host::runTriggers appends LF to each console row, even an empty
     // row or prompt. Filtered captures and direct matcher inputs are
     // already complete subjects. The global and display retain row text.
     let result = if console_row && !shared.borrow().triggers.is_empty() {
-        let text = format!("{}\n", line.text);
+        let text = [line.text, "\n"].concat();
         let regex_text = line.regex_text.map(|s| format!("{s}\n"));
         pass::run(
             lua,
@@ -1435,8 +1441,22 @@ fn unwrapped_row(buffer: &mud_core::TBuffer, first: usize, text: &str) -> mud_co
 
 impl<'a> PaintTarget<'a> {
     fn new(windows: &'a crate::console::SharedWindows, first: usize, text: &str) -> Self {
-        let original: Vec<_> = text.encode_utf16().collect();
-        let rows = wrapped_rows(&windows.borrow().main.buffer, first, Some(&original));
+        let rows = {
+            let model = windows.borrow();
+            let buffer = &model.main.buffer;
+            let whole =
+                |row: &&mud_core::buffer::Line| row.wrap_gap == 0 && text.encode_utf16().eq(row.text.iter().copied());
+            match buffer.lines.get(first).filter(whole) {
+                // The usual case: the row is the line.
+                Some(row) => vec![Row {
+                    marker: row.trigger_row,
+                    start: 0,
+                    end: row.text.len(),
+                    indent: 0,
+                }],
+                None => wrapped_rows(buffer, first, Some(&text.encode_utf16().collect::<Vec<_>>())),
+            }
+        };
         Self {
             windows,
             deferred: false,
@@ -1672,13 +1692,14 @@ fn run_children(
     line: LineInput,
     offset: i32,
     target: Option<&PaintTarget>,
+    picks: Option<&pass::Picks>,
 ) -> mlua::Result<()> {
-    let children = shared.borrow().triggers.get(id).map(|item| item.children.clone());
-    for child in children.unwrap_or_default() {
+    let mut walk = pass::Walk::new(&shared.borrow(), Some(id), picks);
+    while let Some(child) = walk.next(shared, picks) {
         if !shared.borrow().triggers.is_live(id) {
             break;
         }
-        run_trigger(lua, shared, child, line, offset, target)?;
+        run_trigger(lua, shared, child, line, offset, target, picks)?;
     }
     Ok(())
 }
@@ -1694,6 +1715,7 @@ fn run_open(
     line: LineInput,
     offset: i32,
     target: Option<&PaintTarget>,
+    picks: Option<&pass::Picks>,
 ) -> mlua::Result<()> {
     let action = {
         let mut state = shared.borrow_mut();
@@ -1717,7 +1739,7 @@ fn run_open(
         }
         run_with_captures(lua, shared, Kind::Trigger, id, None, None);
     }
-    run_children(lua, shared, id, line, offset, target)
+    run_children(lua, shared, id, line, offset, target, picks)
 }
 
 fn run_trigger(
@@ -1727,6 +1749,7 @@ fn run_trigger(
     line: LineInput,
     offset: i32,
     target: Option<&PaintTarget>,
+    picks: Option<&pass::Picks>,
 ) -> mlua::Result<()> {
     // Emergency stop reaches the rest of a line already being matched.
     if shared.borrow().halted() {
@@ -1811,7 +1834,7 @@ fn run_trigger(
     };
     if let Some((rows, command)) = completed {
         if rows.is_empty() {
-            return run_open(lua, shared, id, line, offset, target);
+            return run_open(lua, shared, id, line, offset, target, picks);
         }
         let filter = shared.borrow().filters.contains(&id);
         for conditions in rows {
@@ -1877,13 +1900,14 @@ fn run_trigger(
                             },
                             source.offset.saturating_add(cap.position),
                             original.as_ref(),
+                            None,
                         )?;
                     }
                 }
             }
         }
         if !filter {
-            run_children(lua, shared, id, line, offset, target)?;
+            run_children(lua, shared, id, line, offset, target, picks)?;
         }
         return Ok(());
     }
@@ -2005,7 +2029,7 @@ fn run_trigger(
         s.retire_triggers(lua, &removed);
     }
     if !matched && !group {
-        return run_open(lua, shared, id, line, offset, target);
+        return run_open(lua, shared, id, line, offset, target, picks);
     }
     if let Some(captures) = filtered {
         for capture in captures {
@@ -2024,11 +2048,13 @@ fn run_trigger(
                 child_line,
                 offset.saturating_add(capture.position),
                 target,
+                // Part of the same line, so it matches nothing that the line cannot.
+                picks,
             )?;
         }
         Ok(())
     } else {
-        run_children(lua, shared, id, line, offset, target)
+        run_children(lua, shared, id, line, offset, target, picks)
     }
 }
 
@@ -2886,7 +2912,7 @@ fn set_trigger_stay_open(_lua: &Lua, s: &mut Automation, a: &Args) -> Ret {
         if lines == 0 {
             s.remaining_open.remove(&id);
         } else {
-            s.remaining_open.insert(id, lines);
+            s.hold_open(id, lines);
         }
     }
     Ok(MultiValue::new())
@@ -3169,4 +3195,29 @@ fn get_connection_transport(lua: &Lua, s: &mut Automation, _: &Args) -> Ret {
         (true, Transport::SshSubsystem) => ("ssh", true, "subsystem"),
     };
     ret(lua, info)
+}
+
+#[test]
+fn a_line_is_laid_out_on_its_own_rows_only() {
+    let windows = Rc::new(RefCell::new(crate::console::Windows::new()));
+    {
+        let b = &mut windows.borrow_mut().main.buffer;
+        b.wrap_at = 5;
+        b.feed("ab\u{1f600}\none two\n".as_bytes(), true);
+        b.wrap_at = 80;
+        b.feed(b"  in\n", true);
+        b.lines[3].wrap_gap = 2;
+    }
+    let spans = |first, text: &str| -> Vec<_> {
+        let target = PaintTarget::new(&windows, first, text);
+        let rows = target.layout.rows.borrow();
+        rows.iter().map(|r| (r.start, r.end, r.indent)).collect()
+    };
+    assert_eq!(spans(0, "ab\u{1f600}"), [(0, 4, 0)]);
+    assert_eq!(spans(1, "one two"), [(0, 4, 0), (4, 7, 0)]);
+    assert_eq!(spans(3, "in"), [(0, 2, 2)]);
+    // The row has an indent that the line does not.
+    assert_eq!(spans(3, "  in"), []);
+    assert_eq!(spans(0, "xyzz"), []);
+    assert_eq!(spans(9, "gone"), []);
 }

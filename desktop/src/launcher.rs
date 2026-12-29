@@ -11,6 +11,7 @@ mod link;
 mod links;
 mod logs;
 mod look;
+mod old_versions;
 mod packages;
 mod picker;
 mod presets;
@@ -25,6 +26,7 @@ mod startup;
 mod tab_gap;
 mod tab_menu;
 mod tab_model;
+mod tab_panes;
 mod tab_process;
 mod tab_views;
 mod tabs;
@@ -1108,6 +1110,7 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                     automation::save_automation,
                     portable_data,
                     portable_updates,
+                    old_versions::old_versions,
                     profiles,
                     look::profile_icon,
                     look::profile_colour,
@@ -1207,6 +1210,7 @@ mod tests {
             "save_automation",
             "portable_data",
             "portable_updates",
+            "old_versions",
             "profiles",
             "profile_icon",
             "profile_colour",

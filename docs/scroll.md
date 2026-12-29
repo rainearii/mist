@@ -30,7 +30,7 @@ tempTimer(5, function() scrollTo() end)
   script scrolling until re-enabled.
 
 The graphical console uses one viewport per console. Its snapshot contains
-up to 400 rows in the main console and 64 in each smaller console, with
+up to 200 rows in the main console and 64 in each smaller console, with
 additional limits on text and styling. Pinning can reach older rows in the
 underlying buffer. If the buffer trims old text, the same index may later
 refer to another line. Mouse scrolling within a snapshot stays local to each
@@ -58,7 +58,7 @@ when scrolling up**. Consoles shorter than 12 lines and Find go without it.
 Loading older rows pins the main console for every view of this session,
 just like Lua `scrollTo`. The game and triggers keep running. Click **↓**
 or **Latest output** to follow incoming text again. A page can contain fewer
-than 400 rows for long or heavily styled lines. A single line larger than
+than 200 rows for long or heavily styled lines. A single line larger than
 the view limit shows its tail.
 
 ## Find text in the main console
@@ -82,7 +82,7 @@ until you fix the pattern or turn off regex. These options also work on
 earlier pages. Closing Find resets **Word** and simple regex.
 
 The search stays local to this view and covers the newest 1,000 matches
-in the current snapshot, up to 400 displayed rows. The view holds still
+in the current snapshot, up to 200 displayed rows. The view holds still
 while new output and triggers continue in the background. Press **Escape**
 in the search bar or click **×** to return to live output or your previous
 scroll position. Hidden input clears and disables search.
@@ -95,7 +95,7 @@ Counts apply to the page on screen. The search phrase stays in this view.
 
 Earlier results show plain text without clickable links or commands.
 This preview leaves other views and Lua's scroll position alone. A page
-holds up to 400 rows or 65,536 UTF-16 units. An oversized row shows its
+holds up to 200 rows or 65,536 UTF-16 units. An oversized row shows its
 tail. Incoming output can displace older rows when the buffer fills.
 
 ## Bookmark lines in output review

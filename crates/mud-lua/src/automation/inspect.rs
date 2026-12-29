@@ -141,8 +141,8 @@ pub(super) fn stats(lua: &Lua, s: &mut Automation, _: &Args) -> Ret {
     patterns.raw_set("total", total)?;
     patterns.raw_set("active", active)?;
     triggers.raw_set("patterns", patterns)?;
-    // Trigger evaluation runs synchronously in this client. The ingest
-    // pipeline decodes text only and does not contribute to matchPool.
+    // Trigger evaluation runs synchronously in this client,
+    // so there is no matchPool to report on.
     let pool = lua.create_table()?;
     for field in [
         "threads",

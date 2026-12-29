@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::parser::ParserState;
 use crate::sgr::SgrState;
@@ -24,6 +24,8 @@ pub const MAX_LINES_LIMIT: usize = 10_000_000;
 /// or `UNITS_PER_LINE` for each line of its limit, whichever is more.
 const MIN_UNITS_LIMIT: usize = 4_000_000;
 const UNITS_PER_LINE: usize = 256;
+/// More than a screen shows.
+const UNPACKED_ROWS: usize = 400;
 /// "Do not wrap": Mudlet's default `mWrapAt`.
 pub const NO_WRAP: i32 = 99_999_999;
 
@@ -40,26 +42,163 @@ impl Point {
     }
 }
 
-/// A trigger snapshot shares the original cells until an editor writes to them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct LineFormat(Arc<Vec<TChar>>);
+/// A row holds runs of equal cells, which take little time and memory. Reading
+/// the cells makes them; rows far above the newest one give them up again.
+/// Snapshots for triggers share both until an editor writes to them.
+#[derive(Clone, Debug, Default)]
+pub struct LineFormat {
+    cells: OnceLock<Arc<Vec<TChar>>>,
+    /// Each run with the column after its last cell.
+    runs: Option<Arc<[(u32, TChar)]>>,
+}
+
+impl LineFormat {
+    fn shared(&self) -> &Arc<Vec<TChar>> {
+        self.cells
+            .get_or_init(|| Arc::new(expand(self.runs.as_deref().unwrap_or_default())))
+    }
+
+    pub fn len(&self) -> usize {
+        match &self.runs {
+            Some(runs) => runs.last().map_or(0, |&(end, _)| end as usize),
+            None => self.shared().len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Whether every cell passes, without making the cells.
+    pub fn all(&self, mut test: impl FnMut(&TChar) -> bool) -> bool {
+        match &self.runs {
+            Some(runs) => runs.iter().all(|(_, cell)| test(cell)),
+            None => self.shared().iter().all(test),
+        }
+    }
+
+    /// `scratch` saves growing a new list for every row.
+    fn pack(&mut self, scratch: &mut Vec<(u32, TChar)>) {
+        if self.runs.is_none() {
+            let mut end = 0;
+            scratch.clear();
+            scratch.extend(self.chunk_by(|a, b| a == b).map(|run| {
+                end += run.len() as u32;
+                (end, run[0])
+            }));
+            self.runs = Some(scratch.as_slice().into());
+        }
+        self.cells = OnceLock::new();
+    }
+
+    #[cfg(test)]
+    fn is_packed(&self) -> bool {
+        self.runs.is_some() && self.cells.get().is_none()
+    }
+}
+
+impl PartialEq for LineFormat {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.runs, &other.runs) {
+            // Neighbouring runs always differ, so equal rows have equal runs.
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
+            _ => **self == **other,
+        }
+    }
+}
+
+impl Eq for LineFormat {}
+
+/// The formats of the row that is being received: runs while text comes in,
+/// cells once something edits them.
+#[derive(Default)]
+pub(crate) struct OpenFormat {
+    /// Each run with the column after its last cell. They count if there are any.
+    runs: Vec<(u32, TChar)>,
+    cells: OnceLock<Vec<TChar>>,
+}
+
+impl OpenFormat {
+    pub(crate) fn add(&mut self, cell: TChar, count: usize) {
+        if count == 0 {
+            return;
+        }
+        if self.runs.is_empty() {
+            if let Some(cells) = self.cells.get_mut().filter(|cells| !cells.is_empty()) {
+                cells.resize(cells.len() + count, cell);
+                return;
+            }
+        }
+        self.cells.take();
+        let end = self.runs.last().map_or(0, |run| run.0) + count as u32;
+        match self.runs.last_mut() {
+            Some(last) if last.1 == cell => last.0 = end,
+            _ => self.runs.push((end, cell)),
+        }
+    }
+
+    /// Takes the row. One that looks like `last` shares its runs.
+    pub(crate) fn take(&mut self, last: &LineFormat) -> LineFormat {
+        let cells = self.cells.take();
+        if self.runs.is_empty() {
+            return cells.unwrap_or_default().into();
+        }
+        let runs = match &last.runs {
+            Some(runs) if **runs == *self.runs => runs.clone(),
+            _ => self.runs.as_slice().into(),
+        };
+        self.runs.clear();
+        LineFormat {
+            cells: OnceLock::new(),
+            runs: Some(runs),
+        }
+    }
+}
+
+impl std::ops::Deref for OpenFormat {
+    type Target = Vec<TChar>;
+    fn deref(&self) -> &Self::Target {
+        self.cells.get_or_init(|| expand(&self.runs))
+    }
+}
+
+impl std::ops::DerefMut for OpenFormat {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.cells.get_or_init(|| expand(&self.runs));
+        self.runs.clear();
+        self.cells.get_mut().expect("the cells were just made")
+    }
+}
+
+fn expand(runs: &[(u32, TChar)]) -> Vec<TChar> {
+    let mut cells = Vec::with_capacity(runs.last().map_or(0, |&(end, _)| end as usize));
+    for &(end, cell) in runs {
+        cells.resize(end as usize, cell);
+    }
+    cells
+}
 
 impl From<Vec<TChar>> for LineFormat {
     fn from(cells: Vec<TChar>) -> Self {
-        Self(Arc::new(cells))
+        Self {
+            cells: OnceLock::from(Arc::new(cells)),
+            runs: None,
+        }
     }
 }
 
 impl std::ops::Deref for LineFormat {
     type Target = Vec<TChar>;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        self.shared()
     }
 }
 
 impl std::ops::DerefMut for LineFormat {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        Arc::make_mut(&mut self.0)
+        self.shared();
+        self.runs = None;
+        Arc::make_mut(self.cells.get_mut().expect("the cells were just made"))
     }
 }
 
@@ -111,7 +250,29 @@ impl Line {
     }
 
     pub fn text_string(&self) -> String {
-        String::from_utf16_lossy(&self.text)
+        let mut text = String::new();
+        push_utf16(&mut text, &self.text);
+        text
+    }
+}
+
+/// `String::from_utf16_lossy` onto a string, quicker for text that is all ASCII.
+pub fn push_utf16(out: &mut String, units: &[u16]) {
+    if units
+        .chunks(64)
+        .all(|part| part.iter().fold(0, |all, unit| all | unit) < 0x80)
+    {
+        out.reserve(units.len());
+        // A block at a time: letter by letter is several times slower.
+        let mut block = [0; 64];
+        for part in units.chunks(block.len()) {
+            for (byte, unit) in block.iter_mut().zip(part) {
+                *byte = *unit as u8;
+            }
+            out.push_str(std::str::from_utf8(&block[..part.len()]).expect("ASCII"));
+        }
+    } else {
+        out.push_str(&String::from_utf16_lossy(units));
     }
 }
 
@@ -302,6 +463,9 @@ pub struct TBuffer {
     pub(crate) parser: ParserState,
     events: Vec<BufferEvent>,
     pub(crate) last_format: LineFormat,
+    pack_scratch: Vec<(u32, TChar)>,
+    /// The newest row that `pack_old_rows` has seen.
+    packed_row: u64,
 }
 
 fn system_clock() -> i64 {
@@ -354,6 +518,8 @@ impl TBuffer {
             parser: ParserState::default(),
             events: Vec::new(),
             last_format: LineFormat::default(),
+            pack_scratch: Vec::new(),
+            packed_row: 0,
         };
         buffer.clear();
         buffer
@@ -986,11 +1152,32 @@ impl TBuffer {
         self.trimmed_total = self.trimmed_total.saturating_add(count);
         self.detach(0, count);
         for line in self.lines.drain(..count) {
-            self.links.release_cells(&line.format);
+            if !self.links.is_empty() {
+                self.links.release_cells(&line.format);
+            }
         }
         self.cursor_y = (self.cursor_y - count as i32).max(0);
         if count > 0 {
             self.events.push(BufferEvent::Shrunk { count });
+        }
+    }
+
+    /// Makes rows small that have moved far up. The newest rows, which are on
+    /// screen and which scripts work on, keep their cells.
+    pub(crate) fn pack_old_rows(&mut self) {
+        let old = self.lines.len().saturating_sub(UNPACKED_ROWS);
+        let mut scratch = std::mem::take(&mut self.pack_scratch);
+        let seen = self.packed_row;
+        for line in self.lines.range_mut(old.saturating_sub(UNPACKED_ROWS)..old).rev() {
+            if line.trigger_row == seen {
+                break;
+            }
+            line.format.pack(&mut scratch);
+            line.text.shrink_to_fit();
+        }
+        self.pack_scratch = scratch;
+        if let Some(y) = old.checked_sub(1) {
+            self.packed_row = self.lines[y].trigger_row;
         }
     }
 
@@ -1458,6 +1645,94 @@ mod identity_tests {
     use super::*;
 
     #[test]
+    fn rows_far_up_take_less_memory_and_read_the_same() {
+        let text: String = (0..1000)
+            .map(|i| format!("\x1b[3{}mrow {i} \x1b[1mbold\x1b[0m end\n", i % 8))
+            .collect();
+        let (mut b, mut whole) = (TBuffer::new(), TBuffer::new());
+        b.feed(text.as_bytes(), true);
+        whole.feed(text.as_bytes(), true);
+        let packed = |b: &TBuffer| b.lines.iter().filter(|line| line.format.is_packed()).count();
+        assert_eq!(packed(&b), 1000, "nothing has read their cells");
+        let runs = |line: &Line| line.format.runs.as_ref().map_or(3, |runs| runs.len());
+        assert!(b.lines.iter().take(1000).all(|line| runs(line) == 3));
+        let cells = |i: usize| (b.lines[i].text.len(), b.lines[i].format.as_slice().len());
+        assert!((0..1000).all(|i| cells(i).0 == cells(i).1));
+        assert_eq!(packed(&b), 0, "read rows have their cells back");
+        // Read rows give their cells up once they are far up, also between rows that nothing read.
+        let first = b.lines.len() - UNPACKED_ROWS;
+        b.feed(text.as_bytes(), true);
+        assert!(b
+            .lines
+            .iter()
+            .skip(first)
+            .take(1000)
+            .all(|line| line.format.is_packed()));
+        let last = b.lines.len() - UNPACKED_ROWS;
+        for y in [last, last + 2] {
+            assert_eq!(b.lines[y].format.first(), b.lines[y].format.get(1));
+            assert!(!b.lines[y].format.is_packed());
+        }
+        // A wrapped line moves several rows up at once, and nothing read the last of them.
+        b.wrap_at = 5;
+        let before = b.lines.len();
+        b.feed(b"one two three four five\n", true);
+        assert_eq!(b.lines.len() - before, 5);
+        assert!([last, last + 2].iter().all(|&y| b.lines[y].format.is_packed()));
+        assert_eq!(b.lines[0].format[0].fg, b.palette.ansi[0]);
+        assert_eq!(b.lines[0].format[5], b.lines[0].format[0]);
+        assert_eq!(b.lines[0].format[6].fg, b.palette.ansi[8], "bold is bright");
+        assert_eq!(b.lines[0].format[10].fg, b.palette.fg);
+        // An edit counts, also after the row is packed again.
+        whole.lines[3].format[0].flags = Attr::ITALIC;
+        whole.lines[3].format.pack(&mut Vec::new());
+        assert_eq!(whole.lines[3].format[0].flags, Attr::ITALIC);
+        assert_ne!(whole.lines[3].format, b.lines[3].format);
+    }
+
+    #[test]
+    fn an_open_row_reads_the_same_as_runs_and_as_cells() {
+        let cell = |n: u8| TChar::new(Color::rgb(n, n, n), Color::rgb(0, 0, 0), Attr::empty(), 0);
+        // Each step adds a run, reads the cells (0) or edits them (9).
+        for steps in [
+            &[(1, 2), (1, 1), (2, 3)][..],
+            &[(1, 2), (0, 0), (1, 1), (0, 0), (2, 0)],
+            &[(1, 2), (9, 0), (1, 1), (2, 2), (0, 0)],
+            &[(9, 0), (1, 1), (0, 0), (9, 0), (3, 2)],
+            &[],
+        ] {
+            let (mut open, mut plain) = (OpenFormat::default(), Vec::new());
+            for &(n, count) in steps {
+                match n {
+                    0 => assert_eq!(*open, plain),
+                    9 => {
+                        open.push(cell(9));
+                        plain.push(cell(9));
+                    }
+                    _ => {
+                        open.add(cell(n), count);
+                        plain.resize(plain.len() + count, cell(n));
+                    }
+                }
+            }
+            let row = open.take(&LineFormat::default());
+            let whole = LineFormat::from(plain.clone());
+            assert!(row == whole && whole == row, "{steps:?}");
+            assert_eq!((row.len(), row.is_empty()), (plain.len(), plain.is_empty()));
+            let mut packed = whole.clone();
+            packed.pack(&mut Vec::new());
+            assert!(packed == row && row == packed, "{steps:?}");
+            assert!(row.all(|c| *c != cell(7)));
+            assert_eq!(row.all(|c| *c != cell(2)), !plain.contains(&cell(2)));
+            assert_eq!(*row, plain);
+            // Nothing of this row is left for the next one.
+            assert!(open.is_empty() && open.take(&row).is_empty());
+            open.add(cell(5), 2);
+            assert_eq!(*open.take(&row), [cell(5); 2]);
+        }
+    }
+
+    #[test]
     fn committed_rows_keep_distinct_ids_and_share_styles_until_edited() {
         let mut b = TBuffer::new();
         b.feed(b"abcdefgh\nijklmnop\n", true);
@@ -1465,7 +1740,8 @@ mod identity_tests {
         assert_ne!(id, 0);
         assert_ne!(id, b.lines[0].trigger_row);
         let snapshot = b.lines[0].format.clone();
-        assert_eq!(snapshot.as_ptr(), b.lines[1].format.as_ptr());
+        let shared = |a: &LineFormat, b: &LineFormat| Arc::ptr_eq(a.runs.as_ref().unwrap(), b.runs.as_ref().unwrap());
+        assert!(shared(&snapshot, &b.lines[1].format));
         b.lines[0].format[0].link_index = 7;
         assert_eq!(snapshot[0].link_index, 0);
         assert_eq!(b.lines[1].format[0].link_index, 0);

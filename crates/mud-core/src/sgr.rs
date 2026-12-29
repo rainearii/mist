@@ -106,8 +106,19 @@ impl SgrState {
 
     /// Applies the parameter string of a `CSI ... m` sequence.
     pub fn decode(&mut self, sequence: &str, palette: &Palette) {
-        let params: Vec<&str> = sequence.split(';').collect();
-        let total = params.len();
+        // Nearly every sequence is short: only a long one needs memory of its own.
+        let mut few = [""; 8];
+        let mut many = Vec::new();
+        let total = sequence.split(';').count();
+        let params: &[&str] = if total <= few.len() {
+            few.iter_mut()
+                .zip(sequence.split(';'))
+                .for_each(|(to, param)| *to = param);
+            &few[..total]
+        } else {
+            many.extend(sequence.split(';'));
+            &many
+        };
         let mut i = 0;
         while i < total {
             let param = params[i];
@@ -176,28 +187,30 @@ impl SgrState {
                     if i + 1 >= total {
                         return;
                     }
-                    let mut args: Vec<&str> = vec![param];
-                    let consumed = match params[i + 1] {
+                    let rest = &params[i + 1..];
+                    let mut args = [param, "", "", "", "", ""];
+                    let (given, consumed) = match rest[0] {
                         "5" => {
-                            args.extend(params[i + 1..].iter().take(2));
-                            2
+                            let n = rest.len().min(2);
+                            args[1..=n].copy_from_slice(&rest[..n]);
+                            (1 + n, 2)
                         }
                         "2" => {
                             // No colour space id in this form: leave its slot empty.
-                            args.push("2");
-                            args.push("");
-                            args.extend(params[i + 2..].iter().take(3));
-                            4
+                            args[1] = "2";
+                            let n = rest.len().min(4) - 1;
+                            args[3..3 + n].copy_from_slice(&rest[1..=n]);
+                            (3 + n, 4)
                         }
-                        "4" => 5,
-                        "3" => 4,
-                        _ => 1,
+                        "4" => (1, 5),
+                        "3" => (1, 4),
+                        _ => (1, 1),
                     };
-                    if args.len() > 1 {
+                    if given > 1 {
                         if tag == 38 {
-                            self.decode_38(&args, palette);
+                            self.decode_38(&args[..given], palette);
                         } else {
-                            self.decode_48(&args, palette);
+                            self.decode_48(&args[..given], palette);
                         }
                     }
                     i += consumed;

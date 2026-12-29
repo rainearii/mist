@@ -9,7 +9,7 @@ use std::{
     process::Stdio,
 };
 
-const INVALID: &str = "Could not verify the portable folder. Start the launcher using mist.";
+pub(super) const INVALID: &str = "Could not verify the portable folder. Start the launcher using mist.";
 const FAILED: &str = "Maintenance failed. Check the update configuration and connection, then try again.";
 const NO_FEED: &str = "No regular updates.json file was found.";
 
@@ -25,12 +25,12 @@ pub enum Action {
     Disable,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Selection {
-    current: u64,
-    previous: Option<u64>,
-    highest: u64,
+pub(super) struct Selection {
+    pub(super) current: u64,
+    pub(super) previous: Option<u64>,
+    pub(super) highest: u64,
 }
 
 // Use strings for release numbers so JS cannot round a u64.
@@ -44,13 +44,13 @@ pub struct View {
     available: Option<String>,
 }
 
-struct Folder {
-    running: u64,
-    root: PathBuf,
-    tool: PathBuf,
+pub(super) struct Folder {
+    pub(super) running: u64,
+    pub(super) root: PathBuf,
+    pub(super) tool: PathBuf,
 }
 
-fn program(name: &str) -> String {
+pub(super) fn program(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
 
@@ -86,7 +86,7 @@ impl Folder {
         })
     }
 
-    fn selection(&self) -> Option<Selection> {
+    pub(super) fn selection(&self) -> Option<Selection> {
         let path = self.root.join("active.json");
         if !regular(&path) {
             return None;
@@ -138,6 +138,10 @@ impl Folder {
             if !result.status.success() {
                 return Err(FAILED.into());
             }
+            if action == Action::Rollback {
+                // Without this the rollback still worked, only a second one is not offered yet.
+                let _ = super::old_versions::offer_previous(self);
+            }
             state = self.selection().ok_or(INVALID)?;
             if action == Action::Check {
                 let output = std::str::from_utf8(&result.stdout).map_err(|_| FAILED)?.trim();
@@ -174,10 +178,14 @@ impl Folder {
 
 /// The portable folder of the running program, or None outside portable mode.
 pub fn root(state: &Launcher) -> Option<PathBuf> {
+    folder(state).map(|folder| folder.root)
+}
+
+pub(super) fn folder(state: &Launcher) -> Option<Folder> {
     if !state.portable {
         return None;
     }
-    Folder::locate(&env::current_exe().ok()?, &state.directory).map(|folder| folder.root)
+    Folder::locate(&env::current_exe().ok()?, &state.directory)
 }
 
 /// Runs one action through the starter in the portable folder. Refused outside portable mode.

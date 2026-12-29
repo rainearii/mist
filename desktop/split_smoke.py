@@ -130,6 +130,36 @@ def smoke(binary, home):
                     click(left + width * 5 // 8, top + height - 16)  # its command line
                     keyboard("key", "Return")
                     receive(bob, b"bobDraft")
+                    # Drag the divider between them to the left, then type in both without a click.
+                    before = looks(left + width // 4, top + height // 2, width // 2, 40)
+                    keyboard("mousemove", str(left + width // 2), str(top + height // 2), "mousedown", "1")
+                    for part in range(1, 11):
+                        keyboard("mousemove", str(left + width // 2 - width * part // 50), str(top + height // 2))
+                        time.sleep(.05)
+                    keyboard("mouseup", "1")
+                    time.sleep(1)
+                    picture("dragged")
+                    assert looks(left + width // 4, top + height // 2, width // 2, 40) != before, "Nothing moved"
+                    kept = json.loads((root / "side-by-side.json").read_text())
+                    assert abs(kept["2"][1][0] - .3) < .01, kept
+                    enter_draft(original, bob, "afterDrag")
+                    keyboard("key", "Return")
+                    receive(bob, b"afterDrag")
+                    # What was Alice's is Bob's now.
+                    click(left + width * 2 // 5, top + height // 2)
+                    enter_draft(original, bob, "bobIsWide")
+                    keyboard("key", "Return")
+                    receive(bob, b"bobIsWide")
+                    keyboard("mousemove", str(left + width * 3 // 10), str(top + height // 2),
+                             "click", "--repeat", "2", "--delay", "80", "1")
+                    time.sleep(1)
+                    picture("even")
+                    assert json.loads((root / "side-by-side.json").read_text())["2"][1] == [], "Not even again"
+                    click(left + width * 2 // 5, top + height // 2)
+                    enter_draft(original, alice, "aliceIsBack")
+                    keyboard("key", "Return")
+                    receive(alice, b"aliceIsBack")
+                    click(left + width * 5 // 8, top + height - 16)
                     # Keys on the strip must follow the game that was clicked.
                     keyboard("key", "ctrl+Page_Up")
                     time.sleep(1)
@@ -146,4 +176,5 @@ def smoke(binary, home):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         smoke(Path(sys.argv[1]).resolve(), Path(directory))
-    print("A menu over the tabs, and two games side by side, each typed into after a click, passed")
+    print("A menu over the tabs, and two games side by side, each typed into after a click,\n"
+          "and the divider between them, passed")

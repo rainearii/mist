@@ -6,6 +6,10 @@ use mud_lua::automation::{KeyBinding, SharedAutomation};
 use mud_package::Pattern as XmlPattern;
 use std::{collections::HashMap, time::Duration};
 
+/// Room for all compiled patterns of a package. A few bytes such as `(?:…){0,40}` can take 64 KB each,
+/// and this runs before the player has agreed to anything.
+const PATTERN_ROOM: usize = 16 << 20;
+
 struct Rule {
     group: bool,
     trigger: Trigger,
@@ -70,6 +74,13 @@ impl Actions {
                 .into_function()
                 .map(Some)
         };
+        let mut room = PATTERN_ROOM;
+        let mut regex = |pattern: &str| {
+            room = room
+                .checked_sub(mud_lua::library::compiled_size(pattern))
+                .ok_or("the patterns of this package are too large")?;
+            Regex::new(pattern)
+        };
         let mut keys = Vec::new();
         for def in package.keys.drain(..) {
             keys.push(Named {
@@ -85,7 +96,7 @@ impl Actions {
             let regex = if def.regex.is_empty() {
                 None
             } else {
-                Some(Regex::new(&def.regex).map_err(|err| format!("{} alias {}: {err}", package.name, def.name))?)
+                Some(regex(&def.regex).map_err(|err| format!("{} alias {}: {err}", package.name, def.name))?)
             };
             aliases.push(Named {
                 parent: None,
@@ -106,7 +117,7 @@ impl Actions {
                 patterns.push(match pattern {
                     XmlPattern::Substring(s) => Pattern::Substring(s),
                     XmlPattern::Regex(s) => Pattern::Regex(
-                        Regex::new(&s).map_err(|err| format!("{} trigger {}: {err}", package.name, def.name))?,
+                        regex(&s).map_err(|err| format!("{} trigger {}: {err}", package.name, def.name))?,
                     ),
                     XmlPattern::Begin(s) => Pattern::BeginOfLine(s),
                     XmlPattern::Exact(s) => Pattern::Exact(s),

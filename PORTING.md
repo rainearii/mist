@@ -878,8 +878,9 @@ Closing the desktop window stops the child. There is also a
 [browser version](docs/browser.md), a Windows installer and an
 [Android app](mobile/android/README.md).
 
-- The console shows at most 400 recent rows, 65,536 UTF-16 units and
-  4,096 styled spans, including the unfinished prompt. Concealed and
+- The console loads at most 200 rows at a time, 65,536 UTF-16 units and
+  4,096 styled spans, including the unfinished prompt. After 80 rows, very
+  colourful text gets half of those spans. Concealed and
   silenced characters become spaces before serialization. Game text
   is inserted as plain text. Dim ANSI colours are brightened against
   the dark background.
@@ -890,7 +891,8 @@ Closing the desktop window stops the child. There is also a
   and silenced runs carry no action. Links support at most 32 choices,
   160 characters per label and a combined 64 KiB label budget per snapshot.
   Clicking a valid link cancels automated walking.
-- The browser polls conditional snapshots and keeps up to 100 commands
+- The page asks for the next snapshot, which the client sends when something
+  has changed, and keeps up to 100 commands
   in memory. Remote echo switches to a password field, bypasses command
   history and disables movement buttons. The Rust host discards commands
   queued under a different echo mode. After a disconnect the session stays

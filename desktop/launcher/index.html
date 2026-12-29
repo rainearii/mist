@@ -44,8 +44,14 @@
         <button id="auto-update" hidden>Enable automatic updates</button>
 </div>
 <div id="confirm-rollback" hidden>
-<p>Restore the previous release? This uses the only rollback slot. Profiles stay unchanged.</p>
+<p>Restore the previous release? M*st then skips the one you leave and waits for a newer update. Profiles stay unchanged.</p>
 <div><button id="cancel-rollback">Cancel</button><button id="restore">Restore</button></div>
+</div>
+<div id="old-versions" hidden>
+<p id="old-size"></p>
+<button id="remove-old">Remove old versions</button>
+<label class="check"><input type="checkbox" id="auto-remove"> Remove old versions after each update</label>
+<p>Always keeps this version and the three before it, so you can still go back.</p>
 </div>
 <p role="status" id="update-message"></p>
 </details>

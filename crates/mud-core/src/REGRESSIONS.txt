@@ -1,0 +1,23 @@
+
+buffer.rs and parser.rs, 28-DEC-2026:
+text_is_the_same_on_the_quick_and_the_slow_route: ASCII check of push_utf16, ASCII check of push_str
+(automation/index.rs: see mud-lua/src/REGRESSIONS.txt)
+
+Quicker coloured text, 28-DEC-2026.
+parser.rs sgr_split_…, utf8_split_…, osc_split_…: bytes kept from the last read are dropped
+buffer.rs: whole block copied for a short rest (many tests); rows_far_up_take_less_memory_and_read_the_same: list for
+    the runs not emptied (the test did not notice until it looked at every row)
+sgr.rs colour_256_and_rgb_both_forms, parameters_after_extended_colour_still_apply: more than 8 parameters lost, 5 and 2
+    forms lose their last value
+wrap.rs ascii_text_breaks_at_the_same_places_on_both_routes: spaces at the start of a continued row kept
+
+Rows as runs of equal cells from the start, 28-DEC-2026.
+buffer.rs an_open_row_reads_the_same_as_runs_and_as_cells: equal runs not joined; old cells kept after more text; edited
+    cells or runs lost; runs left after an edit or for the next row; runs of any row shared; all() without a look
+buffer.rs rows_far_up_take_less_memory_and_read_the_same: packing stops at the first packed row instead of the last one seen
+parser.rs (many tests): text of a line left for the next one
+Not noticed, as intended: OpenFormat::take without sharing (commit_decoded shares then; it only saves time)
+
+Triggers skipped by the text filter, 28-DEC-2026 (found by Mudlet's Regex_spec.lua before 0.6.2 came out).
+automation/index.rs unknown_syntax_is_always_tried, text_is_in_whatever_pcre2_matches: `(?<*` read as a named group,
+    `[[:<:]]` and `[[:>:]]` read as a class and a bracket (both seen failing before the fix)

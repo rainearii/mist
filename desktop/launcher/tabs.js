@@ -6,7 +6,8 @@
 // tabs lives here, so it is lost when a tab leaves this window.
 //
 // Order below: requests and prompts, shortcuts, unread and recent tabs, the tab
-// finder, the tab menu, building and updating tabs, tearing a tab off, drag and drop.
+// finder, the tab menu, building and updating tabs, tearing a tab off, drag and drop,
+// the dividers between games side by side.
 "use strict";
 
 const strip = document.querySelector("#tabs");
@@ -24,6 +25,8 @@ let nativePrompt = false;
 // Serialize requests so a slow poll cannot undo a newer selection.
 async function invoke(action = "list", id = "", target = "") {
   if (busy) {
+    // Of the places a divider passed meanwhile, only the last one counts.
+    if (action === "size" && queue.at(-1)?.[0] === "size" && queue.at(-1)[1] === id) queue.pop();
     if (action !== "list") queue.push([action, id, target]);
     return;
   }
@@ -382,6 +385,7 @@ function render(next) {
   // The strip is about to hide, and must not come back with the finder open.
   if (next.tabs.length === 1 && state.tabs.length > 1 && !finder.hidden) hideFinder();
   state = next;
+  renderDividers();
   const alone = onlyClose();
   if (tear && (next.tabs.length < 2 || !next.tabs.some(tab => tab.id === tear.id))) cancelTear();
   if (!changed && !selected) return;
@@ -543,6 +547,90 @@ strip.ondrop = event => {
   if (!id || id === target) return;
   invoke(state.tabs.some(tab => tab.id === id) ? "reorder" : "receive", id, target);
 };
+
+// Games side by side lie over this page and leave gaps, where these show. The host
+// says where they are, in screen pixels, and moves the games. A divider goes with
+// the mouse or the arrow keys; a double click or Enter shares the room evenly.
+const dividers = document.querySelector("#dividers");
+let held;
+function renderDividers() {
+  const wanted = state.dividers || [];
+  // A game that closes meanwhile takes its divider along.
+  if (held && !wanted.some(divider => divider.id === held.id)) held = null;
+  while (dividers.children.length > wanted.length) dividers.lastChild.remove();
+  wanted.forEach((divider, index) => {
+    const bar = dividers.children[index] || dividers.appendChild(document.createElement("div"));
+    const [left, top, width, height] = divider.place.map(side => side / devicePixelRatio + "px");
+    Object.assign(bar.style, {left, top, width, height});
+    bar.className = "divider" + (divider.upright ? " upright" : "") + (held?.id === divider.id ? " held" : "");
+    bar.dataset.id = divider.id;
+    bar.tabIndex = 0;
+    bar.title = "Drag to resize, double-click for even sizes";
+    const percent = part => String(Math.round(part * 100));
+    for (const [name, value] of Object.entries({
+      role:"separator", "aria-label":divider.upright ? "Width of the games" : "Height of the games",
+      "aria-orientation":divider.upright ? "vertical" : "horizontal",
+      "aria-valuemin":percent(divider.least), "aria-valuemax":percent(divider.most), "aria-valuenow":percent(divider.at)
+    })) bar.setAttribute(name, value);
+  });
+}
+const dividerOf = event => state.dividers?.find(divider => divider.id === event.target.closest?.(".divider")?.dataset.id);
+// Where the pointer is within the room of the games, below the tabs.
+function pointerPart(event, upright) {
+  const top = main.hidden ? 36 : main.offsetHeight;
+  return upright ? event.clientX / innerWidth : (event.clientY - top) / (innerHeight - top);
+}
+function letGo(event) {
+  if (held?.pointer !== event.pointerId) return;
+  const moved = held.last !== undefined;
+  held = null;
+  renderDividers();
+  if (moved) invoke("keepSizes");
+  // The keyboard goes back to the game, except from a question.
+  if (!pending) invoke("focusGame");
+}
+dividers.onpointerdown = event => {
+  const divider = dividerOf(event);
+  if (!divider || event.button !== 0 || held) return;
+  // Not the focus: letting go gives it back to the game.
+  event.preventDefault();
+  // By the divider itself: a double click goes to what has the pointer.
+  event.target.closest(".divider").setPointerCapture(event.pointerId);
+  held = {id:divider.id, upright:divider.upright, pointer:event.pointerId, from:divider.at,
+    offset:divider.at - pointerPart(event, divider.upright)};
+  renderDividers();
+};
+dividers.onpointermove = event => {
+  if (held?.pointer !== event.pointerId) return;
+  const at = pointerPart(event, held.upright) + held.offset;
+  // Browsers also report a pointer that rests.
+  if (Math.abs(at - (held.last ?? held.from)) < 1e-6) return;
+  held.last = at;
+  invoke("size", held.id, String(at));
+};
+dividers.onpointerup = dividers.onpointercancel = dividers.onlostpointercapture = letGo;
+dividers.ondblclick = event => {
+  const divider = dividerOf(event);
+  if (!divider) return;
+  invoke("size", divider.id, "even");
+  invoke("keepSizes");
+};
+dividers.onkeydown = event => {
+  const divider = dividerOf(event);
+  if (!divider || pending || event.ctrlKey || event.altKey || event.metaKey) return;
+  const [back, on] = divider.upright ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+  const places = {[back]:divider.at - .02, [on]:divider.at + .02, Home:divider.least, End:divider.most, Enter:"even"};
+  if (!(event.key in places)) return;
+  event.preventDefault();
+  invoke("size", divider.id, String(places[event.key]));
+  invoke("keepSizes");
+};
+// The games follow the window at once, the dividers when the host has told where they are.
+let resized;
+window.addEventListener("resize", () => {
+  clearTimeout(resized);
+  resized = setTimeout(invoke, 60);
+});
 
 invoke();
 setInterval(() => invoke(), 400);

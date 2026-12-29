@@ -305,7 +305,9 @@ var HighlightPaint;
             offset = end;
         }
     }
-    function paint(row) {
+    function paint(row, refilled = false) {
+        if (refilled)
+            painted.delete(row);
         apply(row, active);
     }
     HighlightPaint.paint = paint;

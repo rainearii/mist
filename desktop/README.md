@@ -127,9 +127,14 @@ other while there is room for about 420 pixels each, otherwise in rows. Click
 a game to type in it; its border and its tab show which one is active. A bell
 or new output in any of them counts as seen. Selecting a tab that is not on
 screen shows that game by itself, and going back to one of the shared tabs
-brings the others back. Choose **Show on its own** to take a game out. The
-arrangement is not saved when you close the window. A script cannot resize the
+brings the others back. Choose **Show on its own** to take a game out. Which
+games share the window is not saved when you close it. A script cannot resize the
 window while other games share it.
+
+Drag the gap between two games to give one of them more room; double-click it
+for even sizes. With the keyboard, press Tab in the tab bar until the gap is marked, use
+the arrow keys, Home or End, or Enter for even sizes, and Escape to return to the game.
+M*st remembers the sizes for each arrangement, also after a restart.
 
 Script windows and map views can move to
 [desktop windows of their own](../docs/user-windows.md#move-a-window-out-of-the-game).
@@ -528,10 +533,15 @@ release. Both actions require a trusted `updates.json` beside `mist`.
 See [signed updates](../docs/portable.md#signed-updates) for setup.
 
 **Roll back** appears when there is a previous release. Confirm with
-**Restore** to select that release once, even if the feed is unavailable.
-The updater remembers the highest installed release and skips it after a
-rollback. Reopen the panel to refresh status after another launcher changes
+**Restore** to select that release, even if the feed is unavailable. After a
+restart you can go back one more. The updater remembers the highest installed
+release and skips it after a rollback. Reopen the panel to refresh status after another launcher changes
 the selection.
+
+The panel also shows how much space old versions use. **Remove old versions** deletes
+them, except this version, the three before it and any that a game still runs from.
+This also happens after each update unless you clear **Remove old versions after each
+update**.
 
 Restart the launcher through `mist` to use a newly selected release.
 Existing game windows remain open on their running versions. The bundled

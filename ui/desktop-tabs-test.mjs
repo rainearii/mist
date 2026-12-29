@@ -88,8 +88,87 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll(".tab.shown").length === 2);
   await choose("alone");
   await check("alone","a");
-  await page.evaluate(()=>{ model.split = []; });
-  await page.waitForFunction(()=>!document.querySelector(".tab.shown"));
+  // The dividers show in the gaps that the games leave: here one column and one row.
+  await page.setViewportSize({width:1000,height:736});
+  await page.evaluate(()=>{ model.dividers = [
+    {id:"0.0",upright:false,place:[0,383,1000,6],at:.5,least:.25,most:.75},
+    {id:"1.0",upright:true,place:[497,36,6,347],at:.5,least:.24,most:.76}]; });
+  const upright = page.locator('.divider[data-id="1.0"]'), level = page.locator('.divider[data-id="0.0"]');
+  await upright.waitFor();
+  assert.deepEqual(await upright.boundingBox(),{x:497,y:36,width:6,height:347});
+  assert.equal(await upright.getAttribute("aria-orientation"),"vertical");
+  assert.equal(await upright.getAttribute("aria-valuenow"),"50");
+  const sizes = () => page.evaluate(()=>calls.splice(0).map(({action,id,target}) => [action,id,target]));
+  // A click alone moves nothing, and gives the keyboard back to the game.
+  // Neither does a pointer that rests, which browsers report as well.
+  await page.mouse.move(498,200);
+  await page.mouse.down();
+  await upright.dispatchEvent("pointermove",{pointerId:1,clientX:498,clientY:200});
+  await page.mouse.up();
+  assert.deepEqual(await sizes(),[["focusGame","",""]]);
+  // The divider stays under the pointer, also when that was not in its middle or leaves it.
+  await page.mouse.down();
+  await page.mouse.move(298,700,{steps:3});
+  await page.mouse.up();
+  let done = await sizes();
+  assert.ok(done.slice(0,-2).every(([action,id]) => action === "size" && id === "1.0"));
+  assert.ok(Math.abs(Number(done.at(-3)[2]) - .3) < .001,done.at(-3)[2]);
+  assert.deepEqual(done.slice(-2),[["keepSizes","",""],["focusGame","",""]]);
+  await page.mouse.move(700,386);
+  await page.mouse.down();
+  await page.mouse.move(700,456);
+  await page.mouse.up();
+  done = await sizes();
+  assert.deepEqual(done[0].slice(0,2),["size","0.0"]);
+  assert.ok(Math.abs(Number(done[0][2]) - .6) < .001,done[0][2]);
+  // While an answer is on the way only the newest place waits.
+  await page.evaluate(()=>{
+    const real = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = async (...all) => { await new Promise(r => setTimeout(r,300)); return real(...all); };
+    window.fast = () => { window.__TAURI_INTERNALS__.invoke = real; };
+  });
+  await page.mouse.move(500,200);
+  await page.mouse.down();
+  await page.mouse.move(400,200,{steps:20});
+  await page.mouse.up();
+  await page.waitForFunction(()=>calls.at(-1)?.action === "focusGame");
+  await page.evaluate(()=>fast());
+  done = await sizes();
+  assert.ok(done.length <= 5,JSON.stringify(done));
+  assert.ok(Math.abs(Number(done.at(-3)[2]) - .4) < .001,done.at(-3)[2]);
+  await upright.dblclick();
+  assert.deepEqual((await sizes()).filter(([action]) => action !== "focusGame"),[["size","1.0","even"],["keepSizes","",""]]);
+  await upright.focus();
+  for (const [key,at] of [["ArrowLeft",.48],["ArrowRight",.52],["Home",.24],["End",.76],["Enter","even"]]) {
+    await page.keyboard.press(key);
+    assert.deepEqual(await sizes(),[["size","1.0",String(at)],["keepSizes","",""]],key);
+  }
+  await page.keyboard.press("ArrowUp");
+  assert.deepEqual(await sizes(),[]);
+  await level.focus();
+  await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await sizes(),[["size","0.0","0.52"],["keepSizes","",""]]);
+  await page.keyboard.press("Escape");
+  await check("focusGame");
+  // A game that closes during a drag ends it, and the next drag works.
+  await page.evaluate(()=>{ window.kept = model.dividers; });
+  await page.mouse.move(500,200);
+  await page.mouse.down();
+  await page.evaluate(()=>{ model.split = []; model.dividers = []; });
+  await page.waitForFunction(()=>!document.querySelector(".tab.shown,.divider"));
+  await page.mouse.move(400,200,{steps:3});
+  await page.mouse.up();
+  assert.deepEqual(await sizes(),[]);
+  await page.evaluate(()=>{ model.dividers = kept; });
+  await upright.waitFor();
+  await page.mouse.move(500,200);
+  await page.mouse.down();
+  await page.mouse.move(400,200);
+  await page.mouse.up();
+  assert.deepEqual((await sizes()).map(([action]) => action),["size","keepSizes","focusGame"]);
+  await page.evaluate(()=>{ model.dividers = []; });
+  await page.waitForFunction(()=>!document.querySelector(".divider"));
+  await page.setViewportSize({width:480,height:36});
   // A right click opens the same menu, never the one of the browser with Print and Reload.
   await page.evaluate(()=>{
     window.browserMenus = [];

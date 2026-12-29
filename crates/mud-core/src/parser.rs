@@ -5,7 +5,7 @@
 
 use encoding_rs::Encoding;
 
-use crate::buffer::{BlankLineBehaviour, Line, TBuffer, NO_TIMESTAMP, WRAPPED_TIMESTAMP};
+use crate::buffer::{BlankLineBehaviour, Line, LineFormat, OpenFormat, TBuffer, NO_TIMESTAMP, WRAPPED_TIMESTAMP};
 use crate::link_style::{LinkEvent, LinkHint};
 use crate::tchar::TChar;
 
@@ -103,10 +103,23 @@ pub struct ParserState {
     pair: PartialPair,
     /// The line being received.
     line_text: Vec<u16>,
-    line_format: Vec<TChar>,
+    line_format: OpenFormat,
 }
 
 impl ParserState {
+    /// The line received so far. Its text gets just the room it needs, and the next line uses the
+    /// room of this one, unless that was a very long line.
+    fn take_line(&mut self, last: &LineFormat) -> (Vec<u16>, LineFormat) {
+        let text = if self.line_text.capacity() > 4096 {
+            std::mem::take(&mut self.line_text)
+        } else {
+            let text = self.line_text.as_slice().to_vec();
+            self.line_text.clear();
+            text
+        };
+        (text, self.line_format.take(last))
+    }
+
     /// Goes on where `previous` stopped, under this parser's own settings.
     pub(crate) fn resume(&mut self, previous: ParserState) {
         let new = std::mem::replace(self, previous);
@@ -283,7 +296,7 @@ impl ParserState {
         for b in self.pair.bytes.drain(..) {
             self.line_text
                 .push(if b.is_ascii_digit() { u16::from(b) } else { REPLACEMENT });
-            self.line_format.push(self.pair.format);
+            self.line_format.add(self.pair.format, 1);
         }
     }
 
@@ -312,7 +325,7 @@ impl ParserState {
                     let mut decoder = codec.new_decoder_without_bom_handling();
                     let (_, _, n, _) = decoder.decode_to_utf16(&self.pair.bytes, &mut out, true);
                     self.line_text.extend_from_slice(&out[..n]);
-                    self.line_format.extend(std::iter::repeat_n(self.pair.format, n));
+                    self.line_format.add(self.pair.format, n);
                     self.pair.bytes.clear();
                     continue;
                 }
@@ -332,7 +345,7 @@ impl ParserState {
                 } else {
                     REPLACEMENT
                 });
-                self.line_format.push(format);
+                self.line_format.add(format, 1);
             }
         }
     }
@@ -544,9 +557,10 @@ impl TBuffer {
             None,
             &mut crate::mxp::frames::Route::default(),
             &mut |b, _| {
+                let (text, format) = b.parser.take_line(&b.last_format);
                 result = Some(Line {
-                    text: std::mem::take(&mut b.parser.line_text),
-                    format: std::mem::take(&mut b.parser.line_format).into(),
+                    text,
+                    format,
                     time: (b.clock)(),
                     ..Line::default()
                 });
@@ -614,10 +628,11 @@ impl TBuffer {
         rows: &mut Vec<(Line, bool)>,
     ) {
         self.parse_chunk(data, true, prompt, Some(mxp), route, &mut |b, ch| {
+            let (text, format) = b.parser.take_line(&b.last_format);
             rows.push((
                 Line {
-                    text: std::mem::take(&mut b.parser.line_text),
-                    format: std::mem::take(&mut b.parser.line_format).into(),
+                    text,
+                    format,
                     time: (b.clock)(),
                     prompt: ch == END_OF_FILE,
                     ..Line::default()
@@ -648,12 +663,18 @@ impl TBuffer {
         commit: &mut dyn FnMut(&mut TBuffer, u8),
     ) {
         let mut finish = |buffer: &mut TBuffer, route: &mut crate::mxp::frames::Route<'_>, ch| {
-            if !route.line(&mut buffer.parser.line_text, &mut buffer.parser.line_format) {
+            if route.destination.is_none() || !route.line(&mut buffer.parser.line_text, &mut buffer.parser.line_format)
+            {
                 commit(buffer, ch);
             }
         };
-        let mut buf = std::mem::take(&mut self.parser.incomplete);
-        buf.extend_from_slice(data);
+        let mut kept = std::mem::take(&mut self.parser.incomplete);
+        let buf = if kept.is_empty() {
+            data
+        } else {
+            kept.extend_from_slice(data);
+            &kept
+        };
         if buf.is_empty() {
             return;
         }
@@ -664,7 +685,7 @@ impl TBuffer {
         let len = buf.len();
         // Only the marker-aware API can supply a synthetic trailing CR.
         // Raw Telnet data must decode identically at every chunk boundary.
-        let decodable = decodable_length(&buf, from_server && markers);
+        let decodable = decodable_length(buf, from_server && markers);
         let has_marker = decodable != len;
         let mut pos = 0;
 
@@ -782,8 +803,7 @@ impl TBuffer {
                 let parameters = std::str::from_utf8(&buf[start..parameters_end]).unwrap_or("");
                 match final_byte {
                     b'm' => {
-                        let palette = self.palette.clone();
-                        self.sgr.decode(parameters, &palette);
+                        self.sgr.decode(parameters, &self.palette);
                     }
                     b'C' => self.cursor_forward(parameters),
                     b'z' => {
@@ -955,10 +975,11 @@ impl TBuffer {
         let room = 999usize.saturating_sub(self.parser.line_text.len());
         let background = self.palette.bg;
         let format = TChar::new(background, background, self.sgr.flags(), 0);
-        for _ in 0..n.min(room) {
-            self.parser.line_text.push(u16::from(b' '));
-            self.parser.line_format.push(format);
-        }
+        let count = n.min(room);
+        self.parser
+            .line_text
+            .extend(std::iter::repeat_n(u16::from(b' '), count));
+        self.parser.line_format.add(format, count);
     }
 
     /// Decodes text bytes onto the pending line. Returns how many bytes at the
@@ -1038,7 +1059,7 @@ impl TBuffer {
             }
         }
         let added = parser.line_text.len() - before;
-        parser.line_format.extend(std::iter::repeat_n(format, added));
+        parser.line_format.add(format, added);
         held
     }
 
@@ -1048,9 +1069,10 @@ impl TBuffer {
         if ch == b'\r' && self.parser.line_text.is_empty() {
             return;
         }
+        let (text, format) = self.parser.take_line(&self.last_format);
         let row = Line {
-            text: std::mem::take(&mut self.parser.line_text),
-            format: std::mem::take(&mut self.parser.line_format).into(),
+            text,
+            format,
             time: (self.clock)(),
             prompt: ch == END_OF_FILE,
             ..Line::default()
@@ -1144,17 +1166,38 @@ impl TBuffer {
             self.shrink_after_append(previous_len);
         }
         self.trim_units();
+        self.pack_old_rows();
     }
 }
 
 fn push_str(out: &mut Vec<u16>, s: &str) {
-    out.extend(s.encode_utf16());
+    if s.is_ascii() {
+        out.extend(s.bytes().map(u16::from));
+    } else {
+        out.extend(s.encode_utf16());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tchar::{Attr, Color};
+
+    #[test]
+    fn text_is_the_same_on_the_quick_and_the_slow_route() {
+        for text in ["", "plain", "\0\x7f", "caf\u{e9}", "\u{80}", "a\u{1f600}b", "\u{fffd}"] {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let mut out = vec![1];
+            push_str(&mut out, text);
+            assert_eq!(out[1..], units, "{text:?}");
+            let mut out = "x".to_string();
+            crate::buffer::push_utf16(&mut out, &units);
+            assert_eq!(out[1..], *text);
+        }
+        let mut out = String::new();
+        crate::buffer::push_utf16(&mut out, &[0x61, 0xd83d, 0x62]);
+        assert_eq!(out, "a\u{fffd}b");
+    }
 
     #[test]
     fn a_new_connection_keeps_the_link_and_palette_settings() {
@@ -1639,105 +1682,9 @@ mod tests {
         assert_eq!(texts(&b), ["one ", "two ", "three", "x", ""]);
     }
 }
-/// Private parser copy for bounded read-ahead. It never sees the live
-/// scrollback, link store, clock, or trigger callbacks.
-pub struct IngestPipeline(TBuffer);
-
-pub struct Prediction {
-    retained_style: crate::mxp::Style,
-    before: crate::SgrState,
-    after: crate::SgrState,
-    palette: crate::Palette,
-    row: Line,
-}
-
-impl TBuffer {
-    fn aligned(&self) -> bool {
-        let p = &self.parser;
-        matches!(p.decoder, TextDecoder::Utf8)
-            && p.incomplete.is_empty()
-            && p.line_text.is_empty()
-            && !p.got_esc
-            && !p.got_esc_charset
-            && !p.got_csi
-            && !p.got_osc
-            && !p.got_string
-            && p.uri_hint == 0
-    }
-
-    pub fn ingest_pipeline(&self) -> Option<IngestPipeline> {
-        if !self.aligned() {
-            return None;
-        }
-        let mut copy = Self::new();
-        copy.palette = self.palette.clone();
-        copy.sgr = self.sgr.clone();
-        copy.parser.retained_style = self.parser.retained_style;
-        copy.clock = || 0;
-        Some(IngestPipeline(copy))
-    }
-
-    /// Validate again after every trigger. A rejected prediction has no
-    /// side effects and its bytes must go through the regular parser.
-    pub fn accept_prediction(&mut self, prediction: Prediction) -> Option<Line> {
-        if !self.aligned()
-            || self.parser.retained_style != prediction.retained_style
-            || self.palette != prediction.palette
-            || self.sgr != prediction.before
-        {
-            return None;
-        }
-        self.sgr = prediction.after;
-        let now = (self.clock)();
-        self.parser.hints.event(LinkEvent::Output, now);
-        let mut row = prediction.row;
-        row.time = (self.clock)();
-        Some(row)
-    }
-}
-
-impl IngestPipeline {
-    pub fn predict(&mut self, bytes: &[u8]) -> Option<Prediction> {
-        // Only complete UTF-8 lines with ordinary text and CSI are eligible.
-        // OSC, MXP, prompts and partial sequences stay on the session thread.
-        let body = bytes.strip_suffix(b"\n")?;
-        if body.len() > 8192
-            || body.iter().any(|b| is_commit_char(*b, false))
-            || body.split(|b| *b == ESC).skip(1).any(|s| !s.starts_with(b"["))
-        {
-            return None;
-        }
-        let before = self.0.sgr.clone();
-        let row = self.0.decode_segment(bytes)?;
-        if !self.0.aligned() {
-            return None;
-        }
-        Some(Prediction {
-            retained_style: self.0.parser.retained_style,
-            before,
-            after: self.0.sgr.clone(),
-            palette: self.0.palette.clone(),
-            row,
-        })
-    }
-}
-
 #[cfg(test)]
-mod ingest_tests {
+mod frame_tests {
     use super::*;
-    #[test]
-    fn reject_stale_predictions_and_defer_link_sequences() {
-        let mut b = TBuffer::new();
-        let mut worker = b.ingest_pipeline().unwrap();
-        let first = worker.predict(b"\x1b[31mred\n").unwrap();
-        let second = worker.predict(b"still red\n").unwrap();
-        let row = b.accept_prediction(first).unwrap();
-        b.commit_decoded(row, &mut |b, _| b.feed(b"\x1b[32m", true));
-        assert!(b.accept_prediction(second).is_none());
-        assert!(worker.predict(b"\x1b]8;;send:n\x07north\n").is_none());
-        b.feed(b"partial", true);
-        assert!(b.ingest_pipeline().is_none());
-    }
     #[test]
     fn rejected_frames_stay_literal_and_unknown_destinations_leave_text_in_main() {
         let mut b = TBuffer::default();

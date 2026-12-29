@@ -74,7 +74,7 @@ try {
   assert.ok(!(await log.textContent()).includes("Resume"));
   await page.locator("#latest").click();
   await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Resume"));
-  // The initial snapshot is limited to 400 rows. Paging from a frozen
+  // The initial snapshot is limited to 200 rows. Paging from a frozen
   // view must still start at its first visible row after new text arrives.
   await page.waitForFunction(()=>!document.querySelector("#scroll-older").disabled);
   await log.evaluate(node=>node.scrollTop=0);
@@ -88,7 +88,7 @@ try {
     const end=pane.hidden ? box.bottom : pane.getBoundingClientRect().top;
     const seen=[...node.children].filter(row=>{
       const at=row.getBoundingClientRect();
-      return at.bottom>box.top+1 && at.top<end-1;
+      return at.bottom>box.top+2 && at.top<end-1;
     }).map(row=>row.textContent.replace(/^[\d:.]+ /,""));
     return {rows:node.children.length, top:node.scrollTop, seen,
       below:node.scrollHeight-node.scrollTop-node.clientHeight};
@@ -115,7 +115,7 @@ try {
   await seeing("Main-1!");
   let now=await view();
   assert.equal(now.top,0);
-  assert.equal(now.rows,400);
+  assert.equal(now.rows,200);
   assert.ok(await page.locator("#scroll-older").isDisabled());
   // A page of old rows from the client brings the newest ones along.
   await newest("Still live");
@@ -219,19 +219,27 @@ try {
       return row.textContent.replace(/^[\d:.]+ /,"")!==last;
     },last);
     now=await view();
-    assert.equal(now.rows,400);
+    assert.equal(now.rows,200);
     for (const n of number(now.seen)) passed.add(n);
   }
   assert.deepEqual(Array.from({length:450},(_,i)=>i+1).filter(n=>!passed.has(n)),[],"rows never shown");
   // The wheel crosses into the next rows without moving the ones on screen,
   // and following resumes at the end.
   await log.evaluate(node=>node.scrollTop=node.scrollHeight);
-  await seeing("Main-400!");
+  await seeing("Main-200!");
   const before=(await view()).seen;
   await log.hover();
   await page.mouse.wheel(0,1);
-  await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Burst-19"));
+  await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Main-201!"));
   assert.deepEqual((await view()).seen.slice(0,5),before.slice(0,5));
+  const rowsOf=()=>log.evaluate(node=>[node.firstChild.textContent,node.textContent.includes("Burst-19")]);
+  for (let i=0, at=await rowsOf(); i<9 && !at[1]; i++) {
+    await log.evaluate(node=>node.scrollTop=node.scrollHeight);
+    await page.mouse.wheel(0,1);
+    await page.waitForFunction(first=>document.querySelector("#log").firstChild.textContent!==first,at[0]);
+    at=await rowsOf();
+  }
+  assert.ok((await rowsOf())[1],"the end comes page by page");
   await log.evaluate(node=>node.scrollTop=node.scrollHeight);
   await page.locator("#latest").waitFor();
   await pause(100);
@@ -241,19 +249,24 @@ try {
   await page.waitForFunction(()=>!document.querySelector("#latest").hidden);
   await log.hover();
   const top=(await view()).seen.slice(0,5);
+  // Shows the row above the first one that is there now.
+  const above=()=>log.evaluate(node=>"Main-"+(node.firstChild.textContent.match(/Main-(\d+)!/)[1]-1)+"!");
+  const older=text=>page.waitForFunction(text=>document.querySelector("#log").textContent.includes(text),text);
+  let next=await above();
   await page.mouse.wheel(0,-1);
-  await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Main-1!"));
+  await older(next);
   assert.deepEqual((await view()).seen.slice(0,5),top);
   await page.locator("#latest").click();
   await page.waitForFunction(()=>document.querySelector("#latest").hidden);
   // A finger pulling down at the top loads older rows too.
   await log.evaluate(node=>node.scrollTop=0);
   await page.locator("#latest").waitFor();
+  next=await above();
   await log.evaluate(node=>{
     for (const [type,clientY] of [["touchstart",100],["touchmove",105],["touchmove",130]])
       node.dispatchEvent(new TouchEvent(type,{touches:[new Touch({identifier:1,target:node,clientX:50,clientY})]}));
   });
-  await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Main-1!"));
+  await older(next);
   await page.locator("#latest").click();
   await page.waitForFunction(()=>document.querySelector("#latest").hidden);
   // A package map or label over the corner must not swallow the click.

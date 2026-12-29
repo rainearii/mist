@@ -1,0 +1,22 @@
+Guards broken on purpose, one at a time, and the test that failed for each.
+
+automation/index.rs of mud-core and automation/pass.rs, 28-DEC-2026. Tests in index_tests.rs and pass_tests.rs:
+text_of_known_patterns, text_is_in_whatever_pcre2_matches: choice, group that may be left out, ? and *, {}, lookahead,
+    lookbehind, ] first in a class, [:name:] in a class
+unknown_syntax_is_always_tried: (*verb), \Q \E \c in a class, letters after a backslash
+files_new_triggers_and_forgets_old_ones: rebuild, piece of text seen twice, one pattern of several without text
+index_changes_no_call_and_no_order: always-tried triggers, line sequences, triggers held open before the line, before
+    this parent's turn and during it, triggers newer than the index, doubles, already visited ones, ones added during
+    the walk, other parents' open triggers, text captured on an earlier line
+regexes_see_their_own_text_of_a_broken_row: separate text for regular expressions
+only_possible_matches_get_a_turn: index that picks everything
+a_nested_line_stops_a_chain_that_is_too_long: index used in a nested pass that can meet new triggers
+a_nested_line_leaves_triggers_over_the_limit_for_the_next_line: limit on additions
+Not broken: a_nested_line_keeps_the_generation_of_what_it_runs (the guard is older than the index)
+
+automation/capture_globals.rs, 28-DEC-2026:
+unread_lines_keep_their_own_text: two slots for the text of the line
+
+Less work for each line, 28-DEC-2026.
+automation.rs a_line_is_laid_out_on_its_own_rows_only: a row with an indent, or with other text, taken as the whole line
+capture_globals.rs unread_lines_keep_their_own_text: one text for both lines

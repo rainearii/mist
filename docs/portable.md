@@ -208,15 +208,29 @@ from the pack.
 | --- | --- |
 | `./mist --check-update` | Check signed metadata without installing |
 | `./mist --update` | Install a newer matching release |
-| `./mist --rollback` | Select the previous pair once and skip the rolled-back sequence |
+| `./mist --rollback` | Select the previous pair and skip the rolled-back sequence |
 
 The selection changes only after both programs verify and are staged.
-Running games keep their original binaries. Older version directories
-are retained. Close all windows before removing unused releases. Keep
-the active and previous versions. If an interrupted install leaves an
-unselected numbered directory, move it aside before retrying. Updates
-do not replace the bootstrap itself. Upgrade that manually from a
-trusted pack if the update format changes.
+Running games keep their original binaries.
+
+After a rollback, the connection manager offers the next earlier version, so
+you can go back further. In a terminal, `--rollback` works again only once
+the connection manager has been open.
+
+After an update has opened its connection manager, M*st removes the older
+version directories. It keeps the active version, the three before it and every
+version that a game still runs from. Clear **Updates → Remove old versions
+after each update** to keep them all, or create `keep-old-versions.txt` next
+to the launcher. **Remove old versions** does it at once. If you use only the
+terminal, close all windows and delete them yourself.
+
+An update that stops halfway, for example on a full disk, is tried again. What it left
+behind is moved to a folder such as `versions/N.leftover`, which you can delete.
+
+Updates do not replace the `mist` program itself. To get a newer one, run the newer Setup
+on Windows, or copy `mist` (`mist.exe`) from a newer download over yours while M\*st is
+closed. The one from 0.6.1 or earlier does not try a failed update again: it
+waits for the next release.
 
 ## Updates from GitHub
 

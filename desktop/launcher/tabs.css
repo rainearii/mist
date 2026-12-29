@@ -57,9 +57,23 @@ option {background:#303135; color:#fff; font-size:13px}
 
 main[data-tear]::after {
   content:"Drag above or below the tab bar · Esc to cancel";
-  position:fixed; inset:0; display:grid; place-items:center; pointer-events:none;
+  position:fixed; inset:0 0 auto; height:36px; display:grid; place-items:center; pointer-events:none;
   background:#242528; color:#fff;
 }
 main[data-tear="release"]::after {content:"Release to detach · Esc to cancel"; color:#94dfd4}
 :root[data-theme="light"] main[data-tear]::after {background:#ebf1f5; color:#233947}
 :root[data-theme="light"] main[data-tear="release"]::after {color:var(--sea)}
+
+/* With games side by side this page lies behind them, and shows in the gaps between them. */
+.divider {position:fixed; touch-action:none; cursor:row-resize; background:#3a3c42}
+.divider::after {content:""; position:absolute; inset:0; margin:auto; width:36px; height:2px; border-radius:1px; background:#8b9098}
+.divider.upright {cursor:col-resize}
+.divider.upright::after {width:2px; height:36px}
+.divider:hover,.divider.held {background:#94dfd4}
+.divider:is(:hover,.held)::after {background:#18191b}
+.divider:focus-visible {outline-offset:-1px; background:#fbd895}
+:root[data-theme="light"] .divider {background:#b9c6cf}
+:root[data-theme="light"] .divider::after {background:#5d707c}
+:root[data-theme="light"] .divider:is(:hover,.held) {background:var(--sea)}
+:root[data-theme="light"] .divider:is(:hover,.held)::after {background:white}
+:root[data-theme="light"] .divider:focus-visible {background:#004d91}

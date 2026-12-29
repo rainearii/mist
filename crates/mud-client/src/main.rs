@@ -821,6 +821,82 @@ fn edit_rules(
     }
 }
 
+/// The least and the most time between two screens.
+const FRAMES: [Duration; 2] = [Duration::from_millis(2), Duration::from_millis(80)];
+
+/// How long to wait after a screen that took `cost` to make. The first ones
+/// after a `quiet` moment follow each other quickly, so a reply shows at once.
+/// While news keeps coming the pause doubles from `last`, which saves work.
+fn frame_pause(last: Duration, quiet: Duration, cost: Duration) -> Duration {
+    let [least, most] = FRAMES;
+    if quiet >= most {
+        return least;
+    }
+    (last * 2).max(cost * 8).min(most)
+}
+
+/// Game text that has arrived and is not on a screen yet. A screen with only
+/// the first part of it would hold up the rest, so what is there is read first.
+#[derive(Default)]
+struct Unshown {
+    since: Option<Instant>,
+    /// How often in a row nothing more was there to read.
+    empty: u8,
+    /// Bytes from large reads, one after the other.
+    burst: usize,
+}
+
+impl Unshown {
+    /// Text that takes longer than this to handle is shown in parts.
+    const MOST: Duration = Duration::from_millis(8);
+    /// The end of this much text at once does not wait for its turn. A steady
+    /// stream comes in small reads, so it keeps the slower pace.
+    const BURST: usize = 64 * 1024;
+    const LARGE_READ: usize = 8 * 1024;
+
+    fn read(&mut self) {
+        self.since.get_or_insert_with(Instant::now);
+        self.empty = 0;
+    }
+
+    fn received(&mut self, bytes: usize) {
+        if bytes >= Self::LARGE_READ {
+            self.burst += bytes;
+        } else if self.burst < Self::BURST {
+            self.burst = 0;
+        }
+    }
+
+    fn bursting(&self) -> bool {
+        self.burst >= Self::BURST
+    }
+
+    fn in_burst(&self) -> bool {
+        self.bursting() && self.since.is_some()
+    }
+
+    fn burst_ended(&self) -> bool {
+        self.in_burst() && self.empty >= 3
+    }
+
+    fn shown(&mut self) {
+        let burst = if self.burst_ended() { 0 } else { self.burst };
+        *self = Self {
+            burst,
+            ..Self::default()
+        };
+    }
+
+    /// The socket is looked at between two of these.
+    fn nothing_more(&mut self) {
+        self.empty += 1;
+    }
+
+    fn wait(&self) -> bool {
+        self.empty < 3 && self.since.is_some_and(|since| since.elapsed() < Self::MOST)
+    }
+}
+
 async fn drive(
     session: &mut Session,
     socket: &mut dyn transport::Stream,
@@ -836,13 +912,16 @@ async fn drive(
     ),
 ) -> Result<End> {
     let mut deadline: Option<Instant> = None;
-    let mut buffer = [0u8; 8192];
+    // A burst takes few rounds of this loop, each of about two milliseconds.
+    let mut buffer = vec![0u8; 64 * 1024];
     // A new connection always starts idle, even if the map survived reconnect.
     let mut walk = walking::Walk::default();
     let mut links = links::Links::default();
     let mut drag = None;
     let mut matches = serde_json::Value::Null;
     let mut next_frame = Instant::now();
+    let mut frame = FRAMES[0];
+    let mut unshown = Unshown::default();
     let mut last_mode = None;
     // Settings are confirmed once the page can read them, so that its next
     // click cannot act on the old ones.
@@ -952,19 +1031,29 @@ async fn drive(
         if let Some(remaining) = attention::wait(session) {
             wait = wait.min(remaining.max(Duration::from_millis(80)));
         }
+        let mut settling = false;
         if let Input::Web(ui) = &*input {
             // Coalesce bursts of socket reads. Echo-mode changes are urgent.
-            if Instant::now() >= next_frame || last_mode != Some(session.remote_echo) {
+            let due = unshown.burst_ended() || Instant::now() >= next_frame;
+            settling = if due { unshown.wait() } else { unshown.in_burst() };
+            if due && !settling || last_mode != Some(session.remote_echo) {
                 if session.remote_echo && last_mode != Some(true) {
                     package_manager::clear_review(session);
                 }
                 session.lua.set_app_data(recorder.view());
+                let began = Instant::now();
                 screen::publish(ui, &mut links, session, &walk, &matches);
                 for reply in applied.drain(..) {
                     let _ = reply.send(true);
                 }
                 last_mode = Some(session.remote_echo);
-                next_frame = Instant::now() + Duration::from_millis(80);
+                unshown.shown();
+                frame = frame_pause(frame, began.saturating_duration_since(next_frame), began.elapsed());
+                if unshown.bursting() {
+                    // More screens of it would be old before they are drawn.
+                    frame = FRAMES[1];
+                }
+                next_frame = Instant::now() + frame;
             } else {
                 wait = wait.min(next_frame.saturating_duration_since(Instant::now()));
             }
@@ -984,16 +1073,20 @@ async fn drive(
             Some(job) = mcp.recv() => mcp.handle(session, job),
             Some(completion) = scripts.recv() => scripts.deliver(session,completion)?,
             Some(completion) = downloads.recv() => completion.deliver(session)?,
+            _ = tokio::task::yield_now(), if settling && !session.receiving() => unshown.nothing_more(),
             // The rest of an inflated read, a step at a time between inputs.
             _ = tokio::task::yield_now(), if session.receiving() => {
                 if session.take_private_line() { recorder.hide_line(); }
                 if let Err(error) = session.receive_step(&[], |data| recorder.append(data)) { return Ok(lost(error)); }
+                unshown.read();
             }
             read = socket.read(&mut buffer), if !session.receiving() => {
                 let n = match read { Ok(n) => n, Err(error) => return Ok(lost(error)) };
                 if n == 0 { break; }
+                unshown.received(n);
                 if session.take_private_line() { recorder.hide_line(); }
                 if let Err(error) = session.receive_step(&buffer[..n], |data| recorder.append(data)) { return Ok(lost(error)); }
+                unshown.read();
             }
             line = input.recv(), if deadline.is_none() => match line? {
                 Some(Command::Transcript{generation,revision,start,html,timestamps})=>{
@@ -2235,6 +2328,66 @@ async fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screens_come_quickly_at_first_and_slower_in_a_stream() {
+        let ms = Duration::from_millis;
+        let mut pause = ms(80);
+        let stream = [500, 0, 5, 0, 0, 79, 80].map(|quiet| {
+            pause = frame_pause(pause, ms(quiet), ms(1));
+            pause.as_millis()
+        });
+        assert_eq!(stream, [2, 8, 16, 32, 64, 80, 2]);
+        // A screen that takes long to make leaves time for the game.
+        let costly = [1, 5, 10, 500].map(|cost| frame_pause(ms(2), ms(1), ms(cost)).as_millis());
+        assert_eq!(costly, [8, 40, 80, 80]);
+    }
+
+    #[test]
+    fn text_that_is_there_is_read_before_the_screen() {
+        let mut text = Unshown::default();
+        assert!(!text.wait(), "a screen without new text");
+        text.read();
+        (0..2).for_each(|_| text.nothing_more());
+        assert!(text.wait());
+        text.read();
+        (0..2).for_each(|_| text.nothing_more());
+        assert!(text.wait(), "more came");
+        text.nothing_more();
+        assert!(!text.wait(), "nothing more came");
+        text.read();
+        std::thread::sleep(Unshown::MOST);
+        text.read();
+        assert!(!text.wait(), "a stream holds up the screen");
+    }
+
+    #[test]
+    fn the_end_of_a_burst_is_shown_at_once() {
+        let read = |text: &mut Unshown, bytes| {
+            text.received(bytes);
+            text.read();
+        };
+        let look = |text: &mut Unshown| (0..3).for_each(|_| text.nothing_more());
+        let mut text = Unshown::default();
+        (0..8).for_each(|_| read(&mut text, 8192));
+        text.shown();
+        assert!(text.bursting() && !text.in_burst(), "all of it so far is on the screen");
+        read(&mut text, 100);
+        assert!(text.in_burst() && !text.burst_ended(), "more may be there");
+        look(&mut text);
+        assert!(text.burst_ended());
+        text.shown();
+        assert!(!text.bursting());
+        read(&mut text, 100);
+        look(&mut text);
+        assert!(!text.burst_ended(), "once for each burst");
+        // Lines that come one by one, and large reads far apart.
+        for bytes in [100, 8192].repeat(2000) {
+            read(&mut text, bytes);
+            look(&mut text);
+            assert!(!text.in_burst());
+        }
+    }
 
     #[test]
     fn a_dropped_connection_is_told_in_plain_words() {

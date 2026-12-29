@@ -297,6 +297,59 @@ fn fit_native_frame(hwnd: windows::Win32::Foundation::HWND) -> windows::core::Re
     Ok(())
 }
 
+/// Whether a program was started with the wish that its window leaves the keyboard where it is.
+#[cfg(windows)]
+fn starts_quietly(info: &windows_sys::Win32::System::Threading::STARTUPINFOW) -> bool {
+    use windows_sys::Win32::{
+        System::Threading::STARTF_USESHOWWINDOW,
+        UI::WindowsAndMessaging::{SW_MINIMIZE, SW_SHOWMINIMIZED, SW_SHOWMINNOACTIVE, SW_SHOWNA, SW_SHOWNOACTIVATE},
+    };
+    info.dwFlags & STARTF_USESHOWWINDOW != 0
+        && [
+            SW_MINIMIZE,
+            SW_SHOWMINIMIZED,
+            SW_SHOWMINNOACTIVE,
+            SW_SHOWNA,
+            SW_SHOWNOACTIVATE,
+        ]
+        .contains(&i32::from(info.wShowWindow))
+}
+
+/// Shows a new window. On Windows it only gets the keyboard if the player has not gone on in another
+/// program: `set_focus` of tao presses Alt to take it even then.
+fn show_new(window: tauri::Window) -> tauri::Result<()> {
+    window.clone().run_on_main_thread(move || {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::{
+                System::Threading::{GetStartupInfoW, STARTUPINFOW},
+                UI::WindowsAndMessaging::{SetForegroundWindow, ShowWindow, SW_SHOWNOACTIVATE},
+            };
+            static FIRST: AtomicBool = AtomicBool::new(true);
+            let mut info = STARTUPINFOW::default();
+            // SAFETY: Windows fills in a structure of its own.
+            unsafe { GetStartupInfoW(&mut info) };
+            let quiet = FIRST.swap(false, Ordering::AcqRel) && starts_quietly(&info);
+            let Ok(hwnd) = window.hwnd() else { return };
+            if quiet {
+                // SAFETY: The window is alive, and this is its own thread.
+                unsafe { ShowWindow(hwnd.0, SW_SHOWNOACTIVATE) };
+            }
+            // This does nothing more to a window that is on the screen already.
+            let _ = window.show();
+            if !quiet {
+                // SAFETY: As above. Windows refuses when the player is busy elsewhere.
+                unsafe { SetForegroundWindow(hwnd.0) };
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    })
+}
+
 fn show_fitted(window: &tauri::WebviewWindow, min: (f64, f64)) -> tauri::Result<()> {
     let fit = || -> tauri::Result<()> {
         let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) else {
@@ -321,8 +374,7 @@ fn show_fitted(window: &tauri::WebviewWindow, min: (f64, f64)) -> tauri::Result<
     if fit().is_err() {
         debug("Monitor work area unavailable, using system placement");
     }
-    window.show()?;
-    let _ = window.set_focus();
+    show_new(window.as_ref().window())?;
     #[cfg(windows)]
     {
         let shown = window.clone();
@@ -682,6 +734,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_quiet_start_is_known_by_what_the_starter_asked() {
+        let asked = |flags, show| {
+            starts_quietly(&windows_sys::Win32::System::Threading::STARTUPINFOW {
+                dwFlags: flags,
+                wShowWindow: show,
+                ..Default::default()
+            })
+        };
+        assert!([2, 4, 6, 7, 8].into_iter().all(|show| asked(1, show)));
+        assert!([1, 3, 5, 10].into_iter().all(|show| !asked(1, show)));
+        assert!(!asked(0, 4), "the number only counts with its flag");
+    }
 
     #[test]
     fn both_passkey_flags_sign_in_through_the_browser() {

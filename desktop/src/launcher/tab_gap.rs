@@ -3,6 +3,7 @@
 //! A page that has the window to itself fills it, and leaves room for the strip below
 //! its toolbar. It says where, and which parts of that room something of its own covers,
 //! such as an open menu. Those parts are cut out of the strip, for the eye and the mouse.
+//! Between games side by side the strip shows the dividers, and the games are what is cut out.
 use tauri::Webview;
 
 /// A report from a page, in screen pixels.
@@ -18,6 +19,8 @@ pub type Hole = [i32; 4];
 const PREFIX: &str = "about:blank#mist-Tabs-";
 /// More than this never overlap in practice.
 const MOST: usize = 8;
+/// Larger than any strip. Its new size can still be on the way when the holes are cut.
+const ALL: i32 = 32_000;
 
 /// Reads what a page asks for: `<top>` and up to eight `-<left>.<top>.<width>.<height>`.
 pub fn read(address: &str) -> Option<Gap> {
@@ -100,7 +103,7 @@ pub fn raise(strip: &Webview, holes: Vec<Hole>) -> tauri::Result<()> {
         let Some(window) = view.window() else { return };
         window.raise();
         let scale = view.scale_factor();
-        let all = cairo::RectangleInt::new(0, 0, view.allocated_width().max(1), view.allocated_height().max(1));
+        let all = cairo::RectangleInt::new(0, 0, ALL, ALL);
         let left = cairo::Region::create_rectangle(&all);
         for hole in holes {
             let [x, y, w, h] = hole.map(|side| side / scale);
@@ -117,7 +120,7 @@ pub fn raise(strip: &Webview, holes: Vec<Hole>) -> tauri::Result<()> {
     use windows::Win32::{
         Foundation::{HWND, RECT},
         Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, GetWindowRgnBox, SetWindowRgn, RGN_DIFF, RGN_ERROR},
-        UI::WindowsAndMessaging::{GetClientRect, SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE},
+        UI::WindowsAndMessaging::{SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE},
     };
     strip.with_webview(move |view| {
         let mut window = HWND::default();
@@ -143,10 +146,7 @@ pub fn raise(strip: &Webview, holes: Vec<Hole>) -> tauri::Result<()> {
                 }
                 return;
             }
-            if GetClientRect(window, &mut size).is_err() {
-                return;
-            }
-            let left = CreateRectRgn(0, 0, size.right, size.bottom);
+            let left = CreateRectRgn(0, 0, ALL, ALL);
             for [x, y, w, h] in holes {
                 let hole = CreateRectRgn(x, y, x + w, y + h);
                 let _ = CombineRgn(Some(left), Some(left), Some(hole), RGN_DIFF);

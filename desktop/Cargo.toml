@@ -1,6 +1,6 @@
 [package]
 name = "mud-desktop"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 
@@ -36,5 +36,5 @@ webkit2gtk = "3.1" # The version that wry uses.
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39" # The version that wry uses.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_System_Registry", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_System_Registry", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

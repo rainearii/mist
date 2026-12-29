@@ -107,7 +107,8 @@ try {
   await page.fill("#display [name=columns]", "150");
   await page.click("#display-apply");
   await until(() => told() === 150, "The game was not told the chosen width");
-  if (await page.locator("#display").isVisible()) await page.click("#display-close");
+  // The dialog closes by itself, sometimes just after the game is told.
+  await page.locator("#display").waitFor({ state: "hidden" });
   await fills(150, "chosen width");
   assert.deepEqual(errors, []);
   console.log("Text wraps at the window or the chosen width, and the game is told");

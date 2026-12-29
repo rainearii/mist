@@ -1,5 +1,22 @@
 # Client security review
 
+## Review before 0.6.2
+
+On 28 December 2026 two AI reviewers read and tested the changes since 25 December,
+without seeing earlier reviews. They sent random hostile text through real sessions and odd requests to
+the browser gateway, and found no crash there. They found three problems, all
+fixed in 0.6.2:
+
+- A tiny package could use gigabytes of memory while M\*st only showed what was in
+  it. The patterns of one package may now take 16 MB.
+- An update that could not be saved was skipped until the next release.
+- Uninstalling a package named `AdjustableContainer`, `AdjustableTabWindow` or `speech`
+  deleted files that other scripts had saved in the folder of that name.
+
+They did not test on Windows, on real phones or with encrypted connections. The signed
+update list has no expiry date, so someone who controls the feed can hold an update back
+but cannot forge one.
+
 ## Build 95 login filters
 
 The synthetic login test includes a PIN command after a semicolon and

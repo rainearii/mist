@@ -23,7 +23,7 @@ const CONFIG_LIMIT: usize = 1 << 20;
 
 // The profile, its scripts or Mudlet's own use these. A package of that name
 // would share the folder.
-const SHARED: [&str; 12] = [
+const SHARED: [&str; 15] = [
     "map",
     "maps",
     "log",
@@ -36,6 +36,9 @@ const SHARED: [&str; 12] = [
     "assets",
     "spelling",
     "tailscale",
+    "speech",
+    "AdjustableContainer",
+    "AdjustableTabWindow",
 ];
 
 pub(crate) struct Home {
@@ -687,6 +690,9 @@ mod tests {
             ".mist-packages",
             "Log",
             "maps. ",
+            "speech",
+            "AdjustableContainer",
+            "adjustabletabwindow",
         ] {
             assert!(!own_name(name), "{name:?}");
         }

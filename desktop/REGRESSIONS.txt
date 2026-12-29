@@ -7,3 +7,31 @@ Guards broken on purpose, one at a time, and the check that failed.
 - look.rs makes the game's folder readable by others: a_folder_made_for_a_look_is_private
 - launcher.rs ties the sign-in site to the whole connection, or only to the name: a_sign_in_site_belongs_to_the_saved_server
 - ui/app.ts keeps lastView after a failed size report: ui/two-pages-test.mjs, the size after a failed report
+- old_versions.rs, one change each:
+  removes a version that runs: a_release_with_an_open_game_stays_until_it_closes
+  keeps two instead of three: the_start_keeps_the_selected_release_and_three_before
+  removes the one to go back to, or offers another one over it: the_release_to_go_back_to_stays_even_if_it_is_older
+  removes the version it runs from, or cleans up before the new one has opened: an_update_that_has_not_opened_yet_removes_nothing_by_itself
+  removes newer numbers, names like 01, or folders with other files: newer_and_unknown_folders_stay
+  takes another lock than the starter: nothing_is_removed_while_the_starter_selects_a_release
+  ignores the setting: the_setting_stops_the_start_but_not_the_button
+  offers an incomplete version, or none, after a rollback: after_a_rollback_the_next_earlier_release_is_offered
+- launcher.js clears an update's answer, never asks at the start, does not read the state again after it, loses
+  the focus, swaps the switch, or hides that some are in use: ui/launcher-updates-test.mjs
+
+A new window and the keyboard (main.rs show_new), 28-DEC-2026
+- Up to 0.6.1 every start took the keyboard, although the starter asked it not to: 11 of 11 starts in tools-wincheck/versus
+  ("took_focus" of the test start; Mudlet 0 of 9). tao's set_focus presses Alt to get it.
+
+Dividers between games side by side (tab_panes.rs, tab_views.rs, tabs.js), 28-DEC-2026
+- tab_panes.rs, one change each:
+  lets a divider pass the smallest size: a_divider_does_not_push_its_neighbour
+  takes NaN as a place: a_divider_moves_only_its_own_row_and_stops_at_the_smallest_size
+  does not keep the smallest size, or the room between two dividers, in a smaller window: a_smaller_window_keeps_every_game_and_gives_the_sizes_back
+  saves over the sizes of other arrangements: sizes_are_kept_for_each_arrangement
+  reads places out of order or a huge file: a_damaged_file_shares_evenly
+  puts the gap beside the divider: dividers_fill_exactly_what_the_games_leave
+- tab_views.rs closes the holes for the games while a question is open: games_side_by_side_lie_over_the_strip_even_with_a_question
+- tabs.js captures the pointer elsewhere (no double click), forgets where the divider was taken, counts the tabs as room,
+  sends a size for a resting pointer or every place it passed, does not keep the sizes, keeps the keyboard, stays in a
+  drag whose divider went, or changes Home or Enter: ui/desktop-tabs-test.mjs

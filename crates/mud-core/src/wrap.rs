@@ -94,8 +94,15 @@ pub fn display_columns(text: &str, wide: bool) -> usize {
     text.graphemes(true).map(|g| cluster_width(g, wide)).sum()
 }
 
+/// Every unit is a printable ASCII character.
+fn is_ascii(text: &[u16]) -> bool {
+    // Whole blocks, which the compiler can compare at once.
+    text.chunks(32)
+        .all(|part| part.iter().fold(true, |all, u| all & (32..127).contains(u)))
+}
+
 fn columns(text: &[u16], wide: bool) -> i32 {
-    if text.iter().all(|u| (32..127).contains(u)) {
+    if is_ascii(text) {
         return text.len() as i32;
     }
     display_columns(&String::from_utf16_lossy(text), wide) as i32
@@ -153,25 +160,113 @@ fn wrap_info(
     hanging_indent: i32,
     Metrics { wrap_at, wide }: Metrics,
 ) -> Vec<WrapInfo> {
-    let mut output = Vec::new();
     if text.is_empty() {
-        return output;
+        return Vec::new();
     }
-    let mut is_newline = is_newline;
-    let mut starts_indented = starts_indented;
     let indent_to_come = is_newline && !starts_indented;
     let width_available = (if indent_to_come { max_width - indent } else { max_width }).min(wrap_at);
+    let ascii = is_ascii(text);
     if !text.contains(&NEWLINE) && columns(text, wide) <= width_available {
-        return output;
+        return Vec::new();
     }
+    let breaks = if ascii { ascii_breaks } else { any_breaks };
+    let mut output = breaks(
+        text,
+        is_newline,
+        starts_indented,
+        max_width,
+        indent,
+        hanging_indent,
+        wide,
+    );
+    if !output.is_empty() && !text.contains(&NEWLINE) {
+        // Only trailing spaces stick out: leave the line alone.
+        let trimmed = text.iter().rposition(|u| *u != SPACE).map_or(0, |p| p + 1);
+        if columns(&text[..trimmed], wide) <= wrap_at {
+            output.clear();
+        }
+    }
+    output
+}
+
+/// `any_breaks` for text of which every unit is one column, one character and no line end.
+fn ascii_breaks(
+    text: &[u16],
+    mut is_newline: bool,
+    starts_indented: bool,
+    max_width: i32,
+    indent: i32,
+    hanging_indent: i32,
+    _wide: bool,
+) -> Vec<WrapInfo> {
+    let mut output = Vec::new();
+    let string: String = text.iter().map(|unit| char::from(*unit as u8)).collect();
+    let mut opportunities = linebreaks(&string).map(|(at, _)| at).peekable();
+    let mut needs_indent = is_newline && !starts_indented;
+    let mut first_char = 0;
+    let mut last_break = None;
+    loop {
+        if !output.is_empty() {
+            first_char += text[first_char..].iter().take_while(|unit| **unit == SPACE).count();
+        }
+        let indentation_here = if is_newline { indent } else { hanging_indent };
+        let room = max_width - if needs_indent { indentation_here } else { 0 };
+        // The first character always fits, even on a one-column display.
+        let full = first_char + room.max(1) as usize;
+        if full >= text.len() {
+            break;
+        }
+        while let Some(at) = opportunities.next_if(|at| *at <= full) {
+            last_break = Some(at);
+        }
+        needs_indent |= is_newline && !starts_indented;
+        let first_non_indent_char = first_char
+            + if needs_indent {
+                0
+            } else {
+                indentation_here.max(0) as usize
+            };
+        let last_char = last_break
+            .filter(|at| text[full] != SPACE && *at > first_non_indent_char)
+            .unwrap_or(full);
+        output.push(WrapInfo {
+            is_newline,
+            needs_indent,
+            first_char,
+            last_char,
+        });
+        is_newline = false;
+        needs_indent = true;
+        first_char = last_char;
+    }
+    if !output.is_empty() {
+        output.push(WrapInfo {
+            is_newline,
+            needs_indent: !is_newline,
+            first_char,
+            last_char: text.len(),
+        });
+    }
+    output
+}
+
+fn any_breaks(
+    text: &[u16],
+    mut is_newline: bool,
+    mut starts_indented: bool,
+    max_width: i32,
+    indent: i32,
+    hanging_indent: i32,
+    wide: bool,
+) -> Vec<WrapInfo> {
+    let mut output = Vec::new();
     // UAX #14 break opportunities are byte offsets. Only accept those
     // on a grapheme boundary, and return UTF-16 ranges to the buffer.
     let string = String::from_utf16_lossy(text);
     let mut opportunities = linebreaks(&string).map(|(at, _)| at).peekable();
     let mut x = 0;
     let mut first_char = 0;
-    let mut needs_indent = indent_to_come;
-    let mut has_newline = false;
+    let mut needs_indent = is_newline && !starts_indented;
     let total = text.len();
     let mut i = 0;
     let mut glyphs = string.graphemes(true);
@@ -185,7 +280,6 @@ fn wrap_info(
             continue;
         }
         if glyph.ends_with('\n') {
-            has_newline = true;
             output.push(WrapInfo {
                 is_newline,
                 needs_indent,
@@ -240,14 +334,6 @@ fn wrap_info(
         }
         x += width;
         i += units;
-    }
-    if !has_newline && !output.is_empty() {
-        // Only trailing spaces stick out: leave the line alone.
-        let trimmed = text.iter().rposition(|u| *u != SPACE).map_or(0, |p| p + 1);
-        if columns(&text[..trimmed], wide) <= wrap_at {
-            output.clear();
-            return output;
-        }
     }
     // A continuation consumed entirely by dropped spaces is still the
     // destination of the next echo. Its timestamp stays blank.
@@ -364,7 +450,24 @@ impl TBuffer {
                 pos = pos.max(w.first_char.min(size));
                 let end = w.last_char.min(size).max(pos);
                 let adds_indent = w.needs_indent && pos < size;
+                let indent_here = if !adds_indent {
+                    0
+                } else if w.is_newline {
+                    indent.max(0) as usize
+                } else {
+                    hanging_indent.max(0) as usize
+                };
+                let mut text = Vec::with_capacity(indent_here + end - pos);
+                let mut format = Vec::with_capacity(indent_here + end - pos);
+                if adds_indent {
+                    text.resize(indent_here, SPACE);
+                    format.resize(indent_here, line.format[pos]);
+                }
+                text.extend_from_slice(&line.text[pos..end]);
+                format.extend_from_slice(&line.format[pos..end]);
                 let mut segment = Line {
+                    text,
+                    format: format.into(),
                     trigger_row: if previous_end.is_none() {
                         line.trigger_row
                     } else {
@@ -373,21 +476,14 @@ impl TBuffer {
                     prompt: line.prompt,
                     ..Line::default()
                 };
-                if adds_indent {
-                    let count = if w.is_newline { indent } else { hanging_indent }.max(0) as usize;
-                    segment.text.resize(count, SPACE);
-                    segment.format.resize(count, line.format[pos]);
-                }
                 if !self.pass_rows.is_empty() {
                     pieces.push(Piece {
                         row: segment.trigger_row,
                         start: pos,
                         end,
-                        indent: segment.text.len(),
+                        indent: indent_here,
                     });
                 }
-                segment.text.extend_from_slice(&line.text[pos..end]);
-                segment.format.extend_from_slice(&line.format[pos..end]);
                 segment.time = if !w.is_newline {
                     WRAPPED_TIMESTAMP
                 } else if previous_end.is_some() && line.time == WRAPPED_TIMESTAMP {
@@ -444,6 +540,35 @@ impl TBuffer {
 mod tests {
     use super::*;
     use crate::buffer::utf16;
+
+    /// Text without anything special takes a quicker route, with the same result.
+    #[test]
+    fn ascii_text_breaks_at_the_same_places_on_both_routes() {
+        let mut seed = 7u64;
+        let mut next = |n: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % n
+        };
+        let mut broken = 0;
+        for _ in 0..60_000 {
+            let some = b"  aab-/.,(\"1%$!~";
+            let text: Vec<u16> = (0..1 + next(40))
+                .map(|_| u16::from(some[next(some.len() as u64) as usize]))
+                .collect();
+            let (newline, indented, wide) = (next(2) == 0, next(2) == 0, next(2) == 0);
+            let width = next(14) as i32;
+            let [indent, hanging] = [next(8) as i32, next(8) as i32].map(|n| clamped_wrap_indent(n, width));
+            let quick = ascii_breaks(&text, newline, indented, width, indent, hanging, wide);
+            assert_eq!(
+                quick,
+                any_breaks(&text, newline, indented, width, indent, hanging, wide),
+                "{:?} newline {newline} indented {indented} width {width} indents {indent} {hanging}",
+                String::from_utf16_lossy(&text)
+            );
+            broken += usize::from(quick.len() > 2);
+        }
+        assert!(broken > 20_000, "{broken}");
+    }
 
     fn info(text: &str, width: i32, indent: i32, hanging: i32) -> Vec<(usize, usize, bool, bool)> {
         get_wrap_info(&utf16(text), true, false, width, indent, hanging, width)

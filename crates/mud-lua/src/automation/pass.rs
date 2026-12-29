@@ -20,6 +20,9 @@ pub(super) struct Pass {
     overflow: bool,
     last_warning: Option<Duration>,
     pub(super) warning: Option<String>,
+    /// Visit every trigger, for tests that compare the two ways.
+    #[cfg(test)]
+    visit_all: bool,
 }
 
 impl Automation {
@@ -104,27 +107,137 @@ impl Automation {
     }
 }
 
+/// The triggers one line can match. The rest would do nothing at their turn.
+pub(super) struct Picks {
+    /// By parent, then id.
+    ids: Vec<(Option<ItemId>, ItemId)>,
+    /// Later triggers are not in the index yet, so each gets its turn.
+    newest: ItemId,
+    opened: u64,
+}
+
+impl Picks {
+    fn new(state: &mut Automation, text: &str) -> Self {
+        state.index.sync(&state.triggers);
+        let mut found = state.index.candidates(text);
+        // These act on lines that they do not match, too.
+        found.extend(state.sequences.keys());
+        found.extend(state.remaining_open.keys());
+        let mut ids: Vec<_> = found
+            .into_iter()
+            .filter_map(|id| Some((state.triggers.get(id)?.parent, id)))
+            .collect();
+        ids.sort_unstable();
+        Self {
+            ids,
+            newest: state.index.newest(),
+            opened: state.opened,
+        }
+    }
+
+    fn below(&self, parent: Option<ItemId>) -> impl Iterator<Item = ItemId> + '_ {
+        let from = self.ids.partition_point(|(p, _)| *p < parent);
+        self.ids[from..]
+            .iter()
+            .take_while(move |(p, _)| *p == parent)
+            .map(|(_, id)| *id)
+    }
+}
+
+/// The triggers under one parent as they were at the start, in order: all of
+/// them, or the picked ones.
+pub(super) struct Walk {
+    parent: Option<ItemId>,
+    ids: std::vec::IntoIter<ItemId>,
+    /// The one whose turn came last.
+    after: ItemId,
+    last: ItemId,
+    opened: u64,
+}
+
+impl Walk {
+    pub(super) fn new(state: &Automation, parent: Option<ItemId>, picks: Option<&Picks>) -> Self {
+        let siblings = siblings(state, parent);
+        let last = siblings.last().copied().unwrap_or(0);
+        let ids = picks.map_or_else(|| siblings.to_vec(), |picks| picked(state, picks, parent, 0, last));
+        Self {
+            parent,
+            ids: ids.into_iter(),
+            after: 0,
+            last,
+            opened: state.opened,
+        }
+    }
+
+    fn stop_after(&mut self, last: ItemId) {
+        let mut ids: Vec<ItemId> = std::mem::take(&mut self.ids).collect();
+        ids.truncate(ids.partition_point(|id| *id <= last));
+        self.ids = ids.into_iter();
+    }
+
+    pub(super) fn next(&mut self, shared: &SharedAutomation, picks: Option<&Picks>) -> Option<ItemId> {
+        if let Some(picks) = picks {
+            let state = shared.borrow();
+            if state.opened != self.opened {
+                // A script held a trigger open whose turn may still come.
+                self.opened = state.opened;
+                self.ids = picked(&state, picks, self.parent, self.after, self.last).into_iter();
+            }
+        }
+        self.after = self.ids.next()?;
+        Some(self.after)
+    }
+}
+
+fn siblings(state: &Automation, parent: Option<ItemId>) -> &[ItemId] {
+    match parent {
+        Some(parent) => state.triggers.get(parent).map_or(&[], |item| &item.children),
+        None => state.triggers.roots(),
+    }
+}
+
+fn picked(state: &Automation, picks: &Picks, parent: Option<ItemId>, after: ItemId, last: ItemId) -> Vec<ItemId> {
+    let mut ids: Vec<_> = picks.below(parent).collect();
+    ids.extend(state.index.always(parent));
+    let new = siblings(state, parent);
+    ids.extend(&new[new.partition_point(|id| *id <= picks.newest)..]);
+    if state.opened != picks.opened {
+        let below = |id: &&ItemId| state.triggers.get(**id).is_some_and(|item| item.parent == parent);
+        ids.extend(state.remaining_open.keys().filter(below));
+    }
+    ids.retain(|id| (after + 1..=last).contains(id));
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 pub(super) fn run(
     lua: &Lua,
     shared: &SharedAutomation,
     line: LineInput<'_>,
     target: Option<&PaintTarget>,
 ) -> mlua::Result<()> {
-    let (outer, mut next, roots) = {
+    let (outer, mut next, mut walk, picks) = {
         let mut state = shared.borrow_mut();
         let pass = &mut state.pass;
         pass.depth += 1;
         let outer = pass.current.take();
         let next = pass.added.len();
-        let mut roots = state.triggers.roots();
+        // The turn of a trigger that this line added also counts its
+        // generation, so a nested pass that can meet one visits them all.
+        let indexed = next == 0 && line.regex_text.is_none();
+        #[cfg(test)]
+        let indexed = indexed && !state.pass.visit_all;
+        let picks = indexed.then(|| Picks::new(&mut state, line.text));
+        let mut walk = Walk::new(&state, None, picks.as_ref());
         if state.pass.overflow {
-            let last = state.pass.added[MAX_ADDITIONS - 1].id;
-            roots = &roots[..roots.partition_point(|&id| id <= last)];
+            walk.stop_after(state.pass.added[MAX_ADDITIONS - 1].id);
         }
-        (outer, next, roots.to_vec())
+        (outer, next, walk, picks)
     };
+    let picks = picks.as_ref();
     let result = (|| {
-        for id in roots {
+        while let Some(id) = walk.next(shared, picks) {
             if next != 0 {
                 // The nested pass's snapshot already includes earlier additions.
                 let mut state = shared.borrow_mut();
@@ -136,7 +249,7 @@ pub(super) fn run(
                 }
                 state.pass.current = birth;
             }
-            run_trigger(lua, shared, id, line, 0, target)?;
+            run_trigger(lua, shared, id, line, 0, target, picks)?;
         }
         loop {
             let root = {
@@ -150,7 +263,7 @@ pub(super) fn run(
                 state.pass.current = Some(root);
                 root
             };
-            run_trigger(lua, shared, root.id, line, 0, target)?;
+            run_trigger(lua, shared, root.id, line, 0, target, picks)?;
         }
         Ok(())
     })();
@@ -164,3 +277,7 @@ pub(super) fn run(
     }
     result
 }
+
+#[cfg(test)]
+#[path = "pass_tests.rs"]
+mod tests;

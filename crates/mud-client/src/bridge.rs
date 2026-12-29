@@ -608,6 +608,7 @@ async fn guard(State(console): State<Arc<Console>>, req: Request, next: Next) ->
 // Tag the exact version we read. Polling an unchanged session avoids copying
 // the scrollback and sending it to every attached renderer.
 async fn snapshot(State(console): State<Arc<Console>>, headers: HeaderMap) -> Response {
+    news(&console, &headers).await;
     let mut response = tagged_state(&console, &headers);
     if console.interrupt.busy_for() >= BUSY {
         // The state itself cannot say so: the busy session publishes none.
@@ -627,6 +628,30 @@ async fn snapshot(State(console): State<Arc<Console>>, headers: HeaderMap) -> Re
 
 /// How long scripts may hold up the session before the page offers a stop.
 pub(crate) const BUSY: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// How long a page that has the newest state waits for the next one. What is
+/// not in the state, the theme and a busy script, shows this much later.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// Return once there is a state that the page does not have, or after `HOLD`.
+async fn news(console: &Console, headers: &HeaderMap) {
+    let mut rx = {
+        let state = console.state.lock().unwrap();
+        let (rx, version) = &*state;
+        let tag = format!(r#""{version}""#);
+        if headers.get(header::IF_NONE_MATCH).is_none_or(|v| v != &tag) {
+            return;
+        }
+        rx.clone()
+    };
+    let _ = tokio::time::timeout(HOLD, async {
+        if rx.changed().await.is_err() {
+            // The session is over. An answer at once would only be asked again.
+            std::future::pending::<()>().await;
+        }
+    })
+    .await;
+}
 
 fn tagged_state(console: &Console, headers: &HeaderMap) -> Response {
     let mut state = console.state.lock().unwrap();
@@ -1901,6 +1926,56 @@ mod tests {
         let updated = poll().await.unwrap();
         assert_ne!(updated.headers()[header::ETAG], tag);
         assert_eq!(updated.text().await.unwrap(), "[1]");
+    }
+
+    #[tokio::test]
+    async fn a_page_with_the_newest_state_waits_for_the_next() {
+        let home = tempfile::tempdir().unwrap();
+        let (bridge, url) = bind(Art::new(home.path()), ".".into(), Default::default())
+            .await
+            .unwrap();
+        let (base, token) = url.split_once('#').unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let ask = |tag: String| {
+            let request = client.get(format!("{base}state")).bearer_auth(token);
+            async move {
+                let began = std::time::Instant::now();
+                let answer = request.header(header::IF_NONE_MATCH, tag).send().await.unwrap();
+                let tag = answer.headers()[header::ETAG].to_str().unwrap().to_owned();
+                (answer.status().as_u16(), tag, began.elapsed())
+            }
+        };
+        let (status, tag, took) = ask("\"none\"".into()).await;
+        assert_eq!(status, 200);
+        assert!(took < HOLD, "a page without a state waited {took:?}");
+        let (status, _, took) = ask(tag.clone()).await;
+        assert_eq!(status, 304);
+        assert!(took >= HOLD, "no news came after {took:?}");
+        // News ends the wait of every page.
+        let later = async {
+            tokio::time::sleep(HOLD / 6).await;
+            bridge.state.send("[1]".into()).unwrap();
+        };
+        let (one, two, ()) = tokio::join!(ask(tag.clone()), ask(tag.clone()), later);
+        for (status, new, took) in [one, two] {
+            assert_eq!(status, 200);
+            assert_ne!(new, tag);
+            assert!(took >= HOLD / 6 && took < HOLD, "news took {took:?}");
+        }
+        // News from between two questions does not wait at all.
+        let (_, tag, _) = ask("\"none\"".into()).await;
+        bridge.state.send("[2]".into()).unwrap();
+        let (status, tag, took) = ask(tag).await;
+        assert_eq!(status, 200);
+        assert!(took < HOLD, "old news took {took:?}");
+        // Pages must not ask without a pause when the session is over.
+        let Bridge {
+            state, input: _open, ..
+        } = bridge;
+        drop(state);
+        let (status, _, took) = ask(tag).await;
+        assert_eq!(status, 304);
+        assert!(took >= HOLD, "asked again after {took:?}");
     }
 
     #[tokio::test]

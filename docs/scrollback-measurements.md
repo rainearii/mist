@@ -1,11 +1,26 @@
 # Scrollback cost at 100,000 lines
 
-Measured on Linux on 21 December 2026 at `2e8da34`, in a shared build
+Measurements from December 2026. A page of the main console held 400 rows
+until 28 December and holds 200 since.
+
+## Release build on Windows, 28 December
+
+Build 164 on Windows 11, with a local game that sends everything at once. Time until
+the last line is on the screen, median of three runs.
+
+| Text | Build 159 | Build 164 |
+| --- | ---: | ---: |
+| 200,000 plain lines | 2.03 s | 0.64 s |
+| 20,000 coloured lines | 0.52 s | 0.19 s |
+
+## Debug build, 21 December
+
+Measured on Linux at `2e8da34`, in a shared build
 container. These are debug build timings. Other builds were active, so use
 them to estimate orders of magnitude and compare shapes, not as release
 latency targets.
 
-## Receive and retain
+### Receive and retain
 
 A fresh local Session per workload received 100 complete lines per call
 to `receive`, draining `take_display` after each call. Wrapping was off,
@@ -21,7 +36,7 @@ line, trimming and live triggers would be different workloads.
 | Next 40,000 | 2.83 | 71 | 21.04 | 526 |
 | Final 50,000 | 3.13 | 63 | 40.24 | 805 |
 
-## Snapshot and display
+### Snapshot and display
 
 For each checkpoint, time 31 calls to `snapshot::lines` plus JSON
 serialization. Values are median / p95 milliseconds. Page sizes stayed
@@ -49,6 +64,15 @@ Neither series shows sustained growth proportional to history length.
 No clearly super-linear path emerged in this run. The expensive case is
 replacing thousands of styled spans at once. A follow-up should vary span
 count at fixed text length and repeat on an idle machine.
+
+## Read-ahead removed
+
+On 28 December 2026 the read-ahead worker described below was taken out.
+It started only when a read ended exactly at a line end and held 16 lines,
+so real bursts, read 8 KB at a time, never used it. Made to start for them,
+it was slower: 20,000 lines of 16 coloured pieces took 0.31 s with it and
+0.14 s without on Linux, 0.19 s and 0.15 s on Windows, and with 100
+triggers 0.22 s and 0.18 s on Windows. The two sections below are history.
 
 ## Release build and read-ahead
 

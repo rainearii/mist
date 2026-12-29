@@ -88,7 +88,7 @@ try {
   await until(() => received.includes("hits 0\r\n"));
 
   // A burst that the triggers need far longer for than the text does.
-  const lines = 20000;
+  const lines = 200000;
   socket.write(Array.from({ length: lines }, (_, n) => `orc ${n + 1}\r\n`).join(""));
   await pause(300);
   pressed = performance.now();

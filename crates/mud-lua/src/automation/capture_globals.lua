@@ -92,8 +92,28 @@ if arm() then
 else
     enabled = false
 end
+local function publish(name, value, builder)
+    local target = environment and environment(0) or globals
+    if not same(target, globals) then
+        flush()
+        if builder then value = builder() end
+        write(target, name, value)
+        return
+    end
+    pending[name] = nil
+    if ready() then
+        pending[name] = builder or function() return value end
+        write(globals, name, nil)
+    else
+        if builder then value = builder() end
+        write(globals, name, value)
+    end
+end
 return {
     flush = flush,
+    line = function(builder)
+        return function() publish("line", nil, builder) end
+    end,
     rearm = function()
         if enabled then return arm() end
     end,
@@ -102,23 +122,7 @@ return {
         if not on then retire()
         elseif not exposed then arm() end
     end,
-    publish = function(name, value, builder)
-        local target = environment and environment(0) or globals
-        if not same(target, globals) then
-            flush()
-            if builder then value = builder() end
-            write(target, name, value)
-            return
-        end
-        pending[name] = nil
-        if ready() then
-            pending[name] = builder or function() return value end
-            write(globals, name, nil)
-        else
-            if builder then value = builder() end
-            write(globals, name, value)
-        end
-    end,
+    publish = publish,
     clear = function(empty, multi)
         local target = environment and environment(0) or globals
         if not same(target, globals) then

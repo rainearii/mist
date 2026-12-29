@@ -48,11 +48,53 @@ try {
     await shows(`Row-${i}.`);
   }
   const rows=await page.evaluate(()=>[...document.querySelector("#log").children].map(row=>[row.textContent,row.wasHere]));
-  const kept=rows.filter(([,was])=>was!==undefined);
-  assert.ok(kept.length>=count-12,`rows are moved, not drawn again: ${kept.length} of ${count}`);
-  for (const [now,was] of kept) assert.equal(now,was);
+  const kept=rows.filter(([now,was])=>now===was).length, used=rows.filter(([now,was])=>was!==undefined&&now!==was).length;
+  assert.ok(kept>=count-12,`rows are moved, not drawn again: ${kept} of ${count}`);
+  assert.ok(used>=8,`rows that went away are used for new text: ${used}`);
   const numbers=rows.flatMap(([text])=>text.match(/Row-(\d+)\./)?.[1]??[]).map(Number);
   assert.deepEqual(numbers,numbers.map((_,i)=>1010-numbers.length+i),"the rows are in order");
+
+  // A row that is used again looks like a new one, whatever it held before.
+  const looks=["plain","\x1b[1;31mbold red\x1b[0m then plain","\x1b[5;3;42mblinks\x1b[0m","","\x1b[4mone\x1b[0m two \x1b[9mthree\x1b[0m","a"+"\u0301".repeat(9)];
+  await page.evaluate(()=>HighlightPaint.configure({groups:[],rules:[{enabled:true,group:null,pattern:"plain",kind:"substring",
+    caseSensitive:true,style:{fg:"#123456",bg:"",bold:true,italic:false,underline:false,strike:false,wholeLine:false,firstOnly:false}}]})).catch(()=>{});
+  for (const step of [1,7,250,251,3,253]) {
+    socket.write(Array.from({length:step},(_,n)=>looks[(n*5+step)%looks.length]+"\r\n").join("")+`Look-${step}.\r\n`);
+    await shows(`Look-${step}.`);
+  }
+  const html=()=>page.evaluate(()=>[...logView.children].map(row=>{
+    row.normalize();
+    for (const node of [row,...row.querySelectorAll("*")]) for (const name of ["class","style"]) {
+      const value=node.getAttribute(name);
+      node.removeAttribute(name);
+      if (value) node.setAttribute(name,value);
+    }
+    return [row.className,row.getAttribute("style"),row.dataset.row,row.dataset.origin,row.innerHTML].join("|");
+  }));
+  const again=await html();
+  await page.evaluate(()=>{logView.replaceChildren(); renderLog(current.lines)});
+  const fresh=await html();
+  assert.deepEqual(again.filter((row,i)=>row!==fresh[i]).slice(0,3),fresh.filter((row,i)=>row!==again[i]).slice(0,3),"a row used again looks like a new one");
+
+  // Selected text never turns into other text.
+  await page.evaluate(()=>getSelection().selectAllChildren(logView.children[logView.children.length-3]));
+  const selected=await page.evaluate(()=>String(getSelection()).trim());
+  socket.write("Other text.\r\n".repeat(400)+"Selected-done.\r\n");
+  await shows("Selected-done.");
+  const after=await page.evaluate(()=>String(getSelection()).trim());
+  assert.ok(after===""||after===selected,`selected ${selected}, then ${after}`);
+  await page.evaluate(()=>getSelection().removeAllRanges());
+
+  // Text that arrives at once also shows at once, not its first part first.
+  await page.evaluate(()=>{window.seen=[]; const draw=update; update=state=>{seen.push(state.lines.map(row=>row[0]?.text).join("|")); return draw(state)}});
+  let whole=0;
+  for (let i=0; i<6; i++) {
+    await pause(150);
+    socket.write(Array.from({length:110},(_,n)=>`Burst-${i}-${n}. ${"x".repeat(90)}\r\n`).join(""));
+    await shows(`Burst-${i}-109.`);
+    whole+=await page.evaluate(i=>seen.find(text=>text.includes(`Burst-${i}-`)).includes(`Burst-${i}-109.`),i);
+  }
+  assert.ok(whole>=4,`${whole} of 6 bursts came whole`);
   assert.deepEqual(errors,[]);
   console.log("Rows that stay on the page are not drawn again");
 } finally {

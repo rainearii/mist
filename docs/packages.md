@@ -8,7 +8,8 @@ changes. A disabled package stays under **Installed**, marked Disabled.
 Choose **Enable** to review it and turn it on again.
 Installing a package with the same name replaces it, and the review says so. Upper and
 lower case make no difference. Names with hidden characters, such as ones that reverse
-the text, are refused. A package that already has such a name shows them as codes, like
+the text, are refused. So are packages whose patterns would take
+more than 16 MB of memory. A package that already has such a name shows them as codes, like
 `[U+202E]`, and can be disabled.
 Installing, disabling or enabling packages reloads the profile’s Lua on the
 existing connection. The main console keeps its text. Startup scripts can run again.

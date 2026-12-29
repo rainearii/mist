@@ -54,7 +54,7 @@ generated.
 |---|---|
 | a Lua function | `crates/mud-lua/src`: `console.rs`, `automation.rs`, `mapper.rs`, `geyser.rs` or `profile.rs` |
 | how game text looks | `crates/mud-core/src/parser.rs`, `sgr.rs`, `mxp.rs` |
-| triggers, aliases and timers | `crates/mud-core/src/automation.rs` for matching, `crates/mud-lua/src/automation` for scripts |
+| triggers, aliases and timers | `crates/mud-core/src/automation.rs` for matching, `automation/index.rs` for which triggers a line can match, `crates/mud-lua/src/automation` for scripts |
 | map files and routes | `crates/mud-core/src/map` |
 | map drawing | `ui/atlas.ts`, `ui/map3d.ts`, `ui/terrain.ts` |
 | labels, gauges and other widgets | `crates/mud-lua/src/geyser`, `ui/widgets.ts` |
@@ -76,7 +76,8 @@ generated.
 | dated backups | `crates/mud-client/src/backups.rs`, `ui/backups.ts` |
 | the connection manager | `desktop/src/launcher.rs`, `desktop/launcher/launcher.js` |
 | tabs in the desktop window | `desktop/src/launcher/tabs.rs`, `desktop/launcher/tabs.js` |
-| updates | `crates/mud-portable/src/update.rs` |
+| games side by side and the gaps between them | `desktop/src/launcher/tab_panes.rs` for the sizes, `tab_views.rs`, `desktop/launcher/tabs.js` |
+| updates | `crates/mud-portable/src/update.rs`, `desktop/src/launcher/old_versions.rs` for removing old versions |
 
 ## Rules that hold everywhere
 

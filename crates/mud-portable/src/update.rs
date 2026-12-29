@@ -363,23 +363,39 @@ fn select(root: &Path, state: State, n: u64, dir: &tempfile::TempDir) -> Result<
     let new = version(root, n);
     if new.try_exists()? {
         // A crash after rename and before the pointer swap may leave this
-        // directory behind. Never trust it or remove it on the user's behalf.
-        return Err(format!("release directory already exists: {}", new.display()).into());
-    }
-    let mut attempt = 0;
-    while let Err(error) = fs::rename(dir.path(), &new) {
-        if !retry(&error, attempt) {
-            return Err(error.into());
+        // directory behind. Never trust it or remove it on the user's behalf,
+        // but do not let it stand in the way of this release either.
+        let mut aside = new.with_extension("leftover");
+        let mut count = 1;
+        while aside.try_exists()? {
+            count += 1;
+            aside.set_extension(format!("leftover{count}"));
         }
-        attempt += 1;
+        rename(&new, &aside)?;
     }
+    rename(dir.path(), &new)?;
     let next = State {
         current: n,
         highest: n,
         previous: Some(state.current),
     };
-    next.save(root)?;
+    if let Err(error) = next.save(root) {
+        // Back to its temporary name, so that it is removed and the next try starts afresh.
+        let _ = rename(&new, dir.path());
+        return Err(error);
+    }
     eprintln!("Installed portable release {n}");
+    Ok(())
+}
+
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    let mut attempt = 0;
+    while let Err(error) = fs::rename(from, to) {
+        if !retry(&error, attempt) {
+            return Err(error);
+        }
+        attempt += 1;
+    }
     Ok(())
 }
 
@@ -754,7 +770,31 @@ mod tests {
             assert_eq!(fs::read_dir(root.join("versions"))?.count(), 1);
             fs::write(root.join("updates.json"), &on)?;
         }
+        // The last step fails: nothing of the release stays, and the next try works.
+        let names = || -> Result<Vec<_>> {
+            let mut names = fs::read_dir(root.join("versions"))?
+                .map(|entry| Ok(entry?.file_name().into_string().unwrap()))
+                .collect::<Result<Vec<_>>>()?;
+            names.sort();
+            Ok(names)
+        };
+        let active = root.join("active.json");
+        fs::remove_file(&active)?;
+        fs::create_dir(&active)?;
+        assert!(apply(root, state, false).is_err());
+        assert_eq!(names()?, ["1"]);
+        fs::remove_dir(&active)?;
+        state.save(root)?;
+        // Folders that a crash left behind are neither used nor removed.
+        for name in ["2", "2.leftover"] {
+            fs::create_dir(root.join("versions").join(name))?;
+            fs::write(root.join("versions").join(name).join("mine"), name)?;
+        }
         automatic(root, &Mutex::new(false))?;
+        assert_eq!(names()?, ["1", "2", "2.leftover", "2.leftover2"]);
+        assert_eq!(fs::read(root.join("versions/2.leftover/mine"))?, b"2.leftover");
+        assert_eq!(fs::read(root.join("versions/2.leftover2/mine"))?, b"2");
+        assert!(!version(root, 2).join("mine").exists());
         let next = State::read(root)?;
         assert_eq!((next.current, next.previous), (2, Some(1)));
         assert_eq!(fs::read(next.release(root)?.join(executable("mist-client")))?, b"first");

@@ -378,6 +378,15 @@ impl Desk {
                 }
                 self.show(app, g, next)?;
             }
+            // While the player drags a divider. `keepSizes` follows when it is let go.
+            "size" => {
+                let at = match target {
+                    "even" => None,
+                    at => Some(at.parse().map_err(|_| "Invalid size")?),
+                };
+                views::divide(app, g, id, at)?;
+            }
+            "keepSizes" => views::keep_sizes(app, g),
             "close" if local => self.close(app, id),
             "detach" if local && self.model.ids(g).len() > 1 => self.relocate(app, id, &unique()?, "")?,
             "move" if local && self.model.active(target).is_some() => self.relocate(app, id, target, "")?,
@@ -397,6 +406,7 @@ impl Desk {
         }
         let mut state = self.model.view(g);
         state["confirmClose"] = self.confirming.contains(g).into();
+        state["dividers"] = serde_json::to_value(views::dividers(app, g)).map_err(|e| e.to_string())?;
         Ok(state)
     }
 }

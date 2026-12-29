@@ -101,3 +101,17 @@ fn incoming_mode_after_triggers_and_argument_checks() {
     s.disconnect();
     s.lua.load("assert(not getLineSilencing())").exec().unwrap();
 }
+
+#[test]
+fn a_long_announcement_ends_after_2048_characters() {
+    // A plain row and one with a hidden part are read by different code.
+    for hidden in ["", "\x1b[8mhidden\x1b[0m"] {
+        let mut s = session();
+        s.receive(format!("{hidden}{}\n", "aé🐟".repeat(900)).as_bytes())
+            .unwrap();
+        let windows = s.profile.windows.borrow();
+        let message = &windows.announcements[0].2;
+        assert!(message.starts_with("aé🐟aé🐟"));
+        assert_eq!(message.chars().count(), 2048);
+    }
+}

@@ -10,9 +10,12 @@ fn control_pictures(session: &Session) -> bool {
     session.lua.app_data_ref::<ControlPictures>().is_some_and(|p| p.0)
 }
 
-pub const MAX_ROWS: usize = 400;
+pub const MAX_ROWS: usize = 200;
 const MAX_UNITS: usize = 65536;
 const MAX_SPANS: usize = 4096;
+/// Below this many rows a page can use all its spans. Further rows of very
+/// colourful text only come while the page has fewer than half of them.
+const FULL_ROWS: usize = 80;
 // Enough for a quarter of a very tall window.
 const TAIL_ROWS: usize = 40;
 const TAIL_UNITS: usize = 16_384;
@@ -421,7 +424,12 @@ pub fn page_end(console: &mud_core::Console, start: usize) -> usize {
         units += line.text.len() + stamps * 13;
         spans += stamps + 1 + line.format.windows(2).take(MAX_UNITS).filter(|p| p[0] != p[1]).count();
         // A single oversized line still advances by one, showing its tail.
-        if end > start && (units > MAX_UNITS || spans > MAX_SPANS) {
+        let most = if end - start < FULL_ROWS {
+            MAX_SPANS
+        } else {
+            MAX_SPANS / 2
+        };
+        if end > start && (units > MAX_UNITS || spans > most) {
             break;
         }
         end += 1;
@@ -429,7 +437,7 @@ pub fn page_end(console: &mud_core::Console, start: usize) -> usize {
     end
 }
 
-/// Newest 400 screen rows, oldest first. Count from the right so even an
+/// Newest screen rows, oldest first. Count from the right so even an
 /// oversized, rapidly changing line keeps its most recent text and prompt.
 pub fn lines(session: &Session) -> Vec<Vec<Span>> {
     let scroll_row = session.profile.windows.borrow().main.scroll_row;
@@ -540,7 +548,11 @@ fn render_rows(
     let mut rows = Vec::new();
     let mut remaining = 32768;
     let origin_end = end + usize::from(pending.is_some());
+    let half = spans / 2;
     for (text, format, time) in pending.into_iter().chain(stored).take(max_rows) {
+        if rows.len() >= FULL_ROWS && spans <= half {
+            break;
+        }
         let mut row = Vec::new();
         let mut end = text.len().min(format.len());
         let mut start = end;
@@ -1068,6 +1080,19 @@ mod tests {
         assert_eq!(rows[1][0].text, "AB");
         assert_eq!(rows[1][0].fg, "#010203");
     }
+    #[test]
+    fn very_colourful_rows_make_a_shorter_page() {
+        let mut s = session();
+        let row = |runs: usize| "\x1b[31ma\x1b[32mb".repeat(runs / 2) + "\n";
+        s.receive(row(20).repeat(MAX_ROWS).as_bytes()).unwrap();
+        assert_eq!(lines(&s).len(), MAX_SPANS / 2 / 20 + 1);
+        let page = page_end(&s.profile.windows.borrow().main, 0);
+        assert!((FULL_ROWS..=lines(&s).len()).contains(&page));
+        // A screenful comes even so.
+        s.receive(row(40).repeat(MAX_ROWS).as_bytes()).unwrap();
+        assert_eq!(lines(&s).len(), FULL_ROWS);
+    }
+
     #[test]
     fn limits_prefer_newest_data_without_splitting_surrogates() {
         let mut s = session();

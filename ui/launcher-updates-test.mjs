@@ -10,11 +10,24 @@ try {
     page.setDefaultTimeout(5000);
     await page.addInitScript(enabled => {
       window.actions=[];
+      window.oldActions=[];
+      window.old={automatic:true, count:57, bytes:5324*1024*1024};
+      window.inUse=0;
       window.view={running:"1", selected:"1", previous:null, configured:false};
       window.__TAURI_INTERNALS__={invoke:async(name,args)=>{
         if (name === "sessions") return {};
         if (name === "requested_profile") return null;
         if (name === "portable_data") return enabled ? "/portable/data" : null;
+        if (name === "old_versions") {
+          const {action}=args;
+          window.oldActions.push(action);
+          if (action === "enable" || action === "disable") window.old.automatic = action === "enable";
+          if (action === "remove") {
+            if (window.refuse) throw window.refuse;
+            Object.assign(window.old,{count:window.inUse,bytes:window.inUse*90*1024*1024});
+          }
+          return {...window.old};
+        }
         if (name === "portable_updates") {
           const {action}=args;
           window.actions.push(action);
@@ -30,9 +43,11 @@ try {
     await page.goto(new URL("../desktop/launcher/index.html", import.meta.url).href);
     await page.waitForSelector("#name:focus");
     const panel=page.locator("#updates");
+    // The clean-up can add a release to go back to, so the state is read again after it.
+    if (portable) await page.waitForFunction(()=>window.actions.length === 2);
     assert.equal(await panel.isVisible(),portable);
     if (!portable) {
-      assert.deepEqual(await page.evaluate(()=>window.actions),[]);
+      assert.deepEqual(await page.evaluate(()=>[window.actions,window.oldActions]),[[],[]]);
       await page.close();
       continue;
     }
@@ -64,9 +79,46 @@ try {
     assert.ok(!await page.locator("#restart").isVisible());
     assert.ok(!await page.locator("#rollback").isVisible());
     assert.match(await page.locator("#update-message").innerText(),/Restored release 1/);
+
+    // Old versions: asked to clean up once per start, then only read until the player chooses.
+    const seen = () => page.evaluate(()=>window.oldActions);
+    assert.equal((await seen())[0],"start");
+    assert.ok((await seen()).slice(1).every(action => action === "status"), String(await seen()));
+    const size=page.locator("#old-size");
+    const button=page.locator("#remove-old");
+    const keep=page.locator("#auto-remove");
+    const message=page.locator("#update-message");
+    // Reading the size again keeps the answer to what the player did before.
+    assert.match(await message.innerText(),/Restored release 1/);
+    assert.equal(await size.innerText(),"57 old versions use 5.2 GB.");
+    assert.ok(await keep.isChecked());
+    await keep.focus();
+    await page.keyboard.press("Space");
+    await page.waitForFunction(()=>window.oldActions.at(-1) === "disable");
+    await page.waitForSelector("#auto-remove:focus");
+    assert.ok(!await keep.isChecked());
+    await page.keyboard.press("Space");
+    await page.waitForFunction(()=>window.oldActions.at(-1) === "enable");
+    await page.waitForSelector("#auto-remove:focus");
+    assert.ok(await keep.isChecked());
+    await page.evaluate(()=>{window.refuse="An update is running."});
+    await button.click();
+    await page.waitForSelector("#update-message.error");
+    assert.equal(await message.innerText(),"An update is running.");
+    await page.evaluate(()=>{window.refuse=null;window.inUse=1});
+    await button.click();
+    await page.waitForSelector("#remove-old:focus");
+    assert.equal(await message.innerText(),"Freed 5.1 GB. The rest is still in use. Close all games and try again.");
+    assert.equal(await size.innerText(),"1 old version uses 90 MB.");
+    await page.evaluate(()=>{window.inUse=0});
+    await button.click();
+    await page.waitForSelector("#auto-remove:focus");
+    assert.equal(await message.innerText(),"Freed 90 MB.");
+    assert.ok(!await button.isVisible());
+    assert.equal(await size.innerText(),"");
     await page.close();
   }
-  console.log("Portable-only updates, keyboard order, manual check, restart notice and confirmed rollback passed");
+  console.log("Old versions, portable-only updates, keyboard order, manual check, restart notice and confirmed rollback passed");
 } finally {
   await browser.close();
 }

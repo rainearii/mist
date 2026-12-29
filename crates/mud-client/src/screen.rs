@@ -712,14 +712,14 @@ mod tests {
         };
         let total = view().1;
         // Thirty rows remain above. They come with the rows that follow.
-        assert_eq!(turn(PageTo::Before(30)), (0, 400));
-        assert_eq!(turn(PageTo::Newer), (200, 600));
-        assert_eq!(turn(PageTo::Before(500)), (300, 700));
-        assert_eq!(turn(PageTo::Oldest), (0, 400));
-        for _ in 0..4 {
+        assert_eq!(turn(PageTo::Before(30)), (0, 200));
+        assert_eq!(turn(PageTo::Newer), (100, 300));
+        assert_eq!(turn(PageTo::Before(250)), (150, 350));
+        assert_eq!(turn(PageTo::Oldest), (0, 200));
+        for _ in 0..9 {
             turn(PageTo::Newer);
         }
-        assert_eq!(view(), (total - 400, total));
+        assert_eq!(view(), (total - 200, total));
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! layer in Other.lua has to be in place before IDManager and GMCP run.
 
 mod rex;
+pub use rex::compiled_size;
 mod socket;
 pub use socket::MmcpEndpoint;
 mod sqlite;

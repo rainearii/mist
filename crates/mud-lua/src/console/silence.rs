@@ -53,12 +53,13 @@ impl Windows {
         if text.trim().is_empty() {
             return;
         }
+        let end = text.char_indices().nth(2048).map_or(text.len(), |(at, _)| at);
         self.announcement_id = self.announcement_id.wrapping_add(1);
         if self.announcements.len() == 32 {
             self.announcements.pop_front();
         }
         self.announcements
-            .push_back((self.announcement_id, urgent, text.chars().take(2048).collect()));
+            .push_back((self.announcement_id, urgent, text[..end].to_owned()));
     }
 
     pub(crate) fn finish_announcements(&mut self) {
@@ -72,6 +73,17 @@ impl Windows {
         'rows: for index in self.affected_rows() {
             let row = &buffer.lines[index];
             let checkpoint = audible.len();
+            let plain =
+                |cell: &mud_core::TChar| cell.uri_hint == 0 && !cell.flags.intersects(Attr::CONCEALED | Attr::SILENCED);
+            if row.format.all(plain) {
+                audible.reserve(row.text.len().min(4096 - audible.len()) + 1);
+                audible.extend(row.text.iter().take(4096 - audible.len()));
+                if audible.len() >= 4096 {
+                    break;
+                }
+                audible.push(32);
+                continue;
+            }
             let mut units = row.text.as_slice();
             // A local link can overlap a server label without removing its
             // visibility rules. Check the entire row even at the speech limit.
@@ -93,6 +105,7 @@ impl Windows {
                         continue;
                     }
                 }
+                audible.reserve(part.len().min(4096 - audible.len()) + 1);
                 audible.extend(
                     part.iter()
                         .zip(run)
@@ -107,7 +120,9 @@ impl Windows {
             }
             audible.push(32);
         }
-        self.queue_announcement(String::from_utf16_lossy(&audible).trim(), false);
+        let mut text = String::new();
+        mud_core::buffer::push_utf16(&mut text, &audible);
+        self.queue_announcement(text.trim(), false);
     }
 }
 

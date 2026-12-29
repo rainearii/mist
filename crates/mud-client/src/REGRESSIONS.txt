@@ -62,3 +62,38 @@ browser.rs and oidc_tests.rs: every https address allowed, or no provider page a
 offers_tests.rs, 28-DEC-2026, the "Updated" line:
 - never told as an update: always_covers_one_package_of_one_game_from_one_site
 - no look at whether the old version is still there: a_package_the_player_removed_is_not_put_back_silently
+
+New text shows sooner, 28-DEC-2026.
+bridge.rs a_page_with_the_newest_state_waits_for_the_next: no wait at all, waits although the page has no state,
+    news does not end the wait, answer at once when the session is over
+main.rs screens_come_quickly_at_first_and_slower_in_a_stream: no upper limit, no slowing down in a
+    stream (Windows, 2,000 lines a second: 0.75 of a core, not 0.17), never quick again, cost ignored
+ui/find-test.mjs: page waits 130 ms before it asks again, page asks without a pause when the client is gone
+ui/stuck-end-test.mjs: a held answer that comes after the end shows Connected again (failed 2 of 4 runs)
+
+Text at once and less memory, 28-DEC-2026.
+main.rs text_that_is_there_is_read_before_the_screen: never waits for more, waits although nothing comes, a stream
+    holds up the screen, more text does not count. screens_come_quickly…: starts at the last pause, not the least
+snapshot.rs very_colourful_rows_make_a_shorter_page: page takes all spans, less than a screenful, page_end ignores it
+mud-core buffer.rs rows_far_up_take_less_memory_and_read_the_same: never packed, an edit is lost, wrong run length
+ui/scroll-rows-test.mjs: rows not used again, selected text ignored, old style, class, piece or highlight stays,
+    first part of a burst shown first (0 of 6 whole)
+
+A burst of coloured text, 28-DEC-2026.
+main.rs the_end_of_a_burst_is_shown_at_once: end never seen, end seen at once, count kept after the end, count lost
+    with each screen, small reads count, small reads do not reset, burst without text
+tests/silence.rs: silenced text heard, concealed text heard, label of a link ignored, no limit of 2048 characters
+ui/emergency-stop-test.mjs: 20,000 lines were too few for a release build, all were handled before the stop
+Not covered: the slower pace inside a burst (drive) and the pause of a slow page (poll in ui/app.ts); measured only.
+Not broken: the limit of 4096 units on the quick route of finish_announcements only saves work, the text is the same.
+
+Less work for each line, 28-DEC-2026.
+lib.rs (tests/ logs_keep_a_wrapped_line_whole, html_log_keeps_the_colors_of_a_line_its_trigger_wrapped): row not kept for the log
+
+Audit 7, 28-DEC-2026.
+packages.rs patterns_that_grow_when_compiled_are_refused_before_anyone_agrees: no limit, a limit for each pattern only,
+    aliases not counted, triggers not counted
+packages/folders.rs only_a_plain_name_in_the_profile_is_a_package_folder: speech, AdjustableContainer or
+    AdjustableTabWindow not in the list
+mud-portable update.rs signed_pair_or_no_change: folder kept after a failed save, a leftover folder stops the update,
+    an older leftover is overwritten

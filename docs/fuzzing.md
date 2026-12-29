@@ -73,7 +73,7 @@ Counts are coverage samples, not comparable throughput measurements.
 | Target | Cases | What was checked |
 | --- | ---: | --- |
 | telnet | 171,296 | Negotiation and data events agree across chunk boundaries after adjacent data events are joined. |
-| text | 381,696 | Predicted and ordinary lines agree with byte-wise input on text, cell formats, resolved OSC 8 URLs, prompt flags and pending content. |
+| text | 381,696 | Whole input (until 28 December 2026 through the parse-ahead route, since removed) agrees with byte-wise input on text, cell formats, resolved OSC 8 URLs, prompt flags and pending content. |
 | mxp | 255,520 | Decoded units and style lengths match through partial tags and flush. |
 | protocols | 960 | GMCP, MSDP and MSSP handlers in a fresh Lua profile, including framed values. |
 | mccp | 117,632 | Round-trip compressed input, reject excessive output and handle non-stream data. |
@@ -98,10 +98,9 @@ generated plaintext distinct from a nested compression command.
 At `d824f6d`, two further 600-second runs under the same memory limit
 passed 1,078,240 text cases and 1,180,896 MCCP cases.
 
-The session test `ingest_bursts_match_short_reads_across_line_kinds`
+The session test `bursts_match_short_reads_across_line_kinds`
 also compares 13 groups of 20 input samples to three-byte reads through
-the complete Session path. The property test uses the parser prediction
-API directly, without a worker thread. Neither test establishes a bound
+the complete Session path. Neither test establishes a bound
 on all possible input sizes or covers every Lua trigger interaction.
 
 ## Generated input and seed inventory
@@ -120,7 +119,7 @@ the profile import tests. The property runner never reads them.
 | Target | Additional seed material in the runner | Scope of the result |
 | --- | --- | --- |
 | telnet | IAC negotiation triples derived from pairs of bytes | Compares a single read with one-byte reads. Two decoder errors compare equal regardless of their messages. |
-| text | SGR red text, a UTF-8 globe, and an OSC 8 link | Prediction runs only while rows are eligible. The ordinary parser finishes any remaining rows. |
+| text | SGR red text, a UTF-8 globe, and an OSC 8 link | One call with the whole input is compared with one call for each byte. |
 | mxp | A mode change, a SEND tag and an escaped ampersand | Seven-byte chunks and a final flush check text and style lengths. |
 | protocols | A GMCP `Char.Status` prefix and a variable named `ROOM` for MSDP and MSSP | The runner accepts ordinary parse errors. It does not compare resulting Lua tables. |
 | mccp | MCCP2 negotiation followed by a generated zlib stream or the generated input | Checks decompressed bytes on valid streams. The output limit check runs outside the case loop. |

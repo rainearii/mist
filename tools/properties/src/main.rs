@@ -46,9 +46,8 @@ fn telnet(input: &[u8]) {
 }
 
 fn text(input: &[u8]) {
-    let mut fast = TBuffer::new();
+    let mut whole = TBuffer::new();
     let mut slow = TBuffer::new();
-    let mut pipeline = fast.ingest_pipeline().unwrap();
     let data = [
         b"\x1b[31mred\n".as_slice(),
         "🌐\n".as_bytes(),
@@ -56,32 +55,25 @@ fn text(input: &[u8]) {
         b"\n\x1b]8;;https://example.invalid\x07link\x1b]8;;\x07\n",
     ]
     .concat();
-    let mut rest = data.as_slice();
-    for row in data.split_inclusive(|&b| b == 10) {
-        let Some(prediction) = pipeline.predict(row) else { break };
-        let line = fast.accept_prediction(prediction).unwrap();
-        fast.commit_decoded(line, &mut |_, _| {});
-        rest = &rest[row.len()..];
-    }
-    fast.feed_text_with(rest, &mut |_, _| {});
+    whole.feed_text_with(&data, &mut |_, _| {});
     for byte in data.chunks(1) {
         slow.feed_text_with(byte, &mut |_, _| {})
     }
-    assert_eq!(fast.pending_units(), slow.pending_units());
+    assert_eq!(whole.pending_units(), slow.pending_units());
     // OSC 8 handles are unique across buffers. Compare the resolved content.
     let compare = |a: &[mud_core::TChar], b: &[mud_core::TChar]| {
         assert_eq!(a.len(), b.len());
         for (left, right) in a.iter().zip(b) {
             let mut normalized = *left;
             assert_eq!(left.uri_hint == 0, right.uri_hint == 0);
-            assert_eq!(fast.uri_hint(left.uri_hint), slow.uri_hint(right.uri_hint));
+            assert_eq!(whole.uri_hint(left.uri_hint), slow.uri_hint(right.uri_hint));
             normalized.uri_hint = right.uri_hint;
             assert_eq!(normalized, *right);
         }
     };
-    compare(fast.pending_format(), slow.pending_format());
-    assert_eq!(fast.lines.len(), slow.lines.len());
-    for (a, b) in fast.lines.iter().zip(&slow.lines) {
+    compare(whole.pending_format(), slow.pending_format());
+    assert_eq!(whole.lines.len(), slow.lines.len());
+    for (a, b) in whole.lines.iter().zip(&slow.lines) {
         assert_eq!(a.text, b.text);
         compare(&a.format, &b.format);
         assert_eq!(a.prompt, b.prompt);

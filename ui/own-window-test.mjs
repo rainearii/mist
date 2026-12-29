@@ -401,6 +401,7 @@ try {
   const calls = await page.evaluate(() => new Promise(done => {
     const [key] = OwnWindow.outKeys(), before = window.opened.length;
     OwnWindow.drop(key);
+    setTimeout(() => update(current),100); // The state that shows it again.
     setTimeout(() => done([before,window.opened.length,OwnWindow.isOut(key)]),1500);
   }));
   assert.deepEqual(calls,[calls[0],calls[0],false]);

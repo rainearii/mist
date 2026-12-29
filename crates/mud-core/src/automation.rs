@@ -13,7 +13,9 @@
 //! timers.
 
 mod calendar;
+mod index;
 mod multiline;
+pub use index::TriggerIndex;
 pub use multiline::Multiline;
 
 use std::cell::RefCell;

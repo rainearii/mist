@@ -1,5 +1,8 @@
 //! Native tab hosts. Call from worker threads, including from the close callback.
-use super::tab_gap::{self, Gap, Hole};
+use super::{
+    tab_gap::{self, Gap, Hole},
+    tab_panes::{Area, Divider, Place, Plan, Sizes},
+};
 use crate::{game_window, own_windows};
 use std::{
     collections::{HashMap, HashSet},
@@ -53,34 +56,22 @@ fn game_place(size: PhysicalSize<u32>, scale: f64, strip: bool, room: bool) -> R
     row(size, top, size.height.saturating_sub(top))
 }
 
-/// Divides the area below the strip between `count` games: next to each other while
-/// each keeps a readable width, else also below each other. A short last row is filled.
-fn panes(size: PhysicalSize<u32>, scale: f64, count: usize) -> Vec<Rect> {
-    const READABLE: f64 = 420.;
-    let count = count.max(1) as u32;
+/// The area that games side by side share.
+fn area(size: PhysicalSize<u32>, scale: f64) -> Area {
     let top = edge(scale);
-    let height = size.height.saturating_sub(top);
-    // Four games are easier to read as two by two.
-    let most = if count == 4 { 2 } else { count };
-    let columns = ((f64::from(size.width) / (READABLE * scale)) as u32).clamp(1, most);
-    let rows = count.div_ceil(columns);
-    (0..count)
-        .map(|index| {
-            let (row, column) = (index / columns, index % columns);
-            let across = if row + 1 == rows {
-                count - row * columns
-            } else {
-                columns
-            };
-            // Shared edges come from one division, so no gap or overlap appears.
-            let (left, right) = (size.width * column / across, size.width * (column + 1) / across);
-            let (upper, lower) = (height * row / rows, height * (row + 1) / rows);
-            Rect {
-                position: PhysicalPosition::new(left as i32, (top + upper) as i32).into(),
-                size: PhysicalSize::new(right - left, (lower - upper).max(1)).into(),
-            }
-        })
-        .collect()
+    Area {
+        top,
+        width: size.width,
+        height: size.height.saturating_sub(top),
+        scale,
+    }
+}
+
+fn rect([left, top, width, height]: Place) -> Rect {
+    Rect {
+        position: PhysicalPosition::new(left as i32, top as i32).into(),
+        size: PhysicalSize::new(width, height).into(),
+    }
 }
 
 fn layout(window: &Window, size: PhysicalSize<u32>, scale: f64) {
@@ -88,12 +79,17 @@ fn layout(window: &Window, size: PhysicalSize<u32>, scale: f64) {
         return;
     }
     let shown = shown(window);
-    let places = panes(size, scale, shown.len());
+    let plan = plan(window, area(size, scale), shown.len());
     for view in window.webviews() {
         let label = view.label();
         if label.starts_with("strip-") {
             let gap = gap(window);
-            let _ = view.set_bounds(strip_place(size, scale, gap.as_ref().map(|gap| gap.top)));
+            let _ = view.set_bounds(if shown.len() > 1 {
+                // It also draws the dividers, so it lies behind the games: `holes` leaves only what they leave.
+                row(size, 0, size.height)
+            } else {
+                strip_place(size, scale, gap.as_ref().map(|gap| gap.top))
+            });
             let _ = tab_gap::raise(&view, holes(window));
             continue;
         }
@@ -102,7 +98,7 @@ fn layout(window: &Window, size: PhysicalSize<u32>, scale: f64) {
         };
         let place = shown.iter().position(|entry| entry == id);
         let _ = view.set_bounds(match place {
-            Some(index) if shown.len() > 1 => places[index],
+            Some(index) if shown.len() > 1 => rect(plan.games[index]),
             _ => game_place(size, scale, has_strip(window), has_room(window, id)),
         });
     }
@@ -149,6 +145,9 @@ struct Screen {
     gaps: HashMap<String, Gap>,
     /// Windows whose strip asks the player something. Nothing may cover that.
     asking: HashSet<String>,
+    /// How the player divided each window between games side by side, and what that comes to now.
+    sizes: HashMap<String, Sizes>,
+    plans: HashMap<String, Plan>,
 }
 
 impl Screen {
@@ -166,6 +165,14 @@ impl Screen {
     }
 
     fn holes(&self, window: &str) -> Vec<Hole> {
+        if self.games.get(window).is_some_and(|games| games.len() > 1) {
+            let games = self.plans.get(window).map(|plan| plan.games.as_slice());
+            return games
+                .unwrap_or_default()
+                .iter()
+                .map(|place| place.map(|side| side as i32))
+                .collect();
+        }
         if self.asking.contains(window) {
             return Vec::new();
         }
@@ -177,6 +184,62 @@ fn shown(window: &Window) -> Vec<String> {
     let all = window.state::<Shown>();
     let all = all.0.lock().unwrap();
     all.games.get(window.label()).cloned().unwrap_or_default()
+}
+
+fn plan(window: &Window, area: Area, count: usize) -> Plan {
+    let state = window.state::<Shown>();
+    let mut screen = state.0.lock().unwrap();
+    let plan = screen.sizes.entry(window.label().into()).or_default().plan(area, count);
+    screen.plans.insert(window.label().into(), plan.clone());
+    plan
+}
+
+/// The dividers between the games on screen.
+pub fn dividers(app: &AppHandle, group: &str) -> Vec<Divider> {
+    let state = app.state::<Shown>();
+    let screen = state.0.lock().unwrap();
+    let plan = screen.plans.get(&format!("tabs-{group}"));
+    plan.map(|plan| plan.dividers.clone()).unwrap_or_default()
+}
+
+/// Moves a divider to `at`, a part of the window, or shares evenly without it.
+pub fn divide(app: &AppHandle, group: &str, id: &str, at: Option<f64>) -> Result<(), String> {
+    let window = host(app, group)?;
+    let area = area(
+        window.inner_size().map_err(error)?,
+        window.scale_factor().map_err(error)?,
+    );
+    {
+        let state = app.state::<Shown>();
+        let mut screen = state.0.lock().unwrap();
+        let count = screen.games.get(window.label()).map_or(0, Vec::len);
+        // The arrangement can change during a drag. The next answer has the new dividers.
+        if !screen
+            .sizes
+            .entry(window.label().into())
+            .or_default()
+            .set(area, count, id, at)
+        {
+            return Ok(());
+        }
+    }
+    arrange(&window).map_err(error)
+}
+
+/// Keeps the sizes of this window for the next one.
+pub fn keep_sizes(app: &AppHandle, group: &str) {
+    let sizes = app
+        .state::<Shown>()
+        .0
+        .lock()
+        .unwrap()
+        .sizes
+        .get(&format!("tabs-{group}"))
+        .cloned();
+    let kept = sizes.map(|sizes| sizes.keep(&app.state::<super::Launcher>().directory));
+    if let Some(Err(_)) = kept {
+        crate::debug("Could not save the sizes of games side by side");
+    }
 }
 
 fn gap(window: &Window) -> Option<Gap> {
@@ -313,6 +376,13 @@ pub fn create(app: &AppHandle, group: &str, on_close: impl Fn() + Send + Sync + 
         .inner_size(1152., 800. + STRIP)
         .build()
         .map_err(error)?;
+    let sizes = Sizes::read(&state.directory);
+    app.state::<Shown>()
+        .0
+        .lock()
+        .unwrap()
+        .sizes
+        .insert(window.label().into(), sizes);
     let target = window.clone();
     let group_name = group.to_owned();
     let close = Arc::new(on_close);
@@ -370,9 +440,7 @@ pub fn create(app: &AppHandle, group: &str, on_close: impl Fn() + Send + Sync + 
         }
         #[cfg(not(target_os = "linux"))]
         drop(strip);
-        window.show()?;
-        let _ = window.set_focus();
-        Ok(())
+        crate::show_new(window.clone())
     };
     if let Err(e) = setup() {
         let _ = window.destroy();
@@ -626,6 +694,8 @@ pub fn destroy(app: &AppHandle, group: &str) -> Result<(), String> {
         screen.games.remove(window.label());
         screen.tabs.remove(window.label());
         screen.asking.remove(window.label());
+        screen.sizes.remove(window.label());
+        screen.plans.remove(window.label());
     }
     window.destroy().map_err(error)
 }
@@ -667,22 +737,6 @@ pub fn resize(app: &AppHandle, group: &str, delta: (i32, i32)) -> Result<(), Str
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn places(width: u32, height: u32, scale: f64, count: usize) -> Vec<(i32, i32, u32, u32)> {
-        panes(PhysicalSize::new(width, height), scale, count)
-            .into_iter()
-            .map(|rect| {
-                let (at, size) = (rect.position.to_physical::<i32>(1.), rect.size.to_physical::<u32>(1.));
-                (at.x, at.y, size.width, size.height)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn one_game_fills_the_window_below_the_strip() {
-        assert_eq!(places(1000, 736, 1., 1), [(0, 36, 1000, 700)]);
-        assert_eq!(places(1000, 736, 2., 1), [(0, 72, 1000, 664)]);
-    }
 
     fn span(rect: Rect) -> (i32, u32) {
         (
@@ -747,24 +801,17 @@ mod tests {
     }
 
     #[test]
-    fn games_share_the_window_without_gaps() {
-        assert_eq!(places(1001, 736, 1., 2), [(0, 36, 500, 700), (500, 36, 501, 700)]);
-        // Too narrow for two columns, also when the display is scaled.
-        assert_eq!(places(700, 737, 1., 2), [(0, 36, 700, 350), (0, 386, 700, 351)]);
-        assert_eq!(places(1001, 772, 2., 2)[1].0, 0);
-        // The last of three fills its row.
-        assert_eq!(
-            places(1000, 736, 1., 3),
-            [(0, 36, 500, 350), (500, 36, 500, 350), (0, 386, 1000, 350)]
-        );
-        assert_eq!(places(1300, 736, 1., 3)[2], (866, 36, 434, 700));
-        assert_eq!(places(2000, 736, 1., 4)[3], (1000, 386, 1000, 350));
-    }
-
-    #[test]
-    fn a_tiny_window_still_has_room_for_every_view() {
-        for (_, _, width, height) in places(1, 1, 1., 4) {
-            assert!(width > 0 && height > 0);
-        }
+    fn games_side_by_side_lie_over_the_strip_even_with_a_question() {
+        let mut screen = Screen::default();
+        screen.games.insert("w".into(), vec!["a".into(), "b".into()]);
+        let plan = Sizes::default().plan(area(PhysicalSize::new(1000, 736), 1.), 2);
+        screen.plans.insert("w".into(), plan);
+        let holes = [[0, 36, 497, 700], [503, 36, 497, 700]];
+        assert_eq!(screen.holes("w"), holes);
+        screen.asking.insert("w".into());
+        assert_eq!(screen.holes("w"), holes);
+        // One of them on its own.
+        screen.games.insert("w".into(), vec!["b".into()]);
+        assert!(screen.holes("w").is_empty());
     }
 }

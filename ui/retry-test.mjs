@@ -60,12 +60,14 @@ async function play(name, args, run) {
       },on),
     });
     assert.deepEqual(errors,[]);
+    await page.unrouteAll({behavior:"ignoreErrors"});
     if (child.exitCode===null) {
       const exited = once(child,"exit");
       await quit(diagnostic);
       await exited;
     }
   } finally {
+    await page.unrouteAll({behavior:"ignoreErrors"});
     child.kill();
     for (const socket of sockets) socket.destroy();
     if (server.listening) server.close();
@@ -74,6 +76,7 @@ async function play(name, args, run) {
 }
 // The page as it is during an attempt that takes a while.
 const dial = page => page.route("**/state",async route => {
+  await pause(100); // The page does not have this state's tag, so the client would not wait.
   const headers = {...route.request().headers()};
   delete headers["if-none-match"];
   const response = await route.fetch({headers}), state = await response.json();
@@ -122,7 +125,7 @@ try {
     await dial(page);
     await text.filter({hasText:"Connecting…"}).waitFor();
     assert.equal(await page.getAttribute("#retry-now","aria-disabled"),"true");
-    await page.unroute("**/state");
+    await page.unrouteAll({behavior:"wait"});
     await text.filter({hasText:"Trying again"}).waitFor();
     assert.equal(await page.evaluate(()=>document.activeElement.id),"retry-now");
 

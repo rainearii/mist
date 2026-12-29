@@ -1312,7 +1312,7 @@ fn text_before_the_echo_returns_is_shown_without_the_password() {
 }
 
 #[test]
-fn ingest_bursts_preserve_trigger_snapshots_and_fallback_order() {
+fn bursts_preserve_trigger_snapshots_and_order() {
     let wire = format!(
         "{}\x1b]8;;send:n\x07north\x1b]8;;\x07\npartial",
         "\x1b[31mred\x1b[0m\n".repeat(32)
@@ -1397,7 +1397,7 @@ fn capture_tables_exist_before_dispatch_and_are_fresh_for_each_fire() {
 }
 
 #[test]
-fn ingest_bursts_match_short_reads_across_line_kinds() {
+fn bursts_match_short_reads_across_line_kinds() {
     let kinds = [
         "see http://example.com/a?b=1 now\r\n",
         "see http://example.com/a?b=1 now\n",

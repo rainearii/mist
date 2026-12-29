@@ -62,7 +62,7 @@ M\*st also runs in [a terminal](terminal.md) and in
 - [Look at, change and save your scripts' variables](variables.md)
   while connected.
 - Test triggers and aliases against sample text in the editor while connected.
-- [Switch between profiles or detach tabs](../desktop/README.md#profile-tabs) without reconnecting.
+- [Switch between profiles, show several side by side or detach tabs](../desktop/README.md#profile-tabs) without reconnecting.
 - [Find actions and manage shortcuts](action-search.md) with **Ctrl+K**.
 - [Store Lua data in SQLite](database.md) across profile restarts.
 - [Manage command history and display settings](preferences.md) in a game.

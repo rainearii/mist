@@ -1071,8 +1071,11 @@ function enableUpdates() {
   const install = byId("install-update");
   const rollback = byId("rollback");
   const auto = byId("auto-update");
+  const removeOld = byId("remove-old");
+  const autoRemove = byId("auto-remove");
   let running = false;
   let view;
+  let old;
   function ask(yes) {
     confirm.hidden = !yes;
     actions.hidden = yes;
@@ -1083,6 +1086,12 @@ function enableUpdates() {
     rollback.disabled = running;
     auto.hidden = !view?.configured;
     auto.disabled = running;
+    byId("old-versions").hidden = !old;
+    removeOld.hidden = !old?.count;
+    removeOld.disabled = autoRemove.disabled = running;
+    autoRemove.checked = Boolean(old?.automatic);
+    byId("old-size").textContent = !old?.count ? "" : old.count === 1 ?
+      "1 old version uses " + size(old.bytes) + "." : old.count + " old versions use " + size(old.bytes) + ".";
     auto.textContent = view?.automatic ? "Disable automatic updates" : "Enable automatic updates";
     if (!view) return;
     byId("release").textContent = "· " + view.running;
@@ -1091,6 +1100,37 @@ function enableUpdates() {
     byId("restart").hidden = view.running === view.selected;
     byId("feed").textContent = view.configured ? "" : "Updates need a trusted updates.json file in the portable folder.";
     if (view.previous) rollback.textContent = "Roll back to " + view.previous;
+  }
+  function size(bytes) {
+    const mb = bytes / 1024 / 1024;
+    return mb < 1000 ? Math.ceil(mb) + " MB" : (mb / 1024).toFixed(1) + " GB";
+  }
+  // Removes, reads or changes what is kept. The page asks for "start" once, when it has opened.
+  async function oldVersions(action) {
+    if (running) return;
+    running = true;
+    renderView();
+    const before = old;
+    const asked = action !== "start" && action !== "status";
+    if (asked) {
+      message.classList.remove("error");
+      message.textContent = action === "remove" ? "Removing old versions…" : "";
+    }
+    try {
+      old = await invoke("old_versions", {action});
+      if (action === "remove") {
+        message.textContent = (before.count > old.count ? "Freed " + size(before.bytes - old.bytes) + "." : "") +
+          (old.count ? " The rest is still in use. Close all games and try again." : "");
+      }
+    } catch (error) {
+      message.classList.add("error");
+      message.textContent = String(error);
+    } finally {
+      running = false;
+      renderView();
+      // The button is gone when nothing is left to remove.
+      if (asked) (action === "remove" && old?.count ? removeOld : autoRemove).focus();
+    }
   }
   async function update(action) {
     if (running) return;
@@ -1121,8 +1161,10 @@ function enableUpdates() {
     }
   }
   auto.onclick = () => update(view.automatic ? "disable" : "enable");
+  removeOld.onclick = () => oldVersions("remove");
+  autoRemove.onchange = () => oldVersions(autoRemove.checked ? "enable" : "disable");
   check.onclick = () => update("check");
-  install.onclick = () => update("install");
+  install.onclick = () => update("install").then(() => oldVersions("status"));
   rollback.onclick = () => {
     ask(true);
     byId("cancel-rollback").focus();
@@ -1131,12 +1173,13 @@ function enableUpdates() {
     ask(false);
     rollback.focus();
   };
-  byId("restore").onclick = () => update("rollback");
+  byId("restore").onclick = () => update("rollback").then(() => oldVersions("status"));
   panel.ontoggle = () => {
-    if (panel.open) update("status");
+    if (panel.open) update("status").then(() => oldVersions("status"));
     else ask(false);
   };
-  update("status");
+  // The start can add a release to go back to, so read the state again.
+  update("status").then(() => oldVersions("start")).then(() => update("status"));
 }
 
 // A world can contain credentials and executable code. Project just three
