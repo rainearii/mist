@@ -9,3 +9,11 @@ tools/check-windows.sh: a sign-in error text that the launcher does not pass on 
 
 A forgotten game's picture and colour, 27-DEC-2026.
 desktop/src/launcher/look.rs, a_forgotten_game_leaves_its_picture_only_with_other_data: the call in launcher.rs `save`
+
+Saved logins on Linux, 29-DEC-2026.
+tools/test_keyring.py: a locked keyring read as nothing saved, its question left on the screen after giving up, the old
+    name kept, a refused removal not noticed, a missing keyring reported for a game that does not use it, the password
+    in the command line
+crates/mud-client/src/auto_login.rs a_login_read_at_the_start_*: the store asked again for each connection
+tools/test_keyring.py, /proc/self/mem "shut": set_dumpable_behavior left out of main.rs (all modes that run the client failed)
+Not covered: a real GNOME Keyring or KWallet; the keyring here is a stand-in, libsecret is the real one.

@@ -884,12 +884,12 @@ fn profiles(state: State<Launcher>) -> Result<Vec<Profile>> {
 }
 
 /// Adds a profile (no `old`), changes it, or deletes it (no `new`). The saved login follows the change.
-#[tauri::command]
+#[tauri::command(async)] // A Linux keyring may ask the player for its password.
 fn update_profile(state: State<Launcher>, old: Option<Profile>, new: Option<Profile>) -> Result<Vec<Profile>> {
     let saved = state.change(old.clone(), new.clone())?;
     if let Some(old) = old {
-        sign_in::profile_changed(&old, new.as_ref())?;
-        proxy::profile_changed(&old, new.as_ref())?;
+        // Both, also when the first fails.
+        sign_in::profile_changed(&old, new.as_ref()).and(proxy::profile_changed(&old, new.as_ref()))?;
     }
     Ok(saved)
 }

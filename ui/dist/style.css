@@ -1236,6 +1236,32 @@ body #console > #entry:focus-within {border-color:#5151de; box-shadow:none}
 #console > #entry #line {font:18px/1.35 Consolas,"DejaVu Sans Mono",monospace}
 #entry #send,body.compact-game #entry #send {color:#ccc; border:0; background:none; padding:3px 6px; font:13px system-ui}
 #entry #send:hover {background:#343434;color:white}
+#send-tools {position:relative;display:flex;align-items:center;flex:none}
+#entry #emoji-open {display:grid;place-items:center;border:0;border-radius:0;background:none;color:#ccc;padding:3px 5px}
+#entry #emoji-open[hidden],#send-tools:has(#send[hidden]) {display:none}
+#entry #emoji-open:is(:hover:enabled,[aria-expanded=true]) {background:#343434;color:white}
+#entry #emoji-open:disabled {opacity:.4}
+#emoji-panel {
+  position:absolute;right:0;bottom:calc(100% + 4px);z-index:9;width:292px;padding:6px;color:#ddd;font:13px system-ui;
+  background:#171717;border:1px solid #505050;border-radius:4px;box-shadow:0 8px 24px #0008;
+}
+#emoji-panel[hidden] {display:none}
+#entry #emoji-search {width:100%;font:14px system-ui;padding:4px 7px;color:#eee;background:#000;border:1px solid #555;border-radius:2px}
+#entry #emoji-search:focus {border-color:#5757d5}
+.emoji-name {color:#aaa;font-size:11px;margin:6px 2px 2px}
+.emoji-grid {display:grid;grid-template-columns:repeat(8,1fr)}
+#emoji-panel button {
+  font:20px/1 "Segoe UI Emoji","Noto Color Emoji",system-ui;display:grid;place-items:center;height:32px;min-width:0;padding:0;
+  color:inherit;border:0;border-radius:3px;background:none;
+}
+#emoji-panel button:is(:hover,:focus-visible) {background:#325879}
+.emoji-tabs {display:grid;grid-template-columns:repeat(7,1fr);margin-top:6px;padding:2px 0;border-block:1px solid #3a3a3a}
+#emoji-panel .emoji-tabs button {font-size:15px;height:27px;border-radius:0;border-bottom:2px solid transparent;filter:grayscale(1);opacity:.75}
+#emoji-panel .emoji-tabs button[aria-pressed=true] {filter:none;opacity:1;border-color:#73b7ff}
+.emoji-scroll {max-height:min(166px,30vh);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#777 transparent}
+/* Phones and tablets have emoji on their own keyboard, and a narrow line needs the room. */
+@container (max-width:620px) {#entry #emoji-open {display:none}}
+@media (hover:none) and (pointer:coarse) {#entry #emoji-open {display:none}}
 @media(max-width:760px) {
   #menubar #profile,#menubar #gmcp {display:none}
   #menubar summary,#menubar button {padding:4px 5px}

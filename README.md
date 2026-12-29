@@ -1,11 +1,11 @@
 # M\*st
 
-Run `mist`, enter a game's address and port, and play over Telnet, TLS or SSH in
-a desktop window or a terminal. M\*st loads Mudlet packages, scripts and map
-files, runs their triggers, aliases and timers on the game's text, and draws
-their maps, gauges and chat panels in the desktop window. This is a preview:
-the [porting notes](PORTING.md) list what is missing and what differs from Mudlet
-on purpose.
+M\*st is a client for text games (MUDs). You play over Telnet, TLS or SSH, in a desktop
+window or a terminal. It loads Mudlet packages, scripts and map files, runs their triggers,
+aliases and timers, and draws their maps, gauges and chat panels in the desktop window.
+
+This is a preview. The [porting notes](PORTING.md) list what is missing and what differs
+from Mudlet on purpose.
 
 ![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
 
@@ -17,29 +17,27 @@ pronounced **Mist** and combines M\* with the last two letters of Rust.
 [Releases](https://github.com/rainearii/mist/releases) has builds for 64-bit
 Windows, Linux and Android.
 
-- On **Windows**, run the file that ends in `-setup.exe`. It installs M\*st for you
-  alone, adds it to the Start menu and needs no administrator rights.
-- On **Linux**, or on Windows without installing, unpack the archive to a folder you
-  can write to and run `mist` (`mist.exe` on Windows).
-- On **Android**, open the `.apk` file and let Android install it. See
+- **Windows:** run the file that ends in `-setup.exe`. It installs M\*st for you alone, adds
+  it to the Start menu and needs no administrator rights. Windows may show a warning the
+  first time, because the programs are not code-signed. M\*st needs the Microsoft Edge
+  WebView2 Runtime, which most PCs already have. See the [Windows guide](docs/windows.md).
+- **Windows without installing:** unpack the archive to a folder you can write to and run
+  `mist.exe`.
+- **Linux:** unpack the archive to a folder you can write to and run `mist`. You need a
+  64-bit x86 system with glibc 2.39 or newer, such as Ubuntu 24.04, Debian 13 or Fedora 40,
+  plus GTK 3, WebKitGTK 4.1, D-Bus and the PCRE2 8-bit library.
+- **Android:** open the `.apk` file and let Android install it. See
   [M\*st for Android](mobile/android/README.md).
-
-On Windows and Linux, your games and settings stay in the `data` folder beside the program.
-
-- **Windows** needs the Microsoft Edge WebView2 Runtime, which most PCs already
-  have. The programs are not code-signed, so Windows may show a warning the
-  first time. See the [Windows guide](docs/windows.md).
-- **Linux** needs a 64-bit x86 system with glibc 2.39 or newer, such as Ubuntu 24.04,
-  Debian 13 or Fedora 40. It also needs GTK 3, WebKitGTK 4.1, D-Bus and the PCRE2
-  8-bit library.
 - **macOS** and iPhone have no build yet.
 
-It also runs [inside a web browser](docs/browser.md) and
-[on Android](mobile/android/README.md). Both are new and less tested.
+Before you open the file, compare its SHA-256 checksum with the one on the release page.
 
-Compare the file's SHA-256 checksum with the one on the release page. On
-Windows and Linux, the connection manager looks for a newer version when it opens, checks its signature
-and uses it at the next start.
+The Android version is new and less tested. So is the version that runs
+[inside a web browser](docs/browser.md).
+
+On Windows and Linux, your games and settings stay in the `data` folder beside the program.
+There, M\*st also looks for a newer version when the connection manager opens, checks its
+signature and uses it at the next start.
 [Updates](docs/portable.md#updates-from-github) explains how to turn this off.
 
 ## Start playing
@@ -64,7 +62,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Aliases, triggers, timers and keys](docs/automation-editor.md)
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
 - [Recordings and replay](docs/replay.md)
-- [Connection manager: SSH keys, tabs and, on Windows, saved passwords](desktop/README.md)
+- [Connection manager: SSH keys, tabs and saved passwords](desktop/README.md)
 - [The portable folder and updates](docs/portable.md)
 - [Windows](docs/windows.md)
 - [Playing in a terminal](docs/terminal.md) or in

@@ -120,21 +120,29 @@ impl From<&Profile> for Server {
 #[derive(Serialize)]
 pub(super) struct Status {
     supported: bool,
+    place: &'static str,
     /// The login name only. The password never returns to the window.
     name: Option<String>,
+    /// Why the store cannot be used now, such as a Linux desktop without a keyring.
+    problem: Option<String>,
 }
 
 /// Tells whether a login is saved for the server, and its name.
-#[tauri::command]
-pub(super) fn saved_login(server: Server) -> Result<Status> {
-    let name = match server.target() {
-        Some(target) => store::name(&target).map_err(|_| "Could not read the Windows Credential Manager.")?,
-        None => None,
-    };
-    Ok(Status {
+#[tauri::command(async)]
+pub(super) fn saved_login(server: Server) -> Status {
+    let found = server.target().map_or(Ok(None), |target| store::name(&target));
+    let problem = found.as_ref().err().map(|error| failed("Could not read", error));
+    Status {
         supported: store::SUPPORTED,
-        name,
-    })
+        place: store::PLACE,
+        name: found.unwrap_or_default(),
+        problem,
+    }
+}
+
+/// "Could not read the system keyring." and what is wrong with it.
+pub(super) fn failed(what: &str, error: &std::io::Error) -> String {
+    store::failed(&format!("{what} the {}.", store::PLACE), error)
 }
 
 fn check(server: &Server, login: &store::Login, unencrypted: bool) -> Result<String> {
@@ -150,25 +158,23 @@ fn check(server: &Server, login: &store::Login, unencrypted: bool) -> Result<Str
     Ok(target)
 }
 
-/// Saves a login in the Windows Credential Manager. Plain Telnet needs `unencrypted`, the player's consent
+/// Saves a login in the credential store. Plain Telnet needs `unencrypted`, the player's consent
 /// to send the password in the clear.
-#[tauri::command]
+#[tauri::command(async)]
 pub(super) fn save_login(server: Server, login: String, password: String, unencrypted: bool) -> Result<()> {
     let login = store::Login {
         name: login,
         password: Zeroizing::new(password),
     };
     let target = check(&server, &login, unencrypted)?;
-    store::save(&target, &login).map_err(|_| "Could not save to the Windows Credential Manager.".into())
+    store::save(&target, &login).map_err(|error| failed("Could not save to", &error))
 }
 
 /// Removes the saved login of the server.
-#[tauri::command]
+#[tauri::command(async)]
 pub(super) fn forget_login(server: Server) -> Result<()> {
     match server.target() {
-        Some(target) => {
-            store::forget(&target).map_err(|_| "Could not remove the login from the Windows Credential Manager.".into())
-        }
+        Some(target) => store::forget(&target).map_err(|error| failed("Could not remove the login from", &error)),
         None => Ok(()),
     }
 }
@@ -202,24 +208,36 @@ pub(super) fn profile_changed(old: &Profile, new: Option<&Profile>) -> Result<()
         return Ok(());
     };
     let renamed = new.and_then(|new| Server::from(new).target());
-    follow_login(follow(old, new), &target, renamed)
+    follow_login(follow(old, new), &target, renamed, old.sign_in == SignIn::Saved)
 }
 
-/// Moves or removes the login saved as `target`.
-pub(super) fn follow_login(change: Follow, target: &str, renamed: Option<String>) -> Result<()> {
-    let failed = "The profile was saved, but its login in the Windows Credential Manager could not be updated.";
+/// Moves or removes the login saved as `target`. `used`: the profile signed in with it. Without
+/// that, a computer that has no credential store is no reason to complain.
+pub(super) fn follow_login(change: Follow, target: &str, renamed: Option<String>, used: bool) -> Result<()> {
     if change == Follow::Keep {
         return Ok(());
     }
-    if let (Follow::Rename, Some(renamed)) = (&change, renamed) {
-        if let Some(login) = store::name(target)
-            .and_then(|name| name.map_or(Ok(None), |_| store::read(target)))
-            .map_err(|_| failed)?
-        {
-            store::save(&renamed, &login).map_err(|_| failed)?;
+    move_login(change, target, renamed).or_else(|error| {
+        if !used && error.kind() == std::io::ErrorKind::Unsupported {
+            return Ok(());
+        }
+        let failed = format!(
+            "The profile was saved, but its login in the {} could not be updated.",
+            store::PLACE
+        );
+        Err(store::failed(&failed, &error))
+    })
+}
+
+fn move_login(change: Follow, target: &str, renamed: Option<String>) -> std::io::Result<()> {
+    if let (Follow::Rename, Some(renamed)) = (change, renamed) {
+        if store::name(target)?.is_some() {
+            if let Some(login) = store::read(target)? {
+                store::save(&renamed, &login)?;
+            }
         }
     }
-    store::forget(target).map_err(|_| failed.into())
+    store::forget(target)
 }
 
 /// Scripts, map and replays are offered once a game window has been open.
@@ -526,18 +544,34 @@ mod tests {
         assert!(opened(&launcher, "My captain"));
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg_attr(target_os = "linux", ignore = "tools/test_keyring.py runs it with a keyring")]
     #[test]
-    fn windows_moves_and_removes_a_login_with_its_profile() {
+    fn the_store_moves_and_removes_a_login_with_its_profile() {
         let mut old = example();
         old.name = format!("mist-test-{}", std::process::id());
         let mut new = old.clone();
         new.name += "-renamed";
         save_login(Server::from(&old), "tester".into(), "secret".into(), false).unwrap();
         profile_changed(&old, Some(&new)).unwrap();
-        assert!(saved_login(Server::from(&old)).unwrap().name.is_none());
-        assert_eq!(saved_login(Server::from(&new)).unwrap().name.as_deref(), Some("tester"));
+        assert!(saved_login(Server::from(&old)).name.is_none());
+        assert_eq!(saved_login(Server::from(&new)).name.as_deref(), Some("tester"));
         profile_changed(&new, None).unwrap();
-        assert!(saved_login(Server::from(&new)).unwrap().name.is_none());
+        assert!(saved_login(Server::from(&new)).name.is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[ignore = "tools/test_keyring.py runs it without a keyring"]
+    #[test]
+    fn a_computer_without_a_keyring_still_changes_profiles() {
+        let mut old = example();
+        assert!(profile_changed(&old, None).is_ok());
+        let status = saved_login(Server::from(&old));
+        assert!(status.supported && status.name.is_none());
+        assert!(status.problem.unwrap().contains("No system keyring is running"));
+        old.sign_in = SignIn::Saved;
+        assert!(profile_changed(&old, None)
+            .unwrap_err()
+            .contains("No system keyring is running"));
     }
 }

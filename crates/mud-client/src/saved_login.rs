@@ -1,11 +1,29 @@
-//! Game logins kept in the Windows Credential Manager, never in a profile.
+//! Game logins kept in the Windows Credential Manager or the Linux system keyring, never in a profile.
 //! Shared by the client and the connection manager.
 use std::io;
 use zeroize::Zeroizing;
 
-/// Only Windows has a credential store that this uses.
-pub const SUPPORTED: bool = cfg!(windows);
+/// Whether this system has a credential store that this uses. On Linux it may still be missing
+/// or locked, which every call reports.
+pub const SUPPORTED: bool = cfg!(any(windows, target_os = "linux"));
 
+/// What the player knows the store as.
+pub const PLACE: &str = if cfg!(windows) {
+    "Windows Credential Manager"
+} else {
+    "system keyring"
+};
+
+/// For the player: what failed, and outside Windows why.
+pub fn failed(what: &str, error: &io::Error) -> String {
+    if cfg!(windows) {
+        what.into()
+    } else {
+        format!("{what} {error}")
+    }
+}
+
+#[derive(Clone)]
 pub struct Login {
     pub name: String,
     pub password: Zeroizing<String>,
@@ -36,14 +54,18 @@ pub fn valid(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= 256 && !text.chars().any(char::is_control)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+#[path = "keyring.rs"]
+mod store;
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod store {
     use super::*;
 
     fn unsupported<T>() -> io::Result<T> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "saved game passwords need Windows",
+            "saved passwords are not available here",
         ))
     }
     pub fn name(_: &str) -> io::Result<Option<String>> {
@@ -189,9 +211,10 @@ mod tests {
     }
 
     // Writes one throwaway entry under a name no profile can have.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg_attr(target_os = "linux", ignore = "tools/test_keyring.py runs it with a keyring")]
     #[test]
-    fn windows_keeps_replaces_and_forgets_a_login() {
+    fn the_store_keeps_replaces_and_forgets_a_login() {
         let target = target(&format!("test/{}", std::process::id()), "saved.invalid", 1, true);
         assert!(name(&target).unwrap().is_none());
         for password in ["first", "s\u{e9}cond"] {
@@ -204,6 +227,14 @@ mod tests {
             assert_eq!((found.name.as_str(), found.password.as_str()), ("tester", password));
         }
         assert_eq!(name(&target).unwrap().as_deref(), Some("tester"));
+        // Another name replaces the login, it does not add one.
+        let other = Login {
+            name: "\u{e4}nother".into(),
+            password: Zeroizing::new("third".into()),
+        };
+        save(&target, &other).unwrap();
+        assert_eq!(name(&target).unwrap(), Some(other.name));
+        assert_eq!(read(&target).unwrap().unwrap().password.as_str(), "third");
         forget(&target).unwrap();
         assert!(read(&target).unwrap().is_none());
         forget(&target).unwrap();

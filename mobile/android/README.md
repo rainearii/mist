@@ -56,14 +56,27 @@ Check the build script itself with `python3 mobile/android/test_build.py`.
 The first screen lists the games the player has added, under **Your games**. The
 app comes with none: **Add a game** asks for an address and port.
 
+For SSH it also asks for a user, a private key file and, if the game has one, an
+**SSH subsystem**. For Tsunami enter `telnet@thebigwave.net`; without it vitals, the
+map and the window width do not work over SSH.
+
+For Telnet and TLS games you can enter a login name and password. The app encrypts
+them with a key that Android's key store does not give out, and enters them when the
+game asks. If you change the server, remove the game or move to another phone, enter
+them again.
+
+A game that drops connects again by itself. After a command such as `quit` or
+`logout` it stays disconnected.
+
 ## What the app does not do yet
 
 - One game can be open at a time.
 - It cannot create an SSH key. Choose an existing private key file; the app copies
   it into its own files.
-- Saved passwords and passkeys are not available.
+- Passkeys are not available.
 - The highlights export does not save a file.
 - If Android ends the app while you choose a key file, the form is empty again.
 
-Backups of the app are off, because its files hold private keys. Removing the app
+Backups of the app are off, because its files hold private keys. Moving to a new phone
+can copy your games, scripts and maps, but never the SSH keys and saved logins. Removing the app
 also removes its scripts, maps and history.

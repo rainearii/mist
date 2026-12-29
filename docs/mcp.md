@@ -4,11 +4,10 @@ MCP is off by default. Access begins only after the game connects.
 A replay does not serve MCP. Treat game text and installed packages as
 untrusted input.
 
-Loopback MCP assumes a trusted local machine. Authentication protects
-request contents, but a hostile local process can occupy all eight
-handshake slots repeatedly despite the one-second deadline. This can
-prevent a legitimate bridge from connecting. Avoid enabling MCP on
-shared machines with untrusted local users.
+Loopback MCP assumes a trusted local machine. Authentication protects request contents,
+but a hostile local process can keep all eight handshake slots busy despite the one-second
+deadline, and so block a legitimate bridge. Avoid enabling MCP on shared machines with
+untrusted local users.
 
 ## Turn it on in Preferences
 
@@ -72,12 +71,13 @@ cannot turn MCP on. This does not hold for scripts that may start programs
 
 ## Use an assistant on another device
 
-Both devices need Tailscale running, with TCP 47652 allowed from the player
-to the assistant in the tailnet policy. No SSH, LAN listener or port forwarding
-is required. On Windows, use the Tailscale desktop install in Program Files.
-On Linux, the `tailscale` command must be on your PATH.
-Update both ends first. Older bridges cannot authenticate. Pair only with
-a trusted account and device. Close old sessions before changing keys.
+Both devices need Tailscale running, and the tailnet policy must allow TCP 47652 from the
+player to the assistant. No SSH, LAN listener or port forwarding is required. On Windows,
+use the Tailscale desktop install in Program Files. On Linux, the `tailscale` command must
+be on your PATH.
+
+Update both ends first: older bridges cannot authenticate. Pair only with a trusted
+account and device. Close old sessions before changing keys.
 
 In a private terminal on the player, generate a key for the assistant.
 
@@ -85,70 +85,71 @@ In a private terminal on the player, generate a key for the assistant.
 
 On Linux, use `./mist` in place of `.\mist.exe`.
 
-Transfer the displayed key over a separate secure channel, such as a
-password manager. Keep it out of chat, logs and command arguments.
-On the assistant, run this once and paste the key at the hidden prompt.
+Transfer the key over a separate secure channel, such as a password manager. Keep it out
+of chat, logs and command arguments. On the assistant, run this once and paste the key at
+the hidden prompt.
 
     mist-client --mcp-pair PLAYER_IP import
 
-The key goes into the [folder above](#where-the-keys-are) as
-`tailnet-PEER_IP.key`. Anyone running as you can use it. A portable copy on
-Unix takes `MUD_MCP_HOME`, an absolute path, in place of your home folder.
-Repeat both steps to rotate. To revoke, stop both programs and run
+The key goes into the [folder above](#where-the-keys-are) as `tailnet-PEER_IP.key`. Anyone
+running as you can use it. A portable copy on Unix takes `MUD_MCP_HOME`, an absolute path,
+in place of your home folder.
+
+Pairing alone grants no access. To give access to the open profile, choose the device
+under **Where the assistant runs** in Preferences.
+
+To rotate the key, repeat both pairing steps. To revoke it, stop both programs and run
 `--mcp-pair PEER_IP forget` on each side with the other device's IP.
-Pairing alone grants no access. Choose the device under **Where the
-assistant runs** in Preferences to give it access to the open profile.
 
 ### Give access from the command line
 
-You can also start M*st with access for one saved game. In PowerShell in the
-portable folder, substitute the **assistant** device's Tailscale IPv4 address
-for ASSISTANT_IP.
+To start M*st with access for one saved game, use PowerShell in the portable folder. Put
+the **assistant** device's Tailscale IPv4 address in place of ASSISTANT_IP.
 
     .\mist.exe --terminal --mcp-launch ASSISTANT_IP
 
-Check the displayed device name. Enter the saved connection name and type READ
-for inspection. Type LUA only if you want the assistant to execute code on
-your account. The new launcher opens that game. If the game is already open,
-close it first. Keep the launcher open while testing. The game makes an
-outbound connection through Tailscale and retries while waiting. On Windows
-the [debug console](windows.md#live-debug-console), if you turned it on, shows
-the chosen access mode.
+Check the displayed device name. Enter the saved connection name and type READ for
+inspection. Type LUA only if you want the assistant to execute code on your account. The
+new launcher opens that game, so close it first if it is already open. Keep the launcher
+open while testing. The game connects out through Tailscale and retries while waiting. On
+Windows the [debug console](windows.md#live-debug-console), if you turned it on, shows the
+chosen access mode.
 
-Once you have verified the device, you can supply either or both answers
-on the command line. Quote the exact saved name if it contains spaces.
+For a device you have verified, you can give either or both answers on the command line.
+Only omitted values prompt. Quote the exact saved name if it contains spaces.
 
     .\mist.exe --terminal --mcp-launch ASSISTANT_IP --profile "Tsunami" --mcp-mode read-only
     .\mist.exe --terminal --mcp-launch ASSISTANT_IP --profile "Tsunami" --mcp-mode LUA
 
-Only omitted values prompt. READ and read-only mean the same thing. Mode names
-ignore case. Invalid or duplicate options stop the launch. LUA grants code
-execution without another confirmation. These options apply only to this
-launch and the named game. Other games keep their own choice in Preferences.
-In the named game, Preferences can only stop this access. It then stays off
-until you start M*st again or turn it on in Preferences.
+READ and read-only mean the same. Mode names ignore case. Invalid or duplicate options
+stop the launch. LUA grants code execution without another confirmation.
+
+These options apply only to this launch and the named game. Other games keep their own
+choice in Preferences. In the named game, Preferences can only stop this access. It then
+stays off until you start M*st again or turn it on in Preferences.
 
 ### Connect the assistant
 
-Preferences shows what to paste on the assistant device under **Connect an
-assistant**. It is this command, with the **player** device's Tailscale IPv4
-address for PLAYER_IP. If `mist-client` is not on the PATH there, use its full
-path. In a portable Windows folder that is `mist.exe --terminal --mcp-bridge`
-with the same arguments.
+Paste this on the assistant device. Preferences shows it under **Connect an assistant**,
+with the **player** device's Tailscale IPv4 address for PLAYER_IP. If `mist-client` is not
+on the PATH there, use its full path. In a portable Windows folder that is
+`mist.exe --terminal --mcp-bridge` with the same arguments.
 
     mist-client --mcp-bridge --tailscale PLAYER_IP
 
-The bridge listens on its own Tailscale address only and accepts the named
-player IP. This is a single-profile, single-bridge test connection. The
-reverse transport uses Tailscale encryption. For each call the game and
-bridge exchange fresh random challenges. The game proves it holds the key
-before the bridge sends a request. Each side verifies an HMAC-SHA256 tag
-over the message, its direction and both challenges before using the data.
-A missing or mismatched key stops the exchange. There is no legacy mode.
-A different local listener can still prevent a connection. If
-the launcher reports an unknown peer check both devices in Tailscale. If
-a tool times out, confirm the game is connected, restart the bridge and
-check the access policy. Verify the game state before repeating a Lua call.
+If the launcher reports an unknown peer, check both devices in Tailscale. If a tool times
+out, confirm the game is connected, restart the bridge and check the access policy. Verify
+the game state before repeating a Lua call.
+
+The bridge listens on its own Tailscale address only and accepts the named player IP. It
+is a test connection for one profile and one bridge. Another local listener can still
+prevent a connection.
+
+The reverse transport uses Tailscale encryption. For each call the game and bridge
+exchange fresh random challenges, and the game proves it holds the key before the bridge
+sends a request. Each side verifies an HMAC-SHA256 tag over the message, its direction and
+both challenges before using the data. A missing or mismatched key stops the exchange.
+There is no legacy mode.
 
 ## Start from PowerShell or the environment
 

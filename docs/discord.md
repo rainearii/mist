@@ -1,16 +1,15 @@
 # Discord Rich Presence
 
-Presence is off by default. To use it, open **Preferences → Privacy and
-sharing** and turn on **Let scripts show what you are playing in
-Discord**. The application ID is optional: a script can supply its own
-with `setDiscordApplicationID`. Changes apply at once, and turning it off
-clears the status. Run Discord on the same desktop.
+Presence is off by default. To use it, run Discord on the same desktop, open **Preferences
+→ Privacy and sharing** and turn on **Let scripts show what you are playing in Discord**.
+The application ID is optional: a script can supply its own with
+`setDiscordApplicationID`. Changes apply at once, and turning it off clears the status.
 
-`--discord APPLICATION_ID` on the `mist-client` host turns presence on for
-one session and takes priority over Preferences. This allows **all trusted Lua code in this
-session** to set visible activity on the signed-in Discord account and
-switch the application ID. Only enable it with scripts and packages you
-trust. Do not put passwords or private game information in activity fields.
+`--discord APPLICATION_ID` on the `mist-client` host turns presence on for one session and
+takes priority over Preferences. It lets **all trusted Lua code in this session** set
+visible activity on the signed-in Discord account and switch the application ID. Only
+enable it with scripts and packages you trust. Do not put passwords or private game
+information in activity fields.
 
 ```lua
 local ok, why = setDiscordGame("Demo")
@@ -23,10 +22,9 @@ else
 end
 ```
 
-The host publishes only fields set by scripts. It never automatically
-forwards GMCP, server names, characters, or game output. No Discord token
-or network connection to Discord is required by the host. Discord itself
-controls visibility and delivery to other people.
+The host publishes only fields set by scripts. It never automatically forwards GMCP,
+server names, characters, or game output, and needs no Discord token or network connection
+to Discord. Discord itself controls visibility and delivery to other people.
 
 ## Lua behavior
 

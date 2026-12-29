@@ -21,3 +21,6 @@ Not noticed, as intended: OpenFormat::take without sharing (commit_decoded share
 Triggers skipped by the text filter, 28-DEC-2026 (found by Mudlet's Regex_spec.lua before 0.6.2 came out).
 automation/index.rs unknown_syntax_is_always_tried, text_is_in_whatever_pcre2_matches: `(?<*` read as a named group,
     `[[:<:]]` and `[[:>:]]` read as a class and a bracket (both seen failing before the fix)
+
+200,000 lines at once, 29-DEC-2026.
+automation.rs match_all_retries_nonempty_alternatives_at_the_same_offset: the look for a match starts at 0, not at `from`

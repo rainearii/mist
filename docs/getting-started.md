@@ -1,8 +1,10 @@
 # Playing in the desktop window
 
-[Download M\*st](../README.md#download) and start it: from the Start menu if you used
-the Windows Setup, otherwise unpack it and run `mist` (`mist.exe` on Windows). The connection manager opens. To build it yourself, see the
-[desktop launcher](../desktop/README.md).
+[Download M\*st](../README.md#download) and start it. If you used the Windows Setup, it is in
+the Start menu. Otherwise unpack it and run `mist` (`mist.exe` on Windows). The connection
+manager opens.
+
+To build it yourself, see the [desktop launcher](../desktop/README.md).
 
 ## Connect to a game
 
@@ -23,35 +25,52 @@ If something does not work, see [troubleshooting](troubleshooting.md).
 ## In the game window
 
 Type a command and press **Enter**. **Up** and **Down** recall earlier commands.
-**Help** explains the rest, and **Help → Take a tour** points out each part of
-the window. M\*st offers the tour once, in the first game you save.
-**Toolbox** contains triggers, aliases, timers, scripts, keys, highlights,
-variables, packages, backups and the notepad. **Log** contains output review, script errors, recording
-and sharing. **Map** shows the map, vitals and movement controls.
-**Options** contains Preferences, timestamps, the compact input line, history,
-multiline input and switches to mute all media, script sounds or game sounds.
-You can [install a font](preferences.md#find-and-use-a-monospace-font) in Preferences.
-**Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while
-you play and saves by itself to `notes.txt` in the profile folder.
+The smiley beside **Send** opens a list of emoji, if the game's text can carry them.
+**Help → Take a tour** points out each part of the window. M\*st offers the tour once, in the
+first game you save. **Help** explains the rest.
+
+The menus:
+
+- **Toolbox:** triggers, aliases, timers, scripts, keys, highlights, variables, packages,
+  backups and the notepad.
+- **Log:** output review, script errors, recording and sharing.
+- **Map:** the map, vitals and movement controls.
+- **Options:** Preferences, timestamps, the compact input line, history, multiline input, and
+  switches to mute all media, script sounds or game sounds.
+
 To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
+**Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while you play and
+saves by itself to `notes.txt` in the profile folder.
 
 ![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](desktop.png)
 
-The window can show labels, gauges, mini consoles, scroll boxes, command fields
-and [multiline editors](editors.md). Scripts and packages can define
-[keyboard shortcuts](keys.md). You can move, resize and dock [Geyser user windows](user-windows.md)
-inside the console. A package can reserve space around the game log with borders.
-See [console functions and session logs](console-port.md) for the
-Lua logging controls and details of what gets recorded.
-Use [Shift+Page Up and Shift+Page Down](scroll.md#read-earlier-pages)
-to browse retained output. Ctrl+F searches the displayed page.
-You can [review MXP command suggestions](telnet.md#review-commands-suggested-by-the-game)
-before putting one in your command line for editing.
-The nearby-room view fills an embedded mapper when present.
-In the [3D preview](map-tools.md#perspective-camera-and-floors), focus the map to rotate and tilt with the arrow keys. Press **Home** to reset the camera.
-Open [Areas](area-graph.md) to browse connected areas and preview a route.
-For games using a legacy character set, see [server encodings and Telnet
-events](telnet.md) and [DOS and Medievia character sets](encodings.md).
+### Reading
+
+- [Shift+Page Up and Shift+Page Down](scroll.md#read-earlier-pages) go through earlier output.
+  Ctrl+F searches the page you see.
+- You can [install a font](preferences.md#find-and-use-a-monospace-font) in Preferences.
+- If letters show up wrong in an older game, see
+  [server encodings and Telnet events](telnet.md) and
+  [DOS and Medievia character sets](encodings.md).
+- When a game suggests a command (MXP), you can
+  [review it](telnet.md#review-commands-suggested-by-the-game) before you put it in your
+  command line to edit.
+
+### Maps
+
+- Open [Areas](area-graph.md) to browse connected areas and preview a route.
+- In the [3D preview](map-tools.md#perspective-camera-and-floors), select the map, then turn
+  and tilt it with the arrow keys. **Home** resets the camera.
+- If a package has its own map panel, the view of nearby rooms appears there.
+
+### What scripts and packages can add
+
+Scripts and packages can show labels, gauges, mini consoles, scroll boxes, command fields and
+[multiline editors](editors.md), and define [keyboard shortcuts](keys.md). A package can
+reserve space around the game text with borders. You can move, resize and dock
+[Geyser user windows](user-windows.md) inside the console.
+[Console functions and session logs](console-port.md) covers logging from Lua and what gets
+recorded.
 
 M\*st also runs in [a terminal](terminal.md) and in
 [a browser on your own computer](local-browser.md).
@@ -73,15 +92,15 @@ M\*st also runs in [a terminal](terminal.md) and in
 
 ## Record and play a session
 
-Use **Record this connection** under **Options → Replay** in the launcher to
-capture a game. A new game shows that tab after you have opened it once. In a
-[terminal](terminal.md), add `--record session.dat` to the command.
-Keep the file private. It includes server messages and protocol data.
+To record a game, enter a new `.dat` file in **Record this connection** under **Options →
+Replay** in the launcher. A new game shows that tab after you have opened it once. In a
+[terminal](terminal.md), add `--record session.dat` to the command. Keep the file private: it
+holds everything the game sent, including protocol data.
 
-Use **Open replay** under **Options → Replay** to inspect a saved
-session without connecting to a game. A recording stores timed incoming
-game data. The client reconstructs the display during playback. The [replay guide](replay.md)
-covers stepping through packets, changing speed and loading a file from Lua.
+**Open replay** in the same tab plays a recording without connecting to a game. The file holds
+the game's data with its timing, and M\*st redraws the screen from it. The
+[replay guide](replay.md) covers stepping through packets, changing speed and loading a file
+from Lua.
 
     mist --terminal --replay session.dat --web
 
@@ -91,5 +110,5 @@ Here `mist` means `./mist` on Linux and `.\mist.exe` on Windows.
 
 If your game has a sign-in site, you can use a [passkey](passkey.md) instead of a
 password. Choose TLS, set **Sign in** to **Browser passkey** and enter the site's address.
-Tsunami needs no address.
-The profile remembers the choice. Reconnecting opens the browser again.
+Tsunami needs no address. The profile remembers your choice. Reconnecting opens the browser
+again.

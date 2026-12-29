@@ -294,10 +294,20 @@ impl Telnet {
     /// input. The caller feeds the remaining bytes to its zlib decoder.
     pub fn feed(&mut self, input: &[u8], events: &mut Vec<Event>) -> usize {
         let mut data = Vec::new();
+        let mut copied = 0;
         for (index, &byte) in input.iter().enumerate() {
+            if index < copied {
+                continue;
+            }
             match self.state {
                 State::Data if byte == IAC => self.state = State::Command,
-                State::Data => data.push(byte),
+                State::Data => {
+                    // The whole run of text at once: byte by byte is slower.
+                    let rest = &input[index..];
+                    let run = rest.iter().position(|&byte| byte == IAC).unwrap_or(rest.len());
+                    data.extend_from_slice(&rest[..run]);
+                    copied = index + run;
+                }
                 State::Command if byte == IAC => {
                     data.push(IAC);
                     self.state = State::Data;
@@ -629,6 +639,26 @@ mod tests {
         let mut events = vec![];
         assert_eq!(parser.feed(bytes, &mut events), bytes.len());
         events
+    }
+
+    #[test]
+    fn text_between_commands_is_whole_at_every_split() {
+        let wire = b"one\r\n\xff\xff\xff\xfftwo\xff\xf9three\xff\xff\xff\xf9\xff\xfa\xc9four\xff\xf0five";
+        for i in 0..=wire.len() {
+            let mut parser = Telnet::new();
+            let mut events = receive(&mut parser, &wire[..i]);
+            events.extend(receive(&mut parser, &wire[i..]));
+            let text: Vec<u8> = events
+                .iter()
+                .flat_map(|event| match event {
+                    Data(bytes) => bytes.as_slice(),
+                    GoAhead => b"|",
+                    _ => b"",
+                })
+                .copied()
+                .collect();
+            assert_eq!(text, b"one\r\n\xff\xfftwo|three\xff|five", "split {i}");
+        }
     }
 
     #[test]

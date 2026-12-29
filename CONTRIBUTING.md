@@ -27,7 +27,7 @@ The [desktop guide](desktop/README.md) has the commands.
 For a change in `desktop/`, also run
 
     cargo fmt --check --manifest-path desktop/Cargo.toml
-    cargo test --locked --manifest-path desktop/Cargo.toml
+    cargo test --locked --manifest-path desktop/Cargo.toml -- --test-threads=1
 
 and for one in `server/`
 

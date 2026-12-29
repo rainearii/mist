@@ -35,3 +35,8 @@ Dividers between games side by side (tab_panes.rs, tab_views.rs, tabs.js), 28-DE
 - tabs.js captures the pointer elsewhere (no double click), forgets where the divider was taken, counts the tabs as room,
   sends a size for a resting pointer or every place it passed, does not keep the sizes, keeps the keyboard, stays in a
   drag whose divider went, or changes Home or Enter: ui/desktop-tabs-test.mjs
+
+A login that could not follow its profile, 29-DEC-2026.
+ui/launcher-signin-test.mjs: the list not reloaded after that error (launcher.js, change)
+Not covered: a game login that fails while the proxy login still has to follow (launcher.rs, update_profile, .and);
+    a temporary Android key store fault that must keep the login (Logins.java)

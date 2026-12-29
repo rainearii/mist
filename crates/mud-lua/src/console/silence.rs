@@ -53,13 +53,23 @@ impl Windows {
         if text.trim().is_empty() {
             return;
         }
-        let end = text.char_indices().nth(2048).map_or(text.len(), |(at, _)| at);
+        let end = match text.len() {
+            0..=2048 => text.len(),
+            _ => text.char_indices().nth(2048).map_or(text.len(), |(at, _)| at),
+        };
         self.announcement_id = self.announcement_id.wrapping_add(1);
-        if self.announcements.len() == 32 {
-            self.announcements.pop_front();
-        }
-        self.announcements
-            .push_back((self.announcement_id, urgent, text[..end].to_owned()));
+        // In a burst most are never read out: the new one takes the room of the oldest.
+        let mut kept = match self.announcements.len() {
+            32 => self
+                .announcements
+                .pop_front()
+                .map(|(_, _, old)| old)
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        kept.clear();
+        kept.push_str(&text[..end]);
+        self.announcements.push_back((self.announcement_id, urgent, kept));
     }
 
     pub(crate) fn finish_announcements(&mut self) {
@@ -67,9 +77,9 @@ impl Windows {
             self.silence(None);
             return;
         }
-        let mut audible = Vec::new();
+        let (mut audible, mut text) = std::mem::take(&mut self.speech);
         let buffer = &self.main.buffer;
-        let now = (buffer.clock)();
+        let mut now = None;
         'rows: for index in self.affected_rows() {
             let row = &buffer.lines[index];
             let checkpoint = audible.len();
@@ -92,7 +102,7 @@ impl Windows {
                 units = rest;
                 if run[0].uri_hint != 0 {
                     if let Some(hint) = buffer.link_hint(run[0].uri_hint) {
-                        let hidden = hint.hidden(now);
+                        let hidden = hint.hidden(*now.get_or_insert_with(|| (buffer.clock)()));
                         if hidden && hint.whole_line() {
                             audible.truncate(checkpoint);
                             continue 'rows;
@@ -120,9 +130,11 @@ impl Windows {
             }
             audible.push(32);
         }
-        let mut text = String::new();
         mud_core::buffer::push_utf16(&mut text, &audible);
         self.queue_announcement(text.trim(), false);
+        audible.clear();
+        text.clear();
+        self.speech = (audible, text);
     }
 }
 

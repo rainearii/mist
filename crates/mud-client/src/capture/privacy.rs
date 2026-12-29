@@ -158,7 +158,19 @@ impl Filter {
     pub fn feed(&mut self, bytes: &[u8], recording: bool) -> Vec<u8> {
         use State::*;
         let mut out = Vec::new();
-        for &byte in bytes {
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            // Most of it is text between commands and messages: no byte of that changes a state.
+            if matches!(self.state, Data) && self.text == Text::Plain && self.matched == 0 && !self.private_line {
+                let end = rest.iter().position(|b| matches!(*b, IAC | ESC)).unwrap_or(rest.len());
+                let (text, more) = rest.split_at(end);
+                if recording && !self.hidden {
+                    out.extend_from_slice(text);
+                }
+                rest = more;
+            }
+            let Some((&byte, more)) = rest.split_first() else { break };
+            rest = more;
             self.state = match self.state {
                 Data if byte == IAC => {
                     self.save_frame = recording && !self.hidden;
@@ -378,6 +390,13 @@ mod tests {
         assert!(f.feed(b"\x1b_tsu-gmcp Char.Vitals ", true).is_empty());
         assert!(f.feed(&vec![b'x'; MAX_SB + 4], true).is_empty());
         assert_eq!(f.feed(b"\x1b\\\nok", true), b"ok");
+    }
+
+    #[test]
+    fn text_before_the_recording_is_left_out() {
+        let mut f = Filter::default();
+        assert!(f.feed(b"before\r\n", false).is_empty());
+        assert_eq!(f.feed(b"after\r\n", true), b"after\r\n");
     }
 
     #[test]

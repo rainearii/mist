@@ -101,7 +101,7 @@
 <div class="row"><label>Login name<input id="login-name" maxlength="256" autocomplete="off" spellcheck="false"></label>
 <label>Password<input id="login-password" type="password" maxlength="256" autocomplete="new-password"></label></div>
 <label class="check" id="login-plain-row" hidden><input type="checkbox" id="login-plain">Send my password unencrypted. Anyone on the network path can read it.</label>
-<p>M*st types it when the game asks for your password. Windows Credential Manager keeps it on this PC, not in the profile. <span id="login-status" role="status"></span></p>
+<p>M*st types it when the game asks for your password. The <span class="login-place">Windows Credential Manager</span> keeps it on this PC, not in the profile. <span id="login-status" role="status"></span></p>
 <button type="button" id="login-forget" hidden>Forget password</button>
 </div>
 <div id="browser-login" hidden>
@@ -118,7 +118,7 @@
 <div id="proxy-login-fields" hidden>
 <div class="row"><label>Proxy user name<input id="proxy-user" maxlength="255" autocomplete="off" spellcheck="false"></label>
 <label>Proxy password<input id="proxy-password" type="password" maxlength="255" autocomplete="new-password"></label></div>
-<p>Windows Credential Manager keeps the password on this PC, not in the profile. It is sent to the proxy unencrypted. <span id="proxy-login-status" role="status"></span></p>
+<p>The <span class="login-place">Windows Credential Manager</span> keeps the password on this PC, not in the profile. It is sent to the proxy unencrypted. <span id="proxy-login-status" role="status"></span></p>
 </div>
 <p id="proxy-uses">A proxy is another computer that passes your game connection on. If it does not answer, M*st does not connect. It never goes around the proxy.</p>
 <p>Uses the proxy: the game connection, also when it reconnects or moves you to another server. The proxy looks up the game’s address.</p>

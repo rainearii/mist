@@ -70,7 +70,7 @@ generated.
 | Make a package | `crates/mud-client/src/package_export.rs`, `ui/package-maker.ts` |
 | TLS, SSH and trusted hosts | `crates/mud-client/src/transport.rs`, `ssh_pins.rs`, `certificates.rs` |
 | proxies | `crates/mud-client/src/proxy.rs`, `desktop/src/launcher/proxy.rs` |
-| saved passwords | `crates/mud-client/src/saved_login.rs`, `auto_login.rs` |
+| saved passwords | `crates/mud-client/src/saved_login.rs`, `keyring.rs` on Linux, `auto_login.rs` |
 | safe start | `Automation::halted` in `crates/mud-lua/src/automation.rs`, `prepare_session` in `crates/mud-client/src/main.rs`, `ui/safe-start.ts` |
 | testing a trigger on a recording | `crates/mud-client/src/edit_automation/recording.rs`, `crates/mud-lua/src/automation/probe.rs`, `recordingTest` in `desktop/launcher/automation.js` |
 | dated backups | `crates/mud-client/src/backups.rs`, `ui/backups.ts` |

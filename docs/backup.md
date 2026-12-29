@@ -44,8 +44,8 @@ Keep a backup as safe as the original.
 
 ## What is not in it
 
-- **Saved passwords,** for games and for proxies. Windows keeps them in Credential Manager for your Windows
-  account. Enter them again on another Windows PC. M\*st cannot save passwords on Linux or macOS.
+- **Saved passwords,** for games and for proxies. They stay in the Windows Credential Manager or the
+  Linux system keyring. Enter them again on another PC.
 - **SSH private keys.** M\*st only remembers where the file is. Back up the key
   itself, and choose it again if its location changes.
 - **Files you chose from other folders,** such as a map, a script or a package.

@@ -712,6 +712,19 @@ impl Session {
     /// Only plain text is forwarded. Do not hand escape sequences from the
     /// game, a user alias or a script to the local terminal.
     pub fn take_display(&mut self) -> String {
+        self.finish_display();
+        let mut text = std::mem::take(&mut self.display);
+        text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+        text
+    }
+
+    /// As `take_display`, when there is no terminal to show it.
+    pub fn drop_display(&mut self) {
+        self.finish_display();
+        self.display.clear();
+    }
+
+    fn finish_display(&mut self) {
         self.drain();
         let windows = self.profile.windows.borrow();
         let pending = windows.main.buffer.pending_units();
@@ -721,9 +734,6 @@ impl Session {
             ));
             self.feed.shown.set(pending.len());
         }
-        let mut text = std::mem::take(&mut self.display);
-        text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
-        text
     }
 
     /// Feed a single read. Discard the connection on a codec error.

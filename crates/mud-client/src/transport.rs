@@ -5,14 +5,16 @@ use std::error::Error;
 use std::io::{self, IsTerminal, Read, Write};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use mud_client::Transport;
 use russh::keys::ssh_key::known_hosts::{HostPatterns, KnownHosts};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::{client, ChannelMsg};
-use tokio::io::{AsyncRead, AsyncWrite};
+use russh::{client, ChannelId, ChannelMsg, ChannelStream};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::time::{timeout, timeout_at};
 use tokio_rustls::rustls::{
@@ -221,8 +223,18 @@ pub async fn dial(options: &Options) -> io::Result<TcpStream> {
             io::Error::new(error.kind(), reason)
         })?;
     socket.set_nodelay(true)?;
+    #[cfg(windows)]
+    hold_more(&socket);
     options.ssh_session.peer.set(socket.peer_addr().ok().map(|at| at.ip()));
     Ok(socket)
+}
+
+/// Windows holds 64 KB of what the game sends, one read of ours. A long burst
+/// would wait for the game's computer after each. Linux grows this by itself.
+#[cfg(windows)]
+fn hold_more(socket: &TcpStream) {
+    // It is only slower without.
+    let _ = socket2::SockRef::from(socket).set_recv_buffer_size(1024 * 1024);
 }
 
 /// Never touches the game's address: only the proxy sees it.
@@ -237,6 +249,8 @@ async fn dial_proxy(proxy: &Proxy, host: &str, port: u16, limit: Duration) -> io
             io::Error::new(error.kind(), reason)
         })?;
     socket.set_nodelay(true)?;
+    #[cfg(windows)]
+    hold_more(&socket);
     timeout_at(deadline, proxy.open(&mut socket, host, port))
         .await
         .unwrap_or_else(|_| Err(io::Error::new(io::ErrorKind::TimedOut, "it took too long to answer")))
@@ -360,6 +374,8 @@ struct HostKeys {
     address: String,
     accept_new: bool,
     ask: bool,
+    /// The channels that the server itself ended.
+    ended: Arc<Mutex<Vec<ChannelId>>>,
 }
 
 impl HostKeys {
@@ -454,10 +470,56 @@ impl client::Handler for HostKeys {
                 address: self.address.clone(),
                 accept_new: true,
                 ask: false,
+                ended: self.ended.clone(),
             }
             .verify(key)?;
         }
         Ok(true)
+    }
+
+    async fn channel_eof(&mut self, id: ChannelId, _: &mut client::Session) -> std::result::Result<(), Self::Error> {
+        self.ended.lock().unwrap().push(id);
+        Ok(())
+    }
+
+    async fn channel_close(&mut self, id: ChannelId, _: &mut client::Session) -> std::result::Result<(), Self::Error> {
+        self.ended.lock().unwrap().push(id);
+        Ok(())
+    }
+}
+
+/// An SSH channel reads as ended when the network fails, too. This tells that
+/// apart from a session that the server ended.
+struct SshStream {
+    channel: ChannelStream<client::Msg>,
+    id: ChannelId,
+    ended: Arc<Mutex<Vec<ChannelId>>>,
+}
+
+impl AsyncRead for SshStream {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buffer: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        let before = buffer.filled().len();
+        let read = Pin::new(&mut self.channel).poll_read(cx, buffer);
+        let nothing = buffer.remaining() > 0 && buffer.filled().len() == before;
+        if matches!(read, Poll::Ready(Ok(()))) && nothing && !self.ended.lock().unwrap().contains(&self.id) {
+            return Poll::Ready(Err(io::Error::new(
+                io::ErrorKind::ConnectionReset,
+                "the SSH connection broke",
+            )));
+        }
+        read
+    }
+}
+
+impl AsyncWrite for SshStream {
+    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.channel).poll_write(cx, bytes)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.channel).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.channel).poll_shutdown(cx)
     }
 }
 
@@ -573,7 +635,9 @@ async fn ssh(
     let socket = socket.into_std()?;
     let mut pending = PendingSsh(Some(socket.try_clone()?));
     let socket = TcpStream::from_std(socket)?;
+    let ended = Arc::<Mutex<Vec<ChannelId>>>::default();
     let keys = HostKeys {
+        ended: ended.clone(),
         path: crate::ssh_pins::path(&options.home)?,
         address: if options.port == 22 {
             options.host.to_ascii_lowercase()
@@ -607,10 +671,11 @@ async fn ssh(
             channel.request_subsystem(true, name.as_str()).await?;
             match acknowledged(&mut channel).await {
                 Some(true) => {
+                    let (id, channel) = (channel.id(), channel.into_stream());
                     return Ok((
-                        Box::new(channel.into_stream()) as Box<dyn Stream>,
+                        Box::new(SshStream { channel, id, ended }) as Box<dyn Stream>,
                         Transport::SshSubsystem,
-                    ))
+                    ));
                 }
                 Some(false) => {
                     // health::ssh_notice tells the player in the game window.
@@ -624,7 +689,11 @@ async fn ssh(
         if acknowledged(&mut channel).await != Some(true) {
             return Err("SSH shell request refused".into());
         }
-        Ok((Box::new(channel.into_stream()) as Box<dyn Stream>, Transport::SshShell))
+        let (id, channel) = (channel.id(), channel.into_stream());
+        Ok((
+            Box::new(SshStream { channel, id, ended }) as Box<dyn Stream>,
+            Transport::SshShell,
+        ))
     })
     .await?;
     let connection = connection?;
@@ -672,7 +741,7 @@ mod tests {
         let port = game.local_addr().unwrap().port();
         let args = ["127.0.0.1".into(), port.to_string().into()];
         let mut options = crate::parse(args.into_iter()).unwrap().unwrap();
-        dial(&options).await.unwrap();
+        let direct = dial(&options).await.unwrap();
         assert_eq!(options.ssh_session.peer.get(), Some("127.0.0.1".parse().unwrap()));
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -684,8 +753,14 @@ mod tests {
             socket
         };
         let (dialed, _socket) = tokio::join!(dial(&options), answer);
-        dialed.unwrap();
+        let dialed = dialed.unwrap();
         assert_eq!(options.ssh_session.peer.get(), None);
+        #[cfg(windows)]
+        for socket in [&direct, &dialed] {
+            let room = socket2::SockRef::from(socket).recv_buffer_size().unwrap();
+            assert!(room >= 1024 * 1024, "{room}");
+        }
+        drop((direct, dialed));
     }
 
     #[tokio::test]

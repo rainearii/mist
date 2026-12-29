@@ -760,6 +760,7 @@ function setStatus(active, message, transient = false, reconnectOnly = false) {
     if (!transient)
         swapConnection(finished ? "" : active || current?.replay ? "quit" : reconnectOnly ? "reconnect" : "");
     el("send").disabled = field.disabled;
+    refreshEmoji({ encoding: current?.encoding, off: !active || !!current?.secret || !!current?.replay });
     for (const btn of document.querySelectorAll("#pad button")) {
         btn.disabled = !active || !!current?.secret;
     }
@@ -5265,6 +5266,24 @@ function reconnect() {
     void post({ type: "startupreconnect" }).catch(() => notice("Delivery unconfirmed. Check the connection before retrying."));
 }
 el("reconnect").onclick = reconnect;
+const refreshEmoji = EmojiPicker.start(el("emoji-open"), el("emoji-panel"), {
+    text: MenuLanguage.text,
+    insert(text) {
+        if (field.disabled)
+            return;
+        field.focus();
+        if (!text || current?.secret)
+            return;
+        const start = field.selectionStart ?? field.value.length, end = field.selectionEnd ?? start;
+        if (new TextEncoder().encode(field.value.slice(0, start) + text + field.value.slice(end)).length > 8192) {
+            notice("Insert would exceed the command length limit.");
+            return;
+        }
+        field.setRangeText(text, start, end, "end");
+        walk.index = commands.length;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+});
 el("entry").onsubmit = (event) => {
     draftEpoch++;
     maskPassword();

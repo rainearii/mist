@@ -1119,9 +1119,11 @@ fn dispatch_line(
     // row or prompt. Filtered captures and direct matcher inputs are
     // already complete subjects. The global and display retain row text.
     let result = if console_row && !shared.borrow().triggers.is_empty() {
-        let text = [line.text, "\n"].concat();
+        let mut text = std::mem::take(&mut shared.borrow_mut().pass.subject);
+        text.push_str(line.text);
+        text.push('\n');
         let regex_text = line.regex_text.map(|s| format!("{s}\n"));
-        pass::run(
+        let result = pass::run(
             lua,
             shared,
             LineInput {
@@ -1130,7 +1132,10 @@ fn dispatch_line(
                 ..line
             },
             target,
-        )
+        );
+        text.clear();
+        shared.borrow_mut().pass.subject = text;
+        result
     } else {
         pass::run(lua, shared, line, target)
     };
@@ -1373,6 +1378,13 @@ impl Layout {
 /// they stop matching `original` (if given).
 fn wrapped_rows(buffer: &mud_core::TBuffer, first: usize, original: Option<&[u16]>) -> Vec<Row> {
     let mut rows = Vec::new();
+    refill_rows(&mut rows, buffer, first, original);
+    rows
+}
+
+/// `wrapped_rows` in the place of rows that are no longer needed.
+fn refill_rows(rows: &mut Vec<Row>, buffer: &mud_core::TBuffer, first: usize, original: Option<&[u16]>) {
+    rows.clear();
     let mut start = 0;
     for (index, row) in buffer.lines.iter().skip(first).enumerate() {
         let indent = if index == 0 {
@@ -1412,7 +1424,6 @@ fn wrapped_rows(buffer: &mud_core::TBuffer, first: usize, original: Option<&[u16
             break;
         }
     }
-    rows
 }
 
 /// The row at `first` as it was before a script wrapped it: `text` in the
@@ -1481,10 +1492,7 @@ impl<'a> PaintTarget<'a> {
         let Some(y) = self.layout.locate(buffer, 0) else {
             return;
         };
-        let rows = wrapped_rows(buffer, y, None);
-        if !rows.is_empty() {
-            *self.layout.rows.borrow_mut() = rows;
-        }
+        refill_rows(&mut self.layout.rows.borrow_mut(), buffer, y, None);
     }
 
     // TTrigger::match_color_pattern reads the live row with its pre-pass

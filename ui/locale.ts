@@ -37,6 +37,17 @@ namespace MenuLanguage {
     ["Download map from the game",["Descargar el mapa del juego","Karte vom Spiel herunterladen"]],
     ["Your choice did not reach M*st. Please choose again.",["Tu elección no llegó a M*st. Elige otra vez.","Deine Auswahl hat M*st nicht erreicht. Bitte wähle noch einmal."]],
     ["Web search",["Búsqueda web","Websuche"]],
+    ["Insert emoji",["Insertar emoji","Emoji einfügen"]],
+    ["Search emoji",["Buscar emoji (en inglés)","Emoji suchen (englisch)"]],
+    ["No emoji found",["No se encontró ningún emoji","Kein Emoji gefunden"]],
+    ["Recent",["Recientes","Zuletzt benutzt"]],
+    ["Smileys",["Caritas","Smileys"]],
+    ["People",["Personas","Menschen"]],
+    ["Animals",["Animales y plantas","Tiere und Pflanzen"]],
+    ["Food",["Comida y bebida","Essen und Trinken"]],
+    ["Things",["Objetos","Gegenstände"]],
+    ["Places",["Lugares y tiempo","Orte und Wetter"]],
+    ["Symbols",["Símbolos","Symbole"]],
     ["Search engine",["Buscador","Suchmaschine"]],
     ["Review selected console text before sending it to the search engine in your browser.",["Revisa el texto seleccionado en la consola antes de enviarlo al buscador en tu navegador.","Prüfe den ausgewählten Konsolentext, bevor du ihn im Browser an die Suchmaschine sendest."]],
     ["Search with {engine}…",["Buscar con {engine}…","Mit {engine} suchen…"]],
@@ -540,7 +551,7 @@ namespace MenuLanguage {
       bindings.push(()=>{ node.lang = language; child.textContent = source.replace(source.trim(),text(source.trim())); });
     }
   }
-  for (const input of document.querySelectorAll("#toolbar,#display [placeholder],#display [aria-label],#display [title],#find-input,#about-dialog,#shortcut-dialog")) {
+  for (const input of document.querySelectorAll("#toolbar,#display [placeholder],#display [aria-label],#display [title],#find-input,#emoji-open,#emoji-panel,#about-dialog,#shortcut-dialog")) {
     for (const attr of ["placeholder","aria-label","title"]) {
       const source = input.getAttribute(attr);
       if (source) bindings.push(()=>input.setAttribute(attr,text(source)));

@@ -32,6 +32,7 @@ try {
         if (name === "update_profile") {
           window.profiles = window.profiles.filter(p => p.name !== args.old?.name);
           if (args.new) window.profiles.push(args.new);
+          if (window.locked) throw "The profile was saved, but its login could not be updated.";
           return structuredClone(window.profiles);
         }
         return [];
@@ -177,6 +178,19 @@ try {
     await page.waitForFunction(() => window.calls.some(c => c[0] === "connect"));
     made = await calls();
     assert.ok(!("passkey_site" in made[0][1].profile));
+    // A login that could not follow its profile is an error, and the list shows the change.
+    await page.evaluate(() => { window.locked = true; });
+    await open("Pass");
+    await page.fill("#name","Passed");
+    await page.click("#save");
+    await page.getByText("its login could not be updated").waitFor();
+    assert.equal(await page.locator("#list button").filter({hasText:"Passed"}).count(),1);
+    assert.equal(await page.inputValue("#name"),"Passed");
+    await page.evaluate(() => document.querySelector("#forget").click());
+    await page.waitForFunction(() => window.calls.length === 2);
+    await page.waitForFunction(() => !document.querySelector("#list").textContent.includes("Pass"));
+    await page.evaluate(() => { window.locked = false; window.calls.length = 0; });
+
     await page.close();
   }
   console.log("Saved login, Telnet consent, refused storage, sign-in sites and choices passed");

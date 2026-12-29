@@ -1,5 +1,22 @@
 # Changes
 
+## 0.6.3 (December 2026)
+
+- Windows: long bursts of text take about a third less time. Windows ran the part of M*st that reads the game on
+  its slow power-saving cores, and handed it the text in small pieces.
+- A window that retries dropped connections stays disconnected when the game closes within two seconds of a
+  line you sent, such as `quit`. It used to connect again, and an SSH key then logged you back in.
+  Android always retries, so there you could not log out.
+- SSH: a connection that breaks now says "Connection lost". It used to look as if the game had closed it.
+- Android: SSH games have an [SSH subsystem](mobile/android/README.md#games) setting.
+- An emoji button beside **Send**, with search. It only shows for games whose text can carry emoji (UTF-8 or GB18030).
+- Linux: M*st can [save passwords](desktop/README.md#saved-passwords) for games and proxies, in the system
+  keyring such as GNOME Keyring or KWallet.
+- Android: M*st can [save the login](mobile/android/README.md#games) of a Telnet or TLS game, encrypted on the device.
+- Android: moving to a new phone no longer copies your SSH keys.
+- Linux and Android: a script can no longer read the memory of M*st, which can hold passwords.
+- The pages for players use plainer language, and several mistakes in them are fixed.
+
 ## 0.6.2 (December 2026)
 
 - Portable version: old versions no longer pile up. After an update M*st keeps the current

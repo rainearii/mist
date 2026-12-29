@@ -105,7 +105,7 @@ impl Proxy {
             SignIn::Saved => {
                 let target = saved_login::proxy_target(profile, self.kind.name(), &self.host, self.port);
                 saved_login::read(&target)
-                    .map_err(|_| "The saved proxy password could not be read.")?
+                    .map_err(|error| saved_login::failed("The saved proxy password could not be read.", &error))?
                     .ok_or("No proxy password is saved for this profile and proxy.")?
             }
         };

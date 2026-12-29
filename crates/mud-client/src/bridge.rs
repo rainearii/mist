@@ -1407,6 +1407,11 @@ pub(crate) async fn bind(
             include_str!("../../../ui/dist/tour.js"),
         ),
         (
+            "/emoji.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/emoji.js"),
+        ),
+        (
             "/health.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/health.js"),

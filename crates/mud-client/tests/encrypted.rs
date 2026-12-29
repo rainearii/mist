@@ -138,7 +138,9 @@ impl server::Handler for Gateway {
         if name == "telnet@thebigwave.net" {
             session.channel_success(id)
         } else {
-            session.channel_failure(id)
+            session.channel_failure(id)?;
+            session.eof(id)?;
+            session.close(id)
         }
     }
     async fn data(&mut self, id: ChannelId, bytes: &[u8], session: &mut server::Session) -> Result<(), Self::Error> {
@@ -543,6 +545,113 @@ async fn a_window_keeps_the_last_text_when_the_server_ends_the_session() {
         })
         .await
         .unwrap();
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ending {
+    /// The player sends a line, and the game closes the connection.
+    Quit,
+    /// The game closes it on its own, as for a restart.
+    Restart,
+    /// The network fails. A plain connection had just sent a line.
+    Broken,
+}
+
+/// Opens a window with `--reconnect`, ends its first connection and tells
+/// whether it came back, with the text it showed.
+async fn comes_back(ssh: bool, ending: Ending) -> (bool, String) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let home = TempDir::new().unwrap();
+    fs::create_dir(home.path().join("profile")).unwrap();
+    let identity = key(1).to_openssh(Default::default()).unwrap();
+    fs::write(home.path().join("identity"), identity.as_bytes()).unwrap();
+    let mut args = vec!["--web", "--no-browser", "--reconnect"];
+    if ssh {
+        // Gateway refuses this and ends that channel, which is not the game's.
+        args.extend(["--ssh", "guest", "--accept-new", "--identity", "identity"]);
+        args.extend(["--subsystem", "refused"]);
+    }
+    let mut child = handshake_child(&listener, &home, &args);
+    let mut stderr = BufReader::new(child.stderr.take().unwrap()).lines();
+    timeout(STARTUP, async {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut plain = None;
+        let mut cable = None;
+        if ssh {
+            let config = server::Config {
+                keys: vec![key(2)],
+                ..Default::default()
+            };
+            let socket = socket.into_std().unwrap();
+            cable = Some(socket.try_clone().unwrap());
+            let socket = tokio::net::TcpStream::from_std(socket).unwrap();
+            tokio::spawn(async move {
+                let _ = server::run_stream(Arc::new(config), socket, Gateway)
+                    .await
+                    .unwrap()
+                    .await;
+            });
+        } else {
+            socket.write_all(b"Welcome.\r\n").await.unwrap();
+            plain = Some(socket);
+        }
+        let url = loop {
+            let line = stderr.next_line().await.unwrap().expect("console did not start");
+            if let Some(url) = line.strip_prefix("Console: ") {
+                break url.to_owned();
+            }
+        };
+        let (base, token) = url.split_once('#').unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        while state(&client, base, token).await["connected"] != true {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let quit = r#"{"type":"send","text":"quit","secret":false}"#;
+        if let Some(mut socket) = plain {
+            if ending != Ending::Restart {
+                post_input(&client, base, token, quit).await;
+                let mut seen = Vec::new();
+                while !seen.ends_with(b"quit\r\n") {
+                    assert_ne!(socket.read_buf(&mut seen).await.unwrap(), 0);
+                }
+            }
+            if ending == Ending::Broken {
+                socket.set_zero_linger().unwrap();
+            }
+        } else if ending == Ending::Quit {
+            // Gateway ends the channel after the first line.
+            post_input(&client, base, token, quit).await;
+        } else {
+            cable.unwrap().shutdown(std::net::Shutdown::Both).unwrap();
+        }
+        // The first new try comes after one second.
+        let back = timeout(Duration::from_secs(3), listener.accept()).await.is_ok();
+        let lines = state(&client, base, token).await["lines"].to_string();
+        post_input(&client, base, token, r#"{"type":"quit"}"#).await;
+        (back, lines)
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_window_stays_out_only_after_the_player_quits() {
+    for (ssh, ending) in [
+        (false, Ending::Quit),
+        (false, Ending::Restart),
+        (false, Ending::Broken),
+        (true, Ending::Quit),
+        (true, Ending::Broken),
+    ] {
+        let (back, lines) = comes_back(ssh, ending).await;
+        assert_eq!(back, ending != Ending::Quit, "ssh {ssh}, {ending:?}: {lines}");
+        let lost = lines.contains("Connection lost: ");
+        assert_eq!(lost, ending == Ending::Broken, "ssh {ssh}, {ending:?}: {lines}");
+        let idle = lines.contains("Disconnected. Type /reconnect");
+        assert_eq!(idle, ending == Ending::Quit, "ssh {ssh}, {ending:?}: {lines}");
     }
 }
 

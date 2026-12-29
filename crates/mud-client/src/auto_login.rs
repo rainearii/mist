@@ -5,6 +5,7 @@
 use super::*;
 use crate::saved_login::{self, Login};
 use mud_lua::automation::Outgoing;
+use zeroize::Zeroizing;
 
 /// Mudlet waits as long before it sends the name.
 const GREETING: Duration = Duration::from_secs(2);
@@ -19,6 +20,56 @@ const ASKED_AGAIN: &str = "The game asked for a password again.";
 const HUNG_UP: &str = "The connection ended right after the saved login was sent.";
 
 type Load = Box<dyn Fn(&str) -> io::Result<Option<Login>>>;
+
+/// Reads the saved login before any script runs. Only Windows answers at once, so only there
+/// it is read again for each connection.
+#[cfg(not(target_os = "emscripten"))]
+pub(super) fn load(options: &Options) -> Option<Loaded> {
+    if options.piped_login {
+        return Some(piped(io::stdin().lock()));
+    }
+    (options.saved_login && !cfg!(windows)).then(|| {
+        let target = saved_login::target(&options.name, &options.host, options.port, options.tls);
+        saved_login::read(&target).map_err(|error| (error.kind(), error.to_string()))
+    })
+}
+
+/// One line: a login, or a problem to show. An empty line or none means that nothing is saved.
+#[cfg(not(target_os = "emscripten"))]
+fn piped(input: impl io::BufRead) -> Loaded {
+    #[derive(serde::Deserialize)]
+    struct Line {
+        name: Option<String>,
+        password: Option<String>,
+        problem: Option<String>,
+    }
+    // More than the longest login needs. The buffer never grows, which would leave a copy behind.
+    const LIMIT: usize = 8192;
+    let mut line = Zeroizing::new(Vec::with_capacity(LIMIT));
+    let failed = |error: io::Error| (error.kind(), error.to_string());
+    io::BufRead::read_until(&mut io::Read::take(input, LIMIT as u64), b'\n', &mut line).map_err(failed)?;
+    if line.trim_ascii().is_empty() {
+        return Ok(None);
+    }
+    match serde_json::from_slice(&line) {
+        Ok(Line {
+            name: Some(name),
+            password: Some(password),
+            ..
+        }) => Ok(Some(Login {
+            name,
+            password: password.into(),
+        })),
+        Ok(Line {
+            problem: Some(problem), ..
+        }) => Err((io::ErrorKind::Other, problem)),
+        // The error of serde_json could quote the line.
+        _ => Err(failed(io::Error::other("The app sent something else."))),
+    }
+}
+
+/// The answer of the credential store, kept for reconnects.
+pub(super) type Loaded = std::result::Result<Option<Login>, (io::ErrorKind, String)>;
 
 /// The game has written something since `revision`, even an unfinished line.
 pub(super) fn greeted(session: &Session, revision: u64) -> bool {
@@ -59,9 +110,13 @@ pub(super) struct AutoLogin {
 impl AutoLogin {
     /// None unless a saved login was asked for.
     pub fn new(options: &Options) -> Option<Self> {
-        options
-            .saved_login
-            .then(|| Self::with(options, Box::new(saved_login::read)))
+        options.saved_login.then(|| match options.loaded_login.clone() {
+            Some(loaded) => Self::with(
+                options,
+                Box::new(move |_| loaded.clone().map_err(|(kind, reason)| io::Error::new(kind, reason))),
+            ),
+            None => Self::with(options, Box::new(saved_login::read)),
+        })
     }
 
     fn with(options: &Options, load: Load) -> Self {
@@ -121,8 +176,8 @@ impl AutoLogin {
             Ok(Some(login)) if saved_login::valid(&login.name) && saved_login::valid(&login.password) => {
                 return Some(login)
             }
-            Ok(_) => "No login is saved for this profile and server.",
-            Err(_) => "The saved login could not be read.",
+            Ok(_) => "No login is saved for this profile and server.".into(),
+            Err(error) => saved_login::failed("The saved login could not be read.", &error),
         };
         self.state = State::Off;
         self.refused = true;
@@ -476,6 +531,56 @@ mod tests {
             game.receive(b"Name? ");
             assert_eq!(game.after(5000), "");
             assert_eq!(game.reads.get(), 0);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_login_read_at_the_start_is_used_again_and_so_is_its_problem() {
+        let mut game = Game::new(true);
+        let start = |game: &mut Game, loaded| {
+            game.options.saved_login = true;
+            game.options.loaded_login = Some(loaded);
+            game.login = AutoLogin::new(&game.options).unwrap();
+        };
+        let found = Login {
+            name: NAME.into(),
+            password: Zeroizing::new(PASSWORD.into()),
+        };
+        start(&mut game, Ok(Some(found)));
+        for _ in 0..2 {
+            game.session.disconnect();
+            game.connect();
+            game.receive(b"Name? ");
+            assert!(game.after(2000).contains(NAME));
+        }
+        start(
+            &mut game,
+            Err((io::ErrorKind::PermissionDenied, "It is locked.".into())),
+        );
+        game.session.disconnect();
+        game.connect();
+        game.receive(b"Name? ");
+        assert_eq!(game.after(2000), "");
+        let shown = game.session.take_display();
+        assert!(shown.contains("The saved login could not be read."));
+        assert_eq!(shown.contains("It is locked."), !cfg!(windows));
+        assert_eq!(game.reads.get(), 0);
+    }
+
+    #[test]
+    fn an_app_can_hand_over_a_login_as_one_line() {
+        let mut input = &b"{\"name\":\"Ada\",\"password\":\"p\\\"\\u00e9\"}\nrest"[..];
+        let login = piped(&mut input).unwrap().unwrap();
+        assert_eq!((&*login.name, &**login.password), ("Ada", "p\"\u{e9}"));
+        // The answers to later questions use the same input.
+        assert_eq!(input, b"rest");
+        for nothing in [&b""[..], b"\n"] {
+            assert!(piped(nothing).unwrap().is_none());
+        }
+        let problem = |line: &[u8]| piped(line).err().unwrap().1;
+        assert_eq!(problem(b"{\"problem\":\"The key is gone.\"}\n"), "The key is gone.");
+        for wrong in [&b"{\"name\":\"Ada\"}\n"[..], b"hunter2\n", &[b'x'; 9000]] {
+            assert_eq!(problem(wrong), "The app sent something else.");
         }
     }
 

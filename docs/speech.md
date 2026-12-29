@@ -1,10 +1,9 @@
 # Text to speech
 
-A trusted Lua script can use local voices in the browser or desktop
-console. The plain terminal has no speech backend. Availability depends on
-the browser, WebView and installed local voices. Some browsers require a
-click or keypress before playback. The client ignores voices that the
-browser identifies as remote.
+A trusted Lua script can speak with local voices in the browser or desktop console, but
+not in the plain terminal. Which voices work depends on the browser, WebView and installed
+local voices. Voices that the browser identifies as remote are ignored. Some browsers need
+a click or keypress before playback.
 
 Try this alias after opening the graphical console.
 
@@ -24,13 +23,14 @@ end)
 
 ## Speech captions
 
-Under **Options → Preferences → Accessibility**, choose **Show captions
-for speech from scripts** to display the active utterance below the console.
-Captions are off by default. The caption follows the speech queue without
-adding lines to scrollback or triggering another announcement. It clears
-when speech ends, the session disconnects or a password prompt appears.
-An utterance active during a password prompt stays hidden until the next
-utterance. The caption covers script speech only, excluding game audio.
+Under **Options → Preferences → Accessibility**, choose **Show captions for speech from
+scripts** to see the spoken text below the console. Captions are off by default. They
+follow the speech queue, cover script speech but no game audio, and add no lines to
+scrollback and no extra announcement.
+
+The caption clears when speech ends, the session disconnects or a password prompt appears.
+If speech is active during a password prompt, its caption stays hidden until the next
+utterance.
 
 ## Playback
 

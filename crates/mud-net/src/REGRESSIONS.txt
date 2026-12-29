@@ -1,0 +1,4 @@
+Guards broken on purpose, one at a time, and the test that failed for each.
+
+telnet.rs, 29-DEC-2026:
+text_between_commands_is_whole_at_every_split: the byte after a run of text skipped, a run copied twice

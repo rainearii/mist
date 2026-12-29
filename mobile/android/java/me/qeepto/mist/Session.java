@@ -145,6 +145,9 @@ public final class Session extends Service {
         List<String> command = new ArrayList<>();
         command.add(getApplicationInfo().nativeLibraryDir + "/libmist.so");
         command.addAll(game.arguments(this));
+        boolean login = Logins.has(this, game);
+        if (login)
+            command.add("--piped-login");
         ProcessBuilder builder = new ProcessBuilder(command).directory(getFilesDir());
         builder.environment().put("HOME", getFilesDir().getPath());
         builder.environment().put("TMPDIR", getCacheDir().getPath());
@@ -158,6 +161,8 @@ public final class Session extends Service {
         Process started = process;
         new Thread(() -> prompts(started.getInputStream(), key.toString()), "client output").start();
         new Thread(() -> watch(started), "client").start();
+        if (login)
+            new Thread(() -> write(started, Logins.line(this, game)), "login").start();
         changed.run();
     }
 
@@ -256,19 +261,22 @@ public final class Session extends Service {
         }
         String line;
         try {
-            line = new JSONObject().put("id", prompt.id).put("answer", answer) + "\n";
+            line = new JSONObject().put("id", prompt.id).put("answer", answer).toString();
         } catch (JSONException error) {
             throw new IllegalStateException(error);
         }
-        OutputStream input = running.process.getOutputStream();
-        new Thread(() -> {
-            try {
-                input.write(line.getBytes(StandardCharsets.UTF_8));
-                input.flush();
-            } catch (IOException ignored) {
-                // The client has ended, and watch() reports why.
-            }
-        }, "answer").start();
+        Process client = running.process;
+        new Thread(() -> write(client, line), "answer").start();
+    }
+
+    private static void write(Process client, String line) {
+        OutputStream input = client.getOutputStream();
+        try {
+            input.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+            input.flush();
+        } catch (IOException ignored) {
+            // The client has ended, and watch() reports why.
+        }
     }
 
     /** Asks first, so that scripts see the exit and the profile is saved. */

@@ -115,3 +115,23 @@ fn a_long_announcement_ends_after_2048_characters() {
         assert_eq!(message.chars().count(), 2048);
     }
 }
+
+#[test]
+fn a_burst_leaves_the_last_32_announcements_with_their_own_text() {
+    let mut s = session();
+    let line = |n: usize| format!("{n}{}", "x".repeat(60 - n));
+    let burst: String = (1..=50).map(|n| line(n) + "\n").collect();
+    s.receive(burst.as_bytes()).unwrap();
+    let windows = s.profile.windows.borrow();
+    let expected: Vec<_> = (19..=50).map(|n| (n as u64, false, line(n))).collect();
+    assert!(windows.announcements.iter().eq(&expected));
+}
+
+#[test]
+fn text_without_a_terminal_is_not_kept_for_one() {
+    let mut s = session();
+    s.receive(b"one\ntwo> ").unwrap();
+    s.drop_display();
+    s.receive(b"three\n").unwrap();
+    assert_eq!(s.take_display(), "three\n");
+}

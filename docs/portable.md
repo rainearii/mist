@@ -1,44 +1,41 @@
 # Portable M\*st
 
-Run `mist` (or `mist.exe` on Windows) from a writable folder. With no
-arguments it starts the desktop connection manager. To move to another
-machine with the same OS and architecture, close all game windows and
-copy the whole folder.
-The Linux build needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40),
-GTK 3, WebKitGTK 4.1, D-Bus (`libdbus-1.so.3`) and the PCRE2 8-bit runtime
-(`libpcre2-8.so.0`) on the destination system.
-Use a filesystem that supports executables, file locking and renames.
+Run `mist` (or `mist.exe` on Windows) from a folder you can write to. With no arguments it
+opens the desktop connection manager. To move to another machine with the same OS and
+architecture, close all game windows and copy the whole folder. The file system must
+support executables, file locking and renames.
 
-For the Windows x64 test build, see [Windows startup and the live debug console](windows.md).
-The Windows launcher can also open a diagnostics window. It is off until you
-turn it on under **Troubleshooting** in the connection window.
+The Linux build needs a system with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora
+40), GTK 3, WebKitGTK 4.1, D-Bus (`libdbus-1.so.3`) and the PCRE2 8-bit runtime
+(`libpcre2-8.so.0`).
+
+For the Windows x64 test build, see [Windows startup and the live debug
+console](windows.md). Its launcher can also open a diagnostics window, which is off until
+you turn it on under **Troubleshooting** in the connection window.
 
 ## What moves
 
-- `data/connections.json` and `data/profiles/` hold the connection list and
-  per-profile files. The game process uses `data/` as its working directory.
-  Use `data/` for user files, never the version directories.
-- In the launcher, paths such as `maps/coast.dat` start in
-  `data/`. Saving a profile stores paths under that directory as relative
-  paths. Pinned lists also use relative paths for local archives when
-  explicitly saved. Absolute references outside the folder still point to
-  the original location. Existing home-directory profiles are not imported.
-- WebView data, application home, cache, configuration and temporary
-  directories are redirected under `data/`. The OS, installed libraries,
-  SSH agent, Discord client and trusted Lua code can still use external
-  resources. Portable mode is not a sandbox or a guarantee of no traces.
-  The optional [web links setting](../desktop/README.md#open-telnet-links-from-web-sites)
-  adds an entry to your user account outside the folder.
-- `versions/N/` contains `mist-client` and `mist-desktop` (both with an
-  `.exe` suffix on Windows). The
-  `mist` launcher, release selector `active.json` and optional
-  update settings `updates.json` stay alongside `data/`.
+- `data/connections.json` and `data/profiles/` hold the connection list and profile files.
+  The game's working directory is `data/`. Keep your own files there, never in the version
+  directories.
+- In the launcher, paths such as `maps/coast.dat` start in `data/`. Saving a profile makes
+  paths under it relative. Pinned lists do the same for local archives when saved
+  explicitly. Absolute paths outside the folder still point to the original location.
+  Existing home-directory profiles are not imported.
+- WebView data and the application's home, cache, configuration and temporary directories
+  are under `data/` too. The OS, installed libraries, SSH agent, Discord client and
+  trusted Lua code can still use external resources. Portable mode is not a sandbox or a
+  guarantee of no traces. The optional [web links
+  setting](../desktop/README.md#open-telnet-links-from-web-sites) adds an entry to your
+  user account outside the folder.
+- `versions/N/` contains `mist-client` and `mist-desktop` (with `.exe` on Windows). The
+  `mist` launcher, release selector `active.json` and optional update settings
+  `updates.json` stay beside `data/`.
 
-To manage packages for a profile, connect and press **Alt+O** or open
-**Toolbox → Package Manager**. The launcher preserves existing package
-and asset paths during connection edits. If a moved legacy package blocks
-startup, choose **Options → Session → Skip legacy startup packages**
-and save the connection to unlink those paths. The files stay in place.
+To manage a profile's packages, connect and press **Alt+O** or open **Toolbox → Package
+Manager**. Editing a connection keeps its package and asset paths. If a moved legacy
+package blocks startup, choose **Options → Session → Skip legacy startup packages** and
+save the connection to unlink those paths. The files stay in place.
 
 For the terminal, pass `--terminal` followed by the usual game arguments.
 For example, `./mist --terminal game.example 443 --tls --profile Harbour`.
@@ -132,10 +129,9 @@ installers on a Windows PC without an installed M\*st.
 
 ## Connect an existing copy to updates
 
-Obtain the feed address and the 64 hexadecimal digits of the raw Ed25519
-public key from a trusted publisher. Verify the key independently before
-connecting. Run these commands from the portable directory, substituting
-the publisher's values.
+Get the feed address and the 64 hexadecimal digits of the raw Ed25519 public key from a
+publisher you trust. Verify the key independently first. Then run these commands from the
+portable directory with the publisher's values.
 
 ```sh
 ./mist --configure-updates "$FEED" "$PUBLIC_KEY_HEX"
@@ -143,11 +139,10 @@ the publisher's values.
 ./mist --enable-auto-update
 ```
 
-Configuration starts in manual mode and refuses to replace existing
-settings. The feed can be an HTTPS base URL ending in a slash or an
-absolute directory. Open **Updates** in the desktop launcher to enable
-or disable automatic installation. The terminal equivalent for switching
-it off is `./mist --disable-auto-update`.
+This starts in manual mode and refuses to replace existing settings. The feed can be an
+HTTPS base URL ending in a slash or an absolute directory. To turn automatic installation
+on or off, open **Updates** in the desktop launcher. In a terminal,
+`./mist --disable-auto-update` turns it off.
 
 ## Signed updates
 
@@ -194,15 +189,15 @@ Local feeds do not retry. Launchers through Windows build 93 require a manual
 retry after an interrupted download. Updating the client leaves the launcher
 itself in place.
 
-With `--automatic`, opening the connection manager checks for updates in
-the background. The current release opens at once, and a new one is used at
-the next start. A check or download failure leaves the current release
-selected. After you close the client, the launcher waits up to five seconds
-for a running download, then stops it. The next start tries again. If the
-client fails to start, the launcher waits up to two minutes, so that a
-newer release can repair it. Without that switch the feed is manual.
-Terminal and direct game launches skip automatic checks. Use these commands
-from the pack.
+With `--automatic`, opening the connection manager checks for updates in the background.
+The current release opens at once, and a new one is used at the next start. If a check or
+download fails, the current release stays. After you close the client, the launcher waits
+up to five seconds for a running download, then stops it. The next start tries again. If
+the client fails to start, the launcher waits up to two minutes, so that a newer release
+can repair it.
+
+Without that switch you update by hand. Terminal and direct game launches skip automatic
+checks. Use these commands from the pack.
 
 | Command | Result |
 | --- | --- |
@@ -217,12 +212,11 @@ After a rollback, the connection manager offers the next earlier version, so
 you can go back further. In a terminal, `--rollback` works again only once
 the connection manager has been open.
 
-After an update has opened its connection manager, M*st removes the older
-version directories. It keeps the active version, the three before it and every
-version that a game still runs from. Clear **Updates → Remove old versions
-after each update** to keep them all, or create `keep-old-versions.txt` next
-to the launcher. **Remove old versions** does it at once. If you use only the
-terminal, close all windows and delete them yourself.
+After an update has opened its connection manager, M*st removes older version directories.
+It keeps the active version, the three before it and every version that a game still runs
+from. To keep them all, clear **Updates → Remove old versions after each update**, or
+create `keep-old-versions.txt` next to the launcher. **Remove old versions** does it at
+once. If you use only the terminal, close all windows and delete them yourself.
 
 An update that stops halfway, for example on a full disk, is tried again. What it left
 behind is moved to a folder such as `versions/N.leftover`, which you can delete.

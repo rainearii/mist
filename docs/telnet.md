@@ -1,16 +1,15 @@
 # Server text and Telnet events
 
-Game text defaults to UTF-8. For an older game, pass `--encoding ISO-8859-1`
-after the host and port. The option applies before startup scripts, to both
-incoming text and outgoing game commands. In the desktop connection
-manager, choose **Server encoding** under **Session**.
-After connecting, open **Options → Preferences → Connection → Server
-encoding** to change it for the current session or save an override for the
-profile. A saved override takes precedence over
-the launcher setting on startup. The server or a script can change it later.
+Game text defaults to UTF-8. For an older game, choose **Server encoding** under
+**Session** in the desktop connection manager, or pass `--encoding ISO-8859-1` after the
+host and port. It applies before startup scripts, to incoming text and outgoing commands.
 
-Lua can change the selection at runtime. The setting survives reconnects
-in the same process. Put it in a startup script to reuse it on later launches.
+While connected, change it under **Options → Preferences → Connection → Server encoding**,
+for this session or saved for the profile. On startup a saved choice overrides the
+launcher setting. The server or a script can change it later.
+
+Lua can change it at runtime. The setting survives reconnects in the same process. Put it
+in a startup script to reuse it on later launches.
 
 ```lua
 display(getServerEncodingsList())
@@ -18,17 +17,15 @@ assert(setServerEncoding("windows-1252"))
 echo("Server encoding is " .. getServerEncoding() .. "\n")
 ```
 
-Unsupported names return nil and a diagnostic, leaving the current selection
-alone. Set the encoding before receiving game data when possible. Changing
-it between bytes of a multibyte character can discard the partial character.
-Commands already queued retain their original encoding. If a character cannot
-be encoded, the client drops that command and reports an error without quoting
-the command. ASCII and ISO-8859-1 use their literal character sets.
+Unsupported names return nil and a diagnostic, and change nothing. Set the encoding before
+game data arrives when possible: a change between bytes of a multibyte character can
+discard it. Commands already queued keep their encoding. A command with a character that
+cannot be encoded is dropped, with an error that does not quote it. ASCII and ISO-8859-1
+use their literal character sets.
 
-After CHARSET negotiation, the client prefers the current encoding when
-the server offers it under any recognized name. Otherwise it selects the
-first supported codec and echoes the spelling offered. A request with no
-supported choice leaves the codec unchanged. The client never initiates
+After CHARSET negotiation, the client prefers the current encoding if the server offers it
+under any recognized name. Otherwise it takes the first supported one and echoes the
+spelling offered. If none is supported, nothing changes. The client never initiates
 CHARSET. GMCP data remains UTF-8.
 
 Use `setConfig("enableCHARSET", false)` before the offer to decline it.
@@ -36,15 +33,15 @@ The inverse option `specialForceCharsetNegotiationOff` also works.
 
 ## Compression
 
-The client accepts MCCP2 and legacy MCCP1. It declines a new MCCP1 offer
-after agreeing to MCCP2. If a game's text arrives garbled or late, turn
-compression off: open **Options → Preferences → Connection → Telnet protocols**,
-set **MCCP** to **Off** and choose **Save protocols**. It applies the next time
-you start this profile, not to a reconnect. A script can do the same with
-`setConfig("specialForceCompressionOff", true)`. That applies to the next offer
-from the game, so put it in a startup script.
-The decoder resumes ordinary Telnet after a compressed stream ends, even
-within the same socket read. Recordings contain the inflated data.
+If a game's text arrives garbled or late, turn compression off: open **Options →
+Preferences → Connection → Telnet protocols**, set **MCCP** to **Off** and choose **Save
+protocols**. It applies the next time you start this profile, not to a reconnect. In a
+startup script, `setConfig("specialForceCompressionOff", true)` does the same from the
+game's next offer.
+
+The client accepts MCCP2 and legacy MCCP1, but no new MCCP1 offer after agreeing to MCCP2.
+When a compressed stream ends, ordinary Telnet resumes, even within the same socket read.
+Recordings contain the inflated data.
 
 ## Terminal discovery
 
@@ -200,6 +197,21 @@ text such as `<<LF>>`. Unknown tags pass through.
 
 ## Live connections
 
+When the game closes the connection, web and desktop profiles stay open with their last
+text. Terminal and piped runs exit.
+
+To dial again, type `/reconnect` in the command field or interactive terminal. In a
+window, **Reconnect** above the command line and **Games → Reconnect** (Alt+R) do the
+same. Other offline input is discarded. Scripts can also request a new connection. A
+refusal returns the profile to idle.
+
+Cancelling a connection leaves interactive terminal, web and desktop profiles open, with
+timers and local display updates running. Piped runs exit.
+
+The first passkey sign-in and preconnected desktop SSH handshakes happen before scripts
+start, and cancellation drops them. For a passkey, reconnecting opens the browser again.
+After a typed SSH password, restart the profile.
+
 `sendSocket(bytes)` queues raw bytes exactly as supplied, including NUL
 and IAC, without aliases, encoding, automatic escaping or a line ending.
 Pass true as the second argument to expand the same tags as `feedTelnet`.
@@ -210,74 +222,64 @@ the next nonempty read. Unsolicited traffic and local delays can affect
 the estimate. Samples of 30 seconds or more are ignored. The value starts
 at zero on each connection.
 
-`disconnect()` closes the current connection after queued output and stops
-automatic retries. `reconnect()` requests a fresh connection to the same
-endpoint using the existing retry budget and backoff, even without
-`--reconnect`. Interactive SSH login cannot be repeated from Lua. Once
-input has opened, SSH retries require an agent, an unencrypted key or a
-key the launcher has already unlocked.
-A top-level `disconnect()` runs before the initial connection is scheduled.
-To cancel that attempt, call `disconnect()` from a `sysLoadEvent` handler.
-A later `reconnect()` or accepted `connectToServer()` schedules it again.
-An explicit pending reconnect blocks `feedTelnet()` until cancelled.
+`disconnect()` closes the connection after queued output and stops automatic retries.
+`reconnect()` requests a fresh connection to the same endpoint with the existing retry
+budget and backoff, even without `--reconnect`. Lua cannot repeat an interactive SSH
+login. Once input has opened, SSH retries need an agent, an unencrypted key or a key the
+launcher has already unlocked.
 
-When the game closes the connection, web and desktop profiles keep their
-last text and stay open. Terminal and piped runs exit.
-
-Interactive terminal, web and desktop profiles stay open after cancellation.
-Timers and local display updates continue. Type `/reconnect` in the command
-field or interactive terminal to dial again. In a window, **Reconnect** above the
-command line and **Games → Reconnect** (Alt+R) do the same. Other offline input is discarded.
-Scripts can also request a new connection. A refusal returns the profile to idle.
-Piped runs exit on cancellation. The first passkey sign-in and preconnected
-desktop SSH handshakes happen before scripts start. Cancellation drops
-those streams. For a passkey, reconnecting opens the browser again. After a
-typed SSH password, restart the profile.
+A top-level `disconnect()` runs before the initial connection is scheduled. To cancel that
+attempt, call it from a `sysLoadEvent` handler. A later `reconnect()` or accepted
+`connectToServer()` schedules it again. An explicit pending reconnect blocks
+`feedTelnet()` until cancelled.
 
 ## Failed connections
 
-A TCP failure displays “Unable to connect” and raises one `sysDisconnectionEvent`
-with the profile disconnected. Its handlers can request a retry with
-`reconnect()`, redirect it with `connectToServer()` or stop retries with
-`disconnect()`. Timers can still cancel a retry during the wait.
+Mist allows three automatic or scripted retries in a row, after 1, 2 and 4 seconds.
+Windows and interactive terminals opened with `--reconnect` (**Retry dropped connections**
+in a desktop profile) go on after 8 and 15 seconds and then every 30 seconds, for about 15
+minutes in all. If the very first TCP connection fails, there is no automatic retry. The
+client exits unless a script retries, or stops the attempt in an interactive profile.
 
-Mist allows three consecutive automatic or scripted retries after 1, 2 and
-4 seconds. Windows and interactive terminals opened with `--reconnect`
-(**Retry dropped connections** in a desktop profile) go on after 8 and 15 seconds and then every
-30 seconds, for about 15 minutes in all. A connection lasting at least five seconds or a typed `/reconnect`
-resets that limit. Shorter connections keep the remaining retries, even if
-a connection handler immediately requests another dial. A script requesting another retry after the last failure receives a
-warning, and the main console explains the refusal without printing an address.
-Interactive terminals, web and desktop profiles stay open after the last
-retry or when a handler stops a failed dial. Type `/reconnect` to try again
-with fresh retries. Piped runs exit after a failed initial attempt or an
-exhausted retry sequence. A cancelled dial raises no disconnection event.
-If a disconnection handler cancels a redial, interactive profiles stay idle.
-Piped runs report a stream error or failed dial even when EOF cancels a retry.
-A clean remote close or explicit quit exits successfully.
+Five seconds online or a typed `/reconnect` resets the limit. Shorter connections keep the
+remaining retries, even if a connection handler redials at once. After the last failure, a
+script that asks for more gets a warning, and the main console explains the refusal
+without printing an address.
 
-A failed TLS or SSH handshake raises one `sysDisconnectionEvent`. A handler
-can stop an interrupted TLS retry with `disconnect()`. A rejected certificate,
-host key, or login requires a manual retry. Scripts cannot redial or redirect
-after that rejection. Timers can cancel or redirect a pending handshake
-before login scripts run. Cancellation itself raises no failure event.
-An SSH disconnect can happen during key verification or authentication.
-Mist requires manual redial when it cannot distinguish these failures
-from a transport interruption.
-Interactive profiles return to idle after a TLS or SSH handshake fails.
-With `--reconnect`, TLS timeouts and interrupted handshakes
-consume the same retry slots as TCP failures. If the first connection of a
-window or interactive terminal fails, it waits for `/reconnect` instead.
-Certificate failures,
-SSH host key changes and rejected credentials never trigger an automatic retry.
-A [trusted certificate](terminal.md#when-the-certificate-is-not-accepted) applies only to its
-own host and port. A `--tls-ca` bundle applies only to the original host, regardless of port.
-Mudlet caps the automatic delay and continues retrying while enabled
-(`ctelnet.cpp` 1176–1212 at `e78d5751`).
+Interactive terminals, web and desktop profiles stay open after the last retry or when a
+handler stops a failed dial. Type `/reconnect` for fresh retries. Piped runs exit after a
+failed initial attempt or the last retry, and report a stream error or failed dial even
+when EOF cancels a retry. A clean remote close or explicit quit exits successfully.
 
-Damaged MCCP compression and a line longer than 1M characters end that
-connection only. The profile sees a drop with the reason in the main console.
-Such a connection must last a minute before it resets the retry limit.
+With `--reconnect`, TLS timeouts and interrupted handshakes use the same retry slots as
+TCP failures. If the handshake of the first connection fails, a window or interactive
+terminal waits for `/reconnect` instead. Interactive profiles also return to idle after
+any other failed TLS or SSH handshake that isn't retried.
+
+Certificate failures, SSH host key changes and rejected logins are never retried
+automatically. Redial yourself: scripts cannot redial or redirect after them. An SSH
+disconnect during key verification or authentication also needs a manual redial when Mist
+cannot tell it from a transport interruption.
+
+A [trusted certificate](terminal.md#when-the-certificate-is-not-accepted) applies only to
+its own host and port. A `--tls-ca` bundle applies only to the original host, regardless
+of port.
+
+Damaged MCCP compression and a line longer than 1M characters end that connection only. It
+counts as a drop, with the reason in the main console, and must have lasted a minute to
+reset the retry limit.
+
+For scripts: a TCP failure displays “Unable to connect” and raises one
+`sysDisconnectionEvent` with the profile disconnected. Handlers can retry with
+`reconnect()`, redirect with `connectToServer()` or stop retries with `disconnect()`,
+which leaves interactive profiles idle. Timers can still cancel a retry during the wait.
+
+A failed TLS or SSH handshake raises the same event once. A handler can stop an
+interrupted TLS retry with `disconnect()`. Timers can cancel or redirect a pending
+handshake before login scripts run. Cancelling a dial or handshake raises no such event.
+
+Mudlet caps the automatic delay and continues retrying while enabled (`ctelnet.cpp`
+1176–1212 at `e78d5751`).
 
 ## Switching servers
 
@@ -440,18 +442,17 @@ or resetting MXP also discards any waiting template.
 
 ### Review commands suggested by the game
 
-In the graphical main console, select an underlined MXP `SEND` label
-to see the commands the server suggested. For example,
-`<SEND href="Look Here|Take Key">Treasure</SEND>` offers two choices.
-Choosing one fills the command line and replaces any draft. You can edit
-it before submitting. Cancel leaves your draft alone. Review the whole
-command, including any separators. Submitting uses normal alias handling.
+In the graphical main console, select an underlined MXP `SEND` label to see the commands
+the game suggests. For example, `<SEND href="Look Here|Take Key">Treasure</SEND>` offers
+two choices. Choosing one fills the command line, replaces any draft and lets you edit it
+before submitting. Cancel leaves your draft alone. Check the whole command, including any
+separators. Submitting uses normal alias handling.
 
-Only a secure-mode opening tag can offer a suggestion. The label itself
-supplies the command for `<SEND>North</SEND>`. A lower-case `&text;`
-placeholder inserts the complete visible label from the same row. The
-client ignores command hints and always shows the actual command text. All choices use the same review
-step, including those without the `PROMPT` attribute.
+Only a secure-mode opening tag can offer a suggestion. The label itself supplies the
+command for `<SEND>North</SEND>`. A lower-case `&text;` placeholder inserts the complete
+visible label from the same row. The client ignores command hints and always shows the
+actual command text. Every choice gets this review step, also without the `PROMPT`
+attribute.
 
 The client keeps up to 256 suggestions per MXP session and eight choices
 per tag. Choices are limited to 256 UTF-8 bytes each and 1,024 bytes in
@@ -512,10 +513,10 @@ length and visibility limits apply. OPEN is unavailable for these templates.
 ### Review website addresses
 
 In the live graphical main console, select an OSC 8 or secure MXP
-`<A HREF="https://game.example/Guide">Guide</A>` label to review the
-destination. The game chooses the label. Check the actual address before
-using **Copy address** or, in a browser, **Open in new tab**. Hidden input,
-disconnection and offline playback disable these actions.
+`<A HREF="https://game.example/Guide">Guide</A>` label to see its address. The game
+chooses the label, so check the actual address before using **Copy address** or, in a
+browser, **Open in new tab**. Hidden input, disconnection and offline playback disable
+these actions.
 
 MXP also accepts a positional URL. The client ignores HINT, decodes
 `&amp;` in the target and does not substitute server-defined entities

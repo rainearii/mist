@@ -20,6 +20,8 @@ pub(super) struct Pass {
     overflow: bool,
     last_warning: Option<Duration>,
     pub(super) warning: Option<String>,
+    /// Room for the line with its LF, used again by the next line.
+    pub(super) subject: String,
     /// Visit every trigger, for tests that compare the two ways.
     #[cfg(test)]
     visit_all: bool,

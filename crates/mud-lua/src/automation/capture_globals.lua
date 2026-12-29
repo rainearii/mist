@@ -10,6 +10,8 @@ if meta == nil then
 end
 local pending = {}
 local enabled, exposed = true, false
+-- Tables looked up by what they are, which no __eq of a script can answer for.
+local own, armed = { [globals] = true }, {}
 local function capture(key)
     return key == "matches" or key == "multimatches" or key == "line"
 end
@@ -46,7 +48,7 @@ local function arm()
     if (i ~= nil and i ~= index) or (n ~= nil and n ~= newindex) then return false end
     write(mt, "__index", index)
     write(mt, "__newindex", newindex)
-    meta, exposed = mt, false
+    meta, exposed, armed = mt, false, { [mt] = true }
     return true
 end
 local function retire()
@@ -111,8 +113,20 @@ local function publish(name, value, builder)
 end
 return {
     flush = flush,
+    -- Runs for each line of the game, so the usual case is spelled out:
+    -- publish() with ready(), where nothing has touched the globals. Off counts
+    -- as touched: retire() takes our functions out of the metatable.
     line = function(builder)
-        return function() publish("line", nil, builder) end
+        return function()
+            if not exposed and own[environment and environment(0) or globals] and
+                armed[get(globals)] and read(meta, "__index") == index and
+                read(meta, "__newindex") == newindex then
+                pending.line = builder
+                write(globals, "line", nil)
+            else
+                publish("line", nil, builder)
+            end
+        end
     end,
     rearm = function()
         if enabled then return arm() end

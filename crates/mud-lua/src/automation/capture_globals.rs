@@ -168,3 +168,45 @@ fn unread_lines_keep_their_own_text() {
         .exec()
         .unwrap();
 }
+
+#[test]
+fn a_line_reaches_a_script_that_changed_the_globals_metatable() {
+    // A script can hold on to its own metatable, which is used again later.
+    for (change, kept) in [
+        ("setmetatable(_G, {})", false),
+        ("setmetatable(_G, nil)", false),
+        ("getmetatable(_G).__index = function() end", false),
+        ("getmetatable(_G)", false),
+        ("mine.__index = function() end", true),
+        ("mine.__newindex = function() error('not here') end", true),
+        ("off", true),
+        ("host", true),
+    ] {
+        let lua = Lua::new();
+        let shared = super::SharedAutomation::default();
+        super::register(&lua, &shared).unwrap();
+        enable(&lua, true).unwrap();
+        let feed = |text: &str| super::process_line(&lua, &shared, text, false).unwrap();
+        feed("one");
+        if kept {
+            lua.load("mine = {}; setmetatable(_G, mine)").exec().unwrap();
+            assert_eq!(rearm(&lua).unwrap(), Some(true));
+            feed("kept");
+        }
+        match change {
+            "off" => enable(&lua, false).unwrap(),
+            "host" => lua.globals().set_metatable(None).unwrap(),
+            _ => lua.load(change).exec().unwrap(),
+        }
+        for text in ["two", "three"] {
+            feed(text);
+            // Already there, for a script that walks the globals.
+            let there: Option<String> = lua.globals().raw_get("line").unwrap();
+            assert_eq!(there.as_deref(), Some(text), "{change}");
+            lua.load(format!("assert(line == '{text}', line)"))
+                .set_name(change)
+                .exec()
+                .unwrap();
+        }
+    }
+}

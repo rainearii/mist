@@ -11,6 +11,7 @@
       android:icon="@mipmap/icon"
       android:theme="@style/Mist"
       android:allowBackup="false"
+      android:dataExtractionRules="@xml/transfer"
       android:extractNativeLibs="true"
       android:enableOnBackInvokedCallback="false"
       android:networkSecurityConfig="@xml/network">

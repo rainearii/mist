@@ -1,6 +1,6 @@
 {
   "productName": "Mist",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "identifier": "me.qeepto.mist",
   "build": { "frontendDist": "launcher" },
   "app": {

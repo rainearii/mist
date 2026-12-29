@@ -125,6 +125,8 @@ pub struct Windows {
     pub(crate) active_line: Option<Rc<crate::automation::Layout>>,
     pub announcements: std::collections::VecDeque<(u64, bool, String)>,
     announcement_id: u64,
+    /// Room for the text of an announcement, used again by the next one.
+    speech: (Vec<u16>, String),
     pub main_grid: Option<(i32, i32)>,
     /// A script chose the main console's wrap with setWindowWrap(). Until one
     /// does, the wrap follows the window.

@@ -1,5 +1,19 @@
 # Client security review
 
+## Review before 0.6.3
+
+On 29 December 2026 an AI reviewer read and tested the changes since 0.6.2, mostly the saved
+passwords on Linux and Android, without seeing earlier reviews. It found three small problems, all
+fixed in 0.6.3:
+
+- On Linux, a script could read the memory of the running game window, including a password. The
+  window now closes that off on Linux and Android, and keeps passwords out of crash dumps.
+- When the keyring failed while a profile was changed, the login of its proxy was left
+  behind under the old name.
+- Android deleted a saved login when its key store failed for a moment.
+
+It did not test on real phones, on Windows or with a real GNOME Keyring or KWallet.
+
 ## Review before 0.6.2
 
 On 28 December 2026 two AI reviewers read and tested the changes since 25 December,

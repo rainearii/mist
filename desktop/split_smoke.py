@@ -110,7 +110,7 @@ def smoke(binary, home):
                     keyboard("key", "Escape")
                     time.sleep(.6)
                     left, top, width, height = place(original)
-                    click(left + width // 2, top + height - 16)  # the command line
+                    click(left + width // 4, top + height - 16)  # the command line, left of its emoji button
                     enter_draft(original, bob, "stillBob")
                     keyboard("key", "Return")
                     receive(bob, b"stillBob")

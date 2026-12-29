@@ -289,6 +289,15 @@ impl Regex {
         if !text.is_char_boundary(from) {
             return Err("invalid UTF-8 starting position".into());
         }
+        // Most lines do not match. This needs no memory to say so.
+        if self
+            .inner
+            .find_at(text.as_bytes(), from)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Ok(None);
+        }
         let mut locations = self.inner.capture_locations();
         if self
             .inner

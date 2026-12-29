@@ -97,3 +97,20 @@ packages/folders.rs only_a_plain_name_in_the_profile_is_a_package_folder: speech
     AdjustableTabWindow not in the list
 mud-portable update.rs signed_pair_or_no_change: folder kept after a failed save, a leftover folder stops the update,
     an older leftover is overwritten
+
+200,000 lines at once, 29-DEC-2026.
+silence.rs (tests/) a_burst_leaves_the_last_32_announcements_with_their_own_text: oldest not dropped, its text left in
+    the new one, text or units of the last announcement left over
+silence.rs (tests/) text_without_a_terminal_is_not_kept_for_one: text kept, waiting text not counted as shown
+capture/privacy.rs every_split_*, malformed_*, the_line_after_a_guessed_password_is_left_out: a run copied inside a
+    message, after ESC, in a hidden line, while hidden
+capture/privacy.rs text_before_the_recording_is_left_out: a run copied while not recording
+transport.rs only_a_direct_connection_knows_the_games_address (Windows): no larger buffer, directly or by a proxy
+power.rs windows_no_longer_chooses_the_speed (Windows): power saving asked for
+encrypted.rs (tests/) a_window_stays_out_only_after_the_player_quits: a quit still retried, every clean close
+    counted as a quit, a broken SSH connection read as ended, any ended SSH channel counted as the game's
+
+Emoji button, 29-DEC-2026.
+ui/emoji-test.mjs: an emoji without its colour marker, shown for every encoding, open at a password prompt, shown on a
+    narrow screen, inserted at the end instead of the cursor, Enter in the search sends the line, menu keys kept from
+    the page

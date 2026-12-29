@@ -13,7 +13,7 @@ import org.json.JSONObject;
 final class Game {
     static final String TLS = "tls", TELNET = "tcp", SSH = "ssh";
 
-    String name = "", host = "", transport = TLS, user = "", key = "";
+    String name = "", host = "", transport = TLS, user = "", key = "", subsystem = "";
     int port = 23;
 
     static List<Game> load(Context context) {
@@ -29,6 +29,7 @@ final class Game {
                 game.transport = item.getString("transport");
                 game.user = item.optString("user");
                 game.key = item.optString("key");
+                game.subsystem = item.optString("subsystem");
                 games.add(game);
             }
         } catch (JSONException error) {
@@ -54,7 +55,8 @@ final class Game {
                         .put("port", game.port)
                         .put("transport", game.transport)
                         .put("user", game.user)
-                        .put("key", game.key));
+                        .put("key", game.key)
+                        .put("subsystem", game.subsystem));
         } catch (JSONException error) {
             throw new IllegalStateException(error);
         }
@@ -82,6 +84,8 @@ final class Game {
             return "Enter the SSH user";
         if (transport.equals(SSH) && key.isEmpty())
             return "Choose your SSH private key file";
+        if (subsystem.startsWith("-") || subsystem.matches(".*[\\s\\p{Cntrl}].*"))
+            return "Enter the SSH subsystem without spaces, or leave it empty";
         return null;
     }
 
@@ -91,6 +95,8 @@ final class Game {
             args.add("--tls");
         if (transport.equals(SSH))
             args.addAll(List.of("--ssh", user, "--identity", new File(keys(context), key).getPath()));
+        if (transport.equals(SSH) && !subsystem.isEmpty())
+            args.addAll(List.of("--subsystem", subsystem));
         return args;
     }
 }

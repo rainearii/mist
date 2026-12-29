@@ -42,6 +42,7 @@
     <script defer src="/stuck.js"></script>
     <script defer src="/tab-gap.js"></script>
     <script defer src="/reader.js"></script>
+    <script defer src="/emoji.js"></script>
     <script defer src="/app.js"></script>
     <script defer src="/notepad.js"></script>
     <script defer src="/tour.js"></script>
@@ -423,7 +424,15 @@
               <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
             </svg>
           </button>
-          <button id="send" disabled>Send ↵</button>
+          <div id="send-tools">
+            <button type="button" id="emoji-open" aria-label="Insert emoji" title="Insert emoji" aria-expanded="false" aria-controls="emoji-panel" hidden>
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="10" cy="10" r="8"/><path d="M6.3 12c1.6 2.7 5.8 2.7 7.4 0M7.4 7.4v.6M12.6 7.4v.6"/>
+              </svg>
+            </button>
+            <button id="send" disabled>Send ↵</button>
+            <div id="emoji-panel" role="dialog" aria-label="Insert emoji" hidden></div>
+          </div>
           <div id="find-dock" role="search" hidden>
             <input id="find-input" type="text" placeholder="Search" aria-label="Find in console" title="Find in console (Ctrl+F)" autocomplete="off" spellcheck="false" maxlength="128">
             <button type="button" id="find-back" aria-label="Previous match" title="Previous (Shift+Enter)" disabled>↑</button>

@@ -1,5 +1,5 @@
 //! The proxy a profile connects through, and the commands for its saved login.
-use super::sign_in::{follow_login, saved_login as store, Follow};
+use super::sign_in::{failed, follow_login, saved_login as store, Follow};
 use super::*;
 use zeroize::Zeroizing;
 
@@ -82,13 +82,13 @@ pub(super) fn profile_changed(old: &Profile, new: Option<&Profile>) -> Result<()
     let Some(target) = login_target(old) else {
         return Ok(());
     };
-    follow_login(follow(old, new), &target, new.and_then(login_target))
+    follow_login(follow(old, new), &target, new.and_then(login_target), true)
 }
 
 /// The name of the login saved for the proxy. The password never returns to the window.
-#[tauri::command]
+#[tauri::command(async)]
 pub(super) fn saved_proxy_login(profile: String, proxy: Proxy) -> Result<Option<String>> {
-    store::name(&proxy.target(&profile)).map_err(|_| "Could not read the Windows Credential Manager.".into())
+    store::name(&proxy.target(&profile)).map_err(|error| failed("Could not read", &error))
 }
 
 fn check(proxy: &Proxy, login: &store::Login) -> Result<()> {
@@ -105,15 +105,15 @@ fn check(proxy: &Proxy, login: &store::Login) -> Result<()> {
     Ok(())
 }
 
-/// Saves the login of the proxy in the Windows Credential Manager.
-#[tauri::command]
+/// Saves the login of the proxy in the credential store.
+#[tauri::command(async)]
 pub(super) fn save_proxy_login(profile: String, proxy: Proxy, login: String, password: String) -> Result<()> {
     let login = store::Login {
         name: login,
         password: Zeroizing::new(password),
     };
     check(&proxy, &login)?;
-    store::save(&proxy.target(&profile), &login).map_err(|_| "Could not save to the Windows Credential Manager.".into())
+    store::save(&proxy.target(&profile), &login).map_err(|error| failed("Could not save to", &error))
 }
 
 #[cfg(test)]
@@ -269,9 +269,10 @@ mod tests {
         assert!(check(&http, &login("robin", &"é".repeat(200))).is_err());
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg_attr(target_os = "linux", ignore = "tools/test_keyring.py runs it with a keyring")]
     #[test]
-    fn windows_moves_and_removes_a_proxy_login_with_its_profile() {
+    fn the_store_moves_and_removes_a_proxy_login_with_its_profile() {
         let mut old = proxied();
         old.name = format!("mist-proxy-test-{}", std::process::id());
         let mut new = old.clone();

@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -196,15 +197,36 @@ public final class MainActivity extends Activity {
         LinearLayout ssh = new LinearLayout(this);
         ssh.setOrientation(LinearLayout.VERTICAL);
         EditText user = field(ssh, "SSH user", before.user, plain);
+        EditText subsystem = field(ssh, "SSH subsystem (optional)", before.subsystem, plain);
         keyButton = button("", () -> startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE_KEY));
         showKey();
         ssh.addView(keyButton);
         column.addView(ssh);
+        LinearLayout login = new LinearLayout(this);
+        login.setOrientation(LinearLayout.VERTICAL);
+        boolean saved = old != null && Logins.has(this, old);
+        login.addView(section("Sign in by itself (optional)"));
+        login.addView(text(saved
+                ? "A login is saved for this game. To replace it, enter another."
+                : "M*st keeps the login encrypted on this device and enters it when the game asks."));
+        TextView warning = text("Telnet sends the name and password over the network without encryption.");
+        login.addView(warning);
+        EditText loginName = field(login, "Login name", "", plain);
+        EditText password = field(login, "Password", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (saved)
+            login.addView(button("Forget the saved login", () -> {
+                if (forget(old.name))
+                    edit(old);
+            }));
+        column.addView(login);
         transport.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                ssh.setVisibility(TRANSPORTS[position].equals(Game.SSH) ? View.VISIBLE : View.GONE);
+                boolean isSsh = TRANSPORTS[position].equals(Game.SSH);
+                ssh.setVisibility(isSsh ? View.VISIBLE : View.GONE);
+                login.setVisibility(isSsh ? View.GONE : View.VISIBLE);
+                warning.setVisibility(TRANSPORTS[position].equals(Game.TELNET) ? View.VISIBLE : View.GONE);
             }
 
             @Override
@@ -218,18 +240,21 @@ public final class MainActivity extends Activity {
             boolean isSsh = game.transport.equals(Game.SSH);
             game.user = isSsh ? user.getText().toString().trim() : "";
             game.key = isSsh ? key : "";
+            game.subsystem = isSsh ? subsystem.getText().toString().trim() : "";
             try {
                 game.port = Integer.parseInt(port.getText().toString());
             } catch (NumberFormatException error) {
                 game.port = 0;
             }
-            save(old, game);
+            save(old, game, isSsh ? "" : loginName.getText().toString().trim(), isSsh ? "" : password.getText().toString());
         }));
         if (old != null)
             column.addView(button("Remove", () -> new AlertDialog.Builder(this)
-                    .setMessage("Remove " + old.name + " from the list? Its scripts, map and history stay on this device.")
+                    .setMessage("Remove " + old.name + " from the list? Its scripts, map and history stay on this device. A saved login is deleted.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Remove", (dialog, which) -> {
+                        if (!forget(old.name))
+                            return;
                         List<Game> games = Game.load(this);
                         games.removeIf(game -> game.name.equals(old.name));
                         Game.save(this, games);
@@ -239,14 +264,42 @@ public final class MainActivity extends Activity {
         column.addView(button("Cancel", this::close));
     }
 
-    private void save(Game old, Game game) {
+    private boolean forget(String game) {
+        try {
+            Logins.forget(this, game);
+            return true;
+        } catch (IOException error) {
+            Toast.makeText(this, "The saved login could not be deleted: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    private void save(Game old, Game game, String loginName, String password) {
         List<Game> games = Game.load(this);
         String problem = game.problem();
         if (problem == null && old == null && games.stream().anyMatch(other -> other.name.equalsIgnoreCase(game.name)))
             problem = "There is already a game with this name";
+        boolean login = !loginName.isEmpty() || !password.isEmpty();
+        if (problem == null && login && !(Logins.valid(loginName) && Logins.valid(password)))
+            problem = "Enter both a login name and a password, or neither";
         if (problem != null) {
             Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
             return;
+        }
+        if (login) {
+            try {
+                Logins.save(this, game, loginName, password);
+            } catch (IOException | GeneralSecurityException error) {
+                Toast.makeText(this, "The login could not be saved: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                return;
+            }
+        } else if (old == null || !Logins.server(old).equals(Logins.server(game))) {
+            // It was for another server.
+            boolean had = old != null && Logins.has(this, old);
+            if (!forget(game.name))
+                return;
+            if (had)
+                Toast.makeText(this, "The saved login was for the old server and is deleted", Toast.LENGTH_LONG).show();
         }
         if (old == null)
             games.add(game);

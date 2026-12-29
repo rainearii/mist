@@ -10,7 +10,7 @@
 //! Protocol preferences are separate from the active connection's negotiated state.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use mlua::{Lua, MultiValue, Value};
@@ -126,7 +126,7 @@ pub struct Config {
     pub camera: [f64; 4],
     pub default_area_visible: Option<bool>,
     automation: SharedAutomation,
-    switches: HashMap<&'static str, bool>,
+    switches: BTreeMap<&'static str, bool>,
     symbol_scale: f64,
     pub(crate) map: std::rc::Weak<RefCell<mud_core::map::Map>>,
     standalone_symbol_font: String,
@@ -149,7 +149,7 @@ pub struct Config {
 /// The settings that decide how a game's bytes become lines.
 #[derive(Clone)]
 pub struct TextSettings {
-    switches: HashMap<&'static str, bool>,
+    switches: BTreeMap<&'static str, bool>,
     control_characters: &'static str,
     server_wrap_width: i32,
     ambiguous_width: &'static str,

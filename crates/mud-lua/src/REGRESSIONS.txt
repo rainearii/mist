@@ -20,3 +20,10 @@ unread_lines_keep_their_own_text: two slots for the text of the line
 Less work for each line, 28-DEC-2026.
 automation.rs a_line_is_laid_out_on_its_own_rows_only: a row with an indent, or with other text, taken as the whole line
 capture_globals.rs unread_lines_keep_their_own_text: one text for both lines
+
+200,000 lines at once, 29-DEC-2026.
+capture_globals.rs a_line_reaches_a_script_that_changed_the_globals_metatable: the quick way for a line taken when
+    exposed, with another metatable, with another __index or __newindex
+capture_globals.rs unread_lines_keep_their_own_text: the quick way taken in another environment
+tests/automation.rs multiline_capture_selection_uses_original_rows_and_utf16_offsets: text of the last line left over
+Not broken: old rows left in refill_rows. They have the marker of the first new row, so nothing shows a difference.

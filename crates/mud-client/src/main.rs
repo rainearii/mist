@@ -57,6 +57,8 @@ mod palette;
 mod passkey;
 #[cfg_attr(target_os = "emscripten", allow(dead_code))]
 mod passkey_site;
+#[cfg(windows)]
+mod power;
 mod preferences;
 mod profile_protocol;
 mod profile_save;
@@ -155,11 +157,13 @@ game hides it, which only works in an interactive terminal.
 --tsunami-passkey  Sign in via the Tsunami web gateway using a browser passkey (requires --tls)
 --oidc FILE      Sign in with OpenID Connect in the browser, as FILE describes (requires --tls).
                  For game operators who are testing it
---saved-login    Log in with the name and password saved for this profile (Windows)
+--saved-login    Log in with the name and password saved for this profile (Windows, Linux)
+--piped-login    Log in with a name and password that the program starting this one writes to its
+                 input, as one line of JSON (requires --web)
 --tls-ca PATH    Use a PEM trust bundle instead of public roots (requires --tls)
 --proxy KIND://HOST:PORT  Reach the game through this socks5 or http proxy, never around it
 --proxy-user NAME  Sign in to the proxy, asking for its password without echo
---proxy-login    Sign in to the proxy with the login saved for this profile (Windows)
+--proxy-login    Sign in to the proxy with the login saved for this profile (Windows, Linux)
 --ssh USER       Connect to an SSH game gateway using the SSH agent
 --identity PATH  Use an SSH private key instead of the agent
 --ssh-password   Prompt separately for the SSH password without echo
@@ -243,6 +247,10 @@ struct Options {
     passkey: Option<passkey_site::Site>,
     oidc: Option<oidc::Config>,
     saved_login: bool,
+    /// The saved login comes through standard input, from an app that has its own store.
+    piped_login: bool,
+    /// What the credential store answered at the start. None: ask it for each connection.
+    loaded_login: Option<auto_login::Loaded>,
     ca: Option<(String, PathBuf)>,
     ssh: Option<String>,
     identity: Option<PathBuf>,
@@ -324,6 +332,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
     let (mut passkey, mut tsunami_passkey) = (None, false);
     let mut oidc = None;
     let mut saved_login = false;
+    let mut piped_login = false;
     let (mut proxy, mut proxy_user, mut proxy_login) = (None, None, false);
     let (mut tls, mut password, mut accept_new) = (false, false, false);
     let (mut ca, mut ssh, mut identity, mut subsystem) = (None, None, None, None);
@@ -363,6 +372,11 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
             }
             Some("--saved-login") => {
                 saved_login = true;
+                continue;
+            }
+            Some("--piped-login") => {
+                saved_login = true;
+                piped_login = true;
                 continue;
             }
             Some("--proxy-login") => {
@@ -570,8 +584,11 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
     if saved_login && (ssh.is_some() || passkey.is_some() || replay.is_some()) {
         return Err("--saved-login is for direct TLS and Telnet connections".into());
     }
-    if saved_login && !saved_login::SUPPORTED {
-        return Err("--saved-login needs the Windows Credential Manager".into());
+    if piped_login && !web {
+        return Err("--piped-login requires --web".into());
+    }
+    if saved_login && !piped_login && !saved_login::SUPPORTED {
+        return Err("--saved-login needs Windows or Linux".into());
     }
     if oidc.is_some()
         && (!tls || ssh.is_some() || proxy.is_some() || replay.is_some() || passkey.is_some() || saved_login)
@@ -586,9 +603,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
         proxy.sign_in = match (proxy_user, proxy_login) {
             (Some(_), true) => return Err("choose either --proxy-user or --proxy-login".into()),
             (Some(name), false) => proxy::SignIn::Ask(name),
-            (None, true) if !saved_login::SUPPORTED => {
-                return Err("--proxy-login needs the Windows Credential Manager".into())
-            }
+            (None, true) if !saved_login::SUPPORTED => return Err("--proxy-login needs Windows or Linux".into()),
             (None, true) => proxy::SignIn::Saved,
             (None, false) => proxy::SignIn::None,
         };
@@ -681,6 +696,8 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Options>> {
         passkey,
         oidc,
         saved_login,
+        piped_login,
+        loaded_login: None,
         ssh,
         identity,
         ssh_session: Default::default(),
@@ -793,6 +810,11 @@ fn read_input(tx: mpsc::Sender<io::Result<String>>) {
 }
 
 fn display(session: &mut Session, input: &Input) -> io::Result<()> {
+    if matches!(input, Input::Web(_)) {
+        session.drop_display();
+        screen::drain_lua_errors(session);
+        return Ok(());
+    }
     let text = session.take_display();
     #[cfg(any(unix, windows))]
     if let Input::Interactive(tty) = input {
@@ -912,6 +934,7 @@ async fn drive(
     ),
 ) -> Result<End> {
     let mut deadline: Option<Instant> = None;
+    let mut typed: Option<Instant> = None;
     // A burst takes few rounds of this loop, each of about two milliseconds.
     let mut buffer = vec![0u8; 64 * 1024];
     // A new connection always starts idle, even if the map survived reconnect.
@@ -1292,6 +1315,7 @@ async fn drive(
                     if matches!(input,Input::Terminal(_)) || secret==session.remote_echo {
                         if entry && !secret && !session.remote_echo && !mud_client::auth::credential_command(&text) { screen::submitted(session,"main"); preferences::record(session,&text); }
                         session.input(&text)?;
+                        typed = Some(Instant::now());
                         if !secret { session.profile.windows.borrow_mut().main.buffer.link_hint_input(); }
                     } else {
                         eprintln!("Input mode changed. Discarded stale command.");
@@ -1382,7 +1406,13 @@ async fn drive(
             _ = sleep(wait) => {}
         }
     }
-    Ok(if deadline.is_some() { End::Input } else { End::Closed })
+    Ok(if deadline.is_some() {
+        End::Input
+    } else if typed.is_some_and(|at| at.elapsed() < LEAVING) {
+        End::Left
+    } else {
+        End::Closed
+    })
 }
 
 /// The page's Emergency stop and Resume automation. True if it changed anything.
@@ -1445,8 +1475,13 @@ enum End {
     Reconnect,
     Input,
     Closed,
+    /// Closed right after a line from the player, such as `quit`.
+    Left,
     Dropped(io::Error),
 }
+
+/// How soon a game that closes after a line from the player was told to.
+const LEAVING: Duration = Duration::from_secs(2);
 
 /// Any trouble on an open connection ends that connection, never the client.
 fn lost(error: io::Error) -> End {
@@ -1964,6 +1999,10 @@ async fn run() -> Result<()> {
     if let Some(proxy) = &mut options.proxy {
         proxy.load_login(&options.name)?;
     }
+    #[cfg(not(target_os = "emscripten"))]
+    {
+        options.loaded_login = auto_login::load(&options);
+    }
     let relay = script_io::peers::Relay::new(options.web && options.replay.is_none());
     // Settle every trust question before scripts gain access to stdio.
     transport::prepare(&mut options).await?;
@@ -2214,7 +2253,10 @@ async fn run_live(
         };
         let unreadable = matches!(&result, Ok(End::Dropped(error)) if error.kind() == io::ErrorKind::InvalidData);
         console.finished_connection(connected_at.elapsed(), unreadable);
-        attention::ended(session, matches!(&result, Ok(End::Closed | End::Dropped(_))));
+        attention::ended(
+            session,
+            matches!(&result, Ok(End::Closed | End::Left | End::Dropped(_))),
+        );
         drop(mcp);
         #[cfg(any(unix, windows))]
         if let Input::Interactive(tty) = &mut rx {
@@ -2223,7 +2265,7 @@ async fn run_live(
         let _ = timeout(Duration::from_secs(2), socket.shutdown()).await;
         drop(socket);
         // A handler for a dropped stream can call off automatic redial.
-        let dropped = matches!(&result, Ok(End::Closed | End::Dropped(_) | End::Reconnect));
+        let dropped = matches!(&result, Ok(End::Closed | End::Left | End::Dropped(_) | End::Reconnect));
         session.profile.automation.borrow_mut().wire.startup_connect = dropped && !options.signs_in_with_browser();
         if let Some(login) = &mut login {
             login.disconnected(session, Instant::now());
@@ -2267,8 +2309,9 @@ async fn run_live(
             };
         }
         let switching = controls.borrow().switching() || request == Some(ConnectionRequest::Reconnect);
-        let redial =
-            !options.signs_in_with_browser() && (switching || options.reconnect || matches!(end, End::Reconnect));
+        // A player who quits the game in a window wants to stay out.
+        let retry = options.reconnect && !(options.web && matches!(end, End::Left));
+        let redial = !options.signs_in_with_browser() && (switching || retry || matches!(end, End::Reconnect));
         let finished = rx.is_closed() || matches!(end, End::Input);
         if !redial && !finished && options.web {
             // Keep the window, so the server's last text can still be read.
@@ -2316,6 +2359,12 @@ async fn main() -> ExitCode {
     if std::env::args_os().skip(1).eq([OsString::from(browser::HELPER)]) {
         return browser::dispatch();
     }
+    #[cfg(windows)]
+    power::full_speed();
+    // Scripts can open files. This keeps them from /proc/self/mem, which holds a saved password and
+    // the code of the client itself. It also stops core dumps.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let _ = rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable);
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -2418,6 +2467,9 @@ mod tests {
             options(&["game.example", "23", "--saved-login"]).is_ok(),
             saved_login::SUPPORTED
         );
+        assert!(options(&["game.example", "23", "--web", "--piped-login"]).is_ok());
+        assert!(options(&["game.example", "23", "--piped-login"]).is_err());
+        assert!(options(&["game.example", "22", "--web", "--ssh", "pilot", "--piped-login"]).is_err());
     }
 
     #[test]

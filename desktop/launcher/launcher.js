@@ -57,7 +57,7 @@ function updateEndpoint() {
 
 const signIn = byId("sign-in");
 // loginName is undefined until the credential store has answered.
-let loginRequest = 0, loginStore = false, loginName;
+let loginRequest = 0, loginStore = false, loginProblem = null, loginName;
 const onWindows = /Windows/i.test(navigator.userAgent);
 function loginServer(profile) {
   const {name, host, port, transport} = profile;
@@ -110,7 +110,7 @@ function signInChoices() {
   siteChoices(signIn.value === "browser");
   byId("login-plain-row").hidden = mode !== "tcp";
   byId("login-forget").hidden = !loginName;
-  byId("login-status").textContent = loginName ? "Saved for " + loginName + "." : "";
+  byId("login-status").textContent = loginProblem ?? (loginName ? "Saved for " + loginName + "." : "");
   byId("login-password").placeholder = loginName ? "Saved · type to replace" : "";
   // Nothing saved yet, or a replacement was started.
   const needed = saving && (loginName === null || Boolean(byId("login-password").value) ||
@@ -125,6 +125,8 @@ async function readLogin() {
   catch (error) { if (request === loginRequest) status(String(error), true); }
   if (request !== loginRequest) return;
   loginStore = view?.supported ?? loginStore;
+  loginProblem = view?.problem ?? null;
+  if (view?.place) for (const place of document.querySelectorAll(".login-place")) place.textContent = view.place;
   loginName = view?.name ?? null;
   if (loginName && !byId("login-name").value) byId("login-name").value = loginName;
   signInChoices();
@@ -617,9 +619,20 @@ byId("refresh").onclick = reload;
 byId("auth").onchange = transport;
 byId("transport").onchange = updateEndpoint;
 byId("host").oninput = updateEndpoint;
+/** The profile can be saved although its login could not follow. Then the error comes with the new list. */
+async function change(old, profile) {
+  const before = JSON.stringify(saved);
+  try {
+    saved = await invoke("update_profile", { old, new: profile });
+  } catch (error) {
+    saved = await invoke("profiles");
+    if (JSON.stringify(saved) !== before) edit(saved.find(item => item.name === profile?.name) ?? null);
+    throw error;
+  }
+}
 async function saveProfile() {
   const profile = values();
-  saved = await invoke("update_profile", { old: current, new: profile });
+  await change(current, profile);
   const stored = saved.find(item => item.name === profile.name);
   if (!stored || stored.port !== profile.port || stored.transport !== profile.transport) {
     throw Error("Could not verify the saved server settings. Reload the list and try again.");
@@ -635,7 +648,7 @@ byId("save").onclick = () => run(async () => {
 });
 byId("forget").onclick = () => run(async () => {
   if (!current || !confirm("Forget this connection? Profile files will stay on disk.")) return;
-  saved = await invoke("update_profile", { old: current, new: null });
+  await change(current, null);
   edit(null);
   status("Connection forgotten.");
 });
@@ -691,7 +704,8 @@ byId("editor").onsubmit = event => {
 async function openMarked(profile) {
   if (profile.sign_in === "saved") {
     const login = await invoke("saved_login", {server:loginServer(profile)});
-    if (login?.supported && !login.name) throw "Enter your password, then select Connect.";
+    // With a store that cannot be used now, the game window says why and the player types.
+    if (login?.supported && !login.name && !login.problem) throw "Enter your password, then select Connect.";
     if (!login?.supported) profile = {...profile, sign_in:"typed"};
   }
   if (profile.proxy?.login && !await invoke("saved_proxy_login", {profile:profile.name, proxy:profile.proxy}))

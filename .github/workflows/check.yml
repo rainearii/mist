@@ -63,7 +63,8 @@ jobs:
       - name: Test the client
         run: cargo test --locked --workspace --no-fail-fast
       - name: Test the desktop window
-        run: cargo test --locked --manifest-path desktop/Cargo.toml --no-fail-fast
+        # One at a time: a test that starts a program can hold another test's lock file for a moment.
+        run: cargo test --locked --manifest-path desktop/Cargo.toml --no-fail-fast -- --test-threads=1
       - name: Test the browser server
         run: |
           npm ci --prefix server

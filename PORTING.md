@@ -1035,6 +1035,7 @@ directly using `connect`, `receive`, `input`, `tick`, `take_output`,
 - Optional `--reconnect` retries after 1, 2 and 4 seconds. Windows and
   interactive terminals then go on for about 15 minutes. The limit resets
   after five seconds online or a typed `/reconnect`. Only established connections can trigger a retry.
+  A window does not retry a clean close within two seconds of the player's line.
   TCP dial failures consume the budget. Verification and authentication
   errors stop immediately. The host disables new SSH host key acceptance
   after the first connection. Input lines received offline are discarded.
