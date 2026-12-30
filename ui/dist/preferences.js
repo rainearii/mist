@@ -111,12 +111,14 @@ var Preferences;
             const data = bytes.slice(offset, offset + size);
             offset += size;
             const weight = file.includes("wght") ? "100 900" : file.includes("Bold") ? "700" : "400";
-            return new FontFace('"Mist Profile ' + name + '"', data, { weight, style: file.includes("Italic") ? "italic" : "normal" }).load();
+            return new FontFace('Mist Profile ' + name, data, { weight, style: file.includes("Italic") ? "italic" : "normal" }).load();
         }));
         if (loaded.has(name))
             return;
         for (const face of faces)
             OwnWindow.addFont(face);
+        // The browser does not tell of fonts that were loaded before they were added.
+        document.fonts.dispatchEvent(new Event("loadingdone"));
         loaded.set(name, faces);
     }
     function operationError(e) {
@@ -303,12 +305,14 @@ var Preferences;
     const editorColors = ["luaText", "luaBackground", "luaGutter", "luaKeyword", "luaString", "luaNumber", "luaCall", "luaComment"];
     const lightEditor = { luaText: "#202831", luaBackground: "#fafbfe", luaGutter: "#596676", luaKeyword: "#722899",
         luaString: "#924700", luaNumber: "#0c5194", luaCall: "#00635c", luaComment: "#38612a" };
-    const colors = [...consoleColors, ...commandColors, ...editorColors];
-    const defaults = { foreground: "#dce7e9", background: "#000000", inputForeground: "#dce7e9", inputBackground: "#000000",
+    const chatColors = ["chatForeground", "chatBackground"];
+    const colors = [...consoleColors, ...chatColors, ...commandColors, ...editorColors];
+    const defaults = { foreground: "#dce7e9", background: "#000000", chatForeground: "#dce7e9", chatBackground: "#000000", inputForeground: "#dce7e9", inputBackground: "#000000",
         inputCaret: "#dce7e9", inputSelection: "#2454a6", inputSelected: "#ffffff",
         luaText: "#e1ebed", luaBackground: "#191919", luaGutter: "#96a6b8", luaKeyword: "#ce9aff",
         luaString: "#f3c585", luaNumber: "#9ddcff", luaCall: "#6de0d6", luaComment: "#92bc84" };
     const lightDefaults = { ...defaults, ...lightEditor, foreground: "#192934", background: "#ffffff",
+        chatForeground: "#192934", chatBackground: "#ffffff",
         inputForeground: "#192934", inputBackground: "#ffffff", inputCaret: "#192934" };
     const mode = control("theme");
     const inherited = mode.options[0];
@@ -322,6 +326,14 @@ var Preferences;
         const custom = (name) => control(name).dataset.custom === "true" ? control(name).value : "";
         if (key.startsWith("input") && (custom("inputBackground") || custom("inputForeground"))) {
             return lightConsole(custom("inputForeground"), custom("inputBackground")) ? lightDefaults : defaults;
+        }
+        if (key.startsWith("chat")) {
+            const text = custom("chatForeground"), back = custom("chatBackground");
+            if (text || back)
+                return lightConsole(text, back) ? lightDefaults : defaults;
+            // Otherwise the panel looks like the console.
+            const base = draftPalette("foreground");
+            return { ...base, chatForeground: custom("foreground") || base.foreground, chatBackground: custom("background") || base.background };
         }
         if (key.startsWith("lua") && (custom("luaBackground") || custom("luaText"))) {
             return lightConsole(custom("luaText"), custom("luaBackground")) ? lightDefaults : defaults;
@@ -358,11 +370,16 @@ var Preferences;
     for (const key of colors)
         control(key).oninput = () => {
             control(key).dataset.custom = "true";
-            if (["foreground", "background", "luaBackground", "luaText", "inputForeground", "inputBackground"].includes(key))
+            if (["foreground", "background", "luaBackground", "luaText", "inputForeground", "inputBackground", "chatForeground", "chatBackground"].includes(key))
                 refreshDefaults();
         };
     byId("reset-colors").onclick = () => {
         for (const key of consoleColors)
+            setColor(key, "");
+        refreshDefaults();
+    };
+    byId("reset-chat-colors").onclick = () => {
+        for (const key of chatColors)
             setColor(key, "");
         refreshDefaults();
     };
@@ -549,7 +566,10 @@ var Preferences;
         }
         checkKeys();
     }
-    byId("reset-menu-keys").onclick = () => editKeys({});
+    byId("reset-menu-keys").onclick = () => {
+        editKeys({});
+        control("scrollClick").value = "middle";
+    };
     function readIrc() {
         const host = control("ircHost").value.trim(), nick = control("ircNick").value.trim();
         const channels = [...new Set(control("ircChannels").value.split(",").map(s => s.trim()).filter(Boolean))];
@@ -594,7 +614,8 @@ var Preferences;
             control(key).value = String(settings[key] ?? "");
         loadAnsi(settings.ansi ?? []);
         for (const key of colors)
-            setColor(key, settings[key]);
+            setColor(key, settings[key] ?? "");
+        control("chatPanel").value = settings.chatPanel ?? "auto";
         control("sentText").value = settings.sentText;
         control("editorAuto").checked = settings.editorAuto;
         control("editorApi").checked = settings.editorApi;
@@ -613,6 +634,7 @@ var Preferences;
         localFont.value = settings.localFont || "";
         void loadFonts();
         editKeys(settings.menuKeys ?? {});
+        control("scrollClick").value = settings.scrollClick ?? "middle";
         refreshDefaults();
     }
     Preferences.open = open;
@@ -633,6 +655,8 @@ var Preferences;
             settings[key] = control(key).valueAsNumber;
         settings.openInTab = control("openInTab").checked ? undefined : false;
         settings.splitScroll = control("splitScroll").checked ? undefined : false;
+        const click = control("scrollClick").value;
+        settings.scrollClick = click === "middle" ? undefined : click;
         settings.webSearch = control("webSearch").value;
         settings.logTemplate = control("logTemplate").value;
         settings.discordId = control("discordId").value.trim();
@@ -640,6 +664,10 @@ var Preferences;
             settings[key] = control(key).value === "" ? null : control(key).value === "true";
         for (const key of colors)
             settings[key] = control(key).dataset.custom === "true" ? control(key).value : "";
+        const panel = control("chatPanel").value;
+        settings.chatPanel = panel === "auto" ? undefined : panel;
+        for (const key of chatColors)
+            settings[key] ||= undefined;
         settings.sentText = control("sentText").value;
         settings.editorAuto = control("editorAuto").checked;
         settings.editorApi = control("editorApi").checked;
@@ -672,6 +700,9 @@ var Preferences;
     /** Counts the saves, so that a reply from before one is not taken for a change. */
     function themeSaves() { return saves; }
     Preferences.themeSaves = themeSaves;
+    /** The mode that all games share, or nothing. */
+    function shared() { return sharedMode; }
+    Preferences.shared = shared;
     /** Follows a change made in the connection manager or another game. */
     function follow(theme, since) {
         if (!sharedMode || since !== saves || theme === sharedMode || theme !== "auto" && theme !== "light" && theme !== "dark")
@@ -753,7 +784,7 @@ var Preferences;
         byId("toolbar").hidden = !settings.toolbar;
         // One of the two always stays, so Preferences can still be reached.
         classList.toggle("no-menubar", settings.toolbar && !settings.menuBar);
-        bindMenuKeys(settings.menuKeys ?? {}, settings.shortcuts);
+        bindMenuKeys(settings.menuKeys ?? {}, settings.shortcuts, settings.scrollClick);
     }
     Preferences.apply = apply;
     const first = categories.find(({ button }) => button.id === "pref-appearance");

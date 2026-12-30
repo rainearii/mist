@@ -38,6 +38,30 @@ try {
     page.setDefaultTimeout(8000);
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
+    // A font that loads after the first lines. Much wider, so any other width shows.
+    let cols;
+    page.on("request",request=>{
+      const post=request.url().endsWith("/input")&&request.postDataJSON();
+      if (post?.type==="resize") cols=post.cols;
+    });
+    if (round===2) await page.route("**/font-packs",async route=>{
+      if (route.request().method()==="POST") await pause(800);
+      await route.continue();
+    });
+    if (round===2) await page.addInitScript(()=>{
+      const Face=FontFace;
+      globalThis.FontFace=class extends Face {
+        constructor(name,data,more) {
+          const font=new DataView(data);
+          for (let at=12;;at+=16) if (font.getUint32(at)===0x68656164) { // The table "head".
+            const units=font.getUint32(at+8)+18;
+            font.setUint16(units,font.getUint16(units)/2);
+            break;
+          }
+          super(name,data,more);
+        }
+      };
+    });
     await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
     await page.waitForSelector("#line:enabled");
     async function openPicker() {
@@ -78,8 +102,19 @@ try {
       await page.waitForSelector("#display",{state:"hidden"});
       assert.equal(JSON.parse(fs.readFileSync(path.join(home,"display.json"))).interface.family,"portable");
     } else {
+      await until(()=>cols);
+      const early=cols;
       await page.waitForFunction(loaded);
       assert.match(await page.locator("#log").evaluate(n=>getComputedStyle(n).fontFamily),/Mist Profile Hack/);
+      const fits=await page.locator("#log").evaluate(log=>{
+        const css=getComputedStyle(log), pen=document.createElement("canvas").getContext("2d");
+        pen.font=css.fontSize+" "+css.fontFamily;
+        const width=log.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+        return Math.floor((width-.5)/pen.measureText("M").width);
+      });
+      assert.ok(early>fits*1.5,`${early} columns before the font loaded, ${fits} after`);
+      for (let i=0;cols!==fits&&i<20;i++) await pause(50);
+      assert.equal(cols,fits,"columns after the font loaded");
       await openPicker();
       assert.ok(await page.isDisabled("#font-remove"));
       await page.selectOption("[name=family]","default");

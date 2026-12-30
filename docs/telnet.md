@@ -235,11 +235,12 @@ attempt, call it from a `sysLoadEvent` handler. A later `reconnect()` or accepte
 
 ## Failed connections
 
-Mist allows three automatic or scripted retries in a row, after 1, 2 and 4 seconds.
-Windows and interactive terminals opened with `--reconnect` (**Retry dropped connections**
-in a desktop profile) go on after 8 and 15 seconds and then every 30 seconds, for about 15
-minutes in all. If the very first TCP connection fails, there is no automatic retry. The
-client exits unless a script retries, or stops the attempt in an interactive profile.
+Mist allows three scripted retries in a row, after 1, 2 and 4 seconds. With `--reconnect`
+(**Retry dropped connections** in a desktop profile) it retries on its own, and the first
+three waits are 5 seconds each. Windows and interactive terminals then go on after 8 and
+15 seconds and then every 30 seconds, for about 15 minutes in all. If the very first TCP
+connection fails, there is no automatic retry. The client exits unless a script retries,
+or stops the attempt in an interactive profile.
 
 Five seconds online or a typed `/reconnect` resets the limit. Shorter connections keep the
 remaining retries, even if a connection handler redials at once. After the last failure, a

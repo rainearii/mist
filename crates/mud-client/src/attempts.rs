@@ -98,6 +98,16 @@ pub(super) fn show_dialing(session: &Session, wake: &Wake) {
     show_retry(session, retry);
 }
 
+/// Seconds before the first three attempts. A script that asks for one need not wait as long as a
+/// game that went down.
+pub(super) const fn first_waits(reconnect: bool) -> [u64; 3] {
+    if reconnect {
+        [5; 3]
+    } else {
+        [1, 2, 4]
+    }
+}
+
 /// Seconds between the later attempts of a player's own `--reconnect`: about
 /// 15 minutes, long enough for a game to restart.
 pub(super) const LATER: &[u64] = &{
@@ -137,6 +147,7 @@ async fn pending(
             .borrow()
             .next_timer_in()
             .unwrap_or(Duration::from_secs(60));
+        session.at_rest();
         tokio::select! {
             biased;
             result=&mut network=>return Ok(match result? {
@@ -606,13 +617,14 @@ mod tests {
         assert_eq!(game.session.lua.globals().get::<i32>("failures").unwrap(), 4);
     }
 
-    /// A game that restarts is away for minutes, not the seven seconds that
+    /// A game that restarts is away for minutes, not the seconds that
     /// the first three waits cover.
     #[tokio::test]
     async fn a_window_opened_with_reconnect_keeps_trying_for_minutes() {
-        let total: u64 = [1, 2, 4].iter().chain(LATER).sum();
+        let total: u64 = first_waits(true).iter().chain(LATER).sum();
         assert!((900..1000).contains(&total), "{total}");
         assert_eq!(LATER.iter().max(), Some(&30));
+        assert_eq!((first_waits(true), first_waits(false)), ([5; 3], [1, 2, 4]));
 
         for (flags, tries, notices) in [
             (&["--web", "--no-browser", "--reconnect"][..], 8, 1),

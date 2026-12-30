@@ -112,6 +112,19 @@ var OwnWindow;
     function look(doc) {
         copyLook(document.documentElement, doc.documentElement);
         copyLook(document.body, doc.body, "own-window");
+        copyColors(doc);
+    }
+    // The chat panel's colors are set on the element around the script windows.
+    function copyColors(doc) {
+        const from = document.getElementById("panels")?.style, to = doc.getElementById("panels")?.style;
+        if (!from || !to)
+            return;
+        for (const name of [...from])
+            if (name.startsWith("--console-"))
+                to.setProperty(name, from.getPropertyValue(name));
+        for (const name of [...to])
+            if (!from.getPropertyValue(name))
+                to.removeProperty(name);
     }
     const looks = new MutationObserver(() => { for (const { doc } of out.values())
         if (doc)
@@ -161,6 +174,7 @@ var OwnWindow;
         host.id = guest.key.startsWith("w:") ? "panels" : "extra-maps";
         doc.body.replaceChildren(host);
         host.append(guest.node);
+        copyColors(doc);
         for (const hook of hooks)
             hook(view, doc);
         doc.addEventListener("scroll", event => {

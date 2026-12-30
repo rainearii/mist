@@ -114,3 +114,47 @@ Emoji button, 29-DEC-2026.
 ui/emoji-test.mjs: an emoji without its colour marker, shown for every encoding, open at a password prompt, shown on a
     narrow screen, inserted at the end instead of the cursor, Enter in the search sends the line, menu keys kept from
     the page
+
+Chat panel, 29-DEC-2026.
+chat/tests.rs: names compared with their case, lists read as chat, the same line from two packages shown twice, other
+    escape sequences let through, no limit on lines, bytes or tabs, tells dropped before a busy channel, script
+    handlers, Always, the script switch or `hide` ignored, the game asked again and again, lines lost on a reload
+ui/chat-panel-test.mjs: open before the first line, a closed panel open after a restart or with a new line, a teal bar,
+    the console's colours not passed on, no unread mark, all lines in every tab, jumping to the end while reading, not
+    closing or not returning when a script takes over
+display.rs choices_older_versions_lack_are_saved_only_when_changed: the default panel mode saved
+
+Audit 8, 29-DEC-2026.
+chat/tests.rs: a line shown whole because the name is anywhere in it, starts a longer word or follows a long bracket;
+    "You say" believed from anyone; a line hidden as a copy for its last words, across tabs, without a talker or as
+    "..."; no limit on coloured pieces; the oldest line dropped for bytes, whichever tab is full; a stopped script
+    still counted; lines of packages lost while a profile loads
+leaving.rs: a quit command counting for ever, or after another command
+tests/encrypted.rs a_window_stays_out_only_after_the_player_quits: any line taken for quit, quit not seen, first wait of 1 s
+
+Tsunami's Comm.Channel, 29-DEC-2026.
+chat/tests.rs: `=tag=` not known, or any length of it taken; a line shown whole for a name in the words, inside a longer
+    word, before other words than the last, or without `msg`; "You say" before the words not known
+
+Resting page, 29-DEC-2026.
+stuck.rs (its tests): busy script not looked for
+bridge.rs a_resting_page_hears_all_news_and_little_else: shared theme not looked for, rest without an end, page that
+    does not rest held longer, ended session held
+ui/rest-test.mjs: page never rests, theme it shows not sent, save waits for the rest, rests right after an outage,
+    rests while a script is busy, session still busy after a timer's script (at_rest in main.rs)
+ui/find-test.mjs: page never rests, asks late after an answer
+ui/fonts-test.mjs: quoted family name, page not told of the font, old character widths kept
+Not tested: at_rest in attempts.rs (a timer's script while a connection is being made).
+
+Chat panel in its own window, 29-DEC-2026.
+ui/chat-panel-test.mjs: the chosen colours lost in a window of its own, not updated or cleared while it is out; a panel that gets
+    lower no longer showing the newest line; jumping to it while reading
+tools-wincheck restart.py with CONSOLE=1 (Windows, updates.rs keep_streams left out): the old file monitor console stays
+
+Audit 9, 29-DEC-2026.
+chat/tests.rs whoever_talks_cannot_leave_out_their_name: any tag before the name believed, tags of more words, tags with
+    a colon, a channel of two words not known
+tests/encrypted.rs a_window_stays_out_only_after_the_player_quits: what a link, button, menu command, key or label sends
+    not looked at (player_sent in main.rs, one at a time)
+tests/session.rs a_hidden_line_also_tells_whether_the_player_leaves: hidden lines not looked at
+bridge.rs only_some_pages_rest_at_once: all pages rest, the place of a page not given back

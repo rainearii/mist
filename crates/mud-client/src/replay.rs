@@ -455,10 +455,7 @@ pub async fn play(
                     if let Input::Web(ui) = &input { request.answer(ui,session,reply); }
                 }
                 Some(Command::Page{revision,to})=>screen::page(session,revision,to),
-                Some(Command::Latest{revision})=>{
-                    let mut windows=session.profile.windows.borrow_mut();
-                    if windows.main.scroll_revision==revision{windows.main.scroll_to(None);}
-                }
+                Some(Command::Latest{revision,name})=>screen::latest(session,revision,name.as_deref()),
                 None|Some(Command::Quit)=>break,
                 _=>{}
             }

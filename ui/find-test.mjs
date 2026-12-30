@@ -97,9 +97,10 @@ try {
   page.on("requestfinished",onAnswer);
   page.on("request",onAsk);
   await pause(1500);
+  assert.ok(asked<=2,"asked "+asked+" times in 1.5 s without news");
+  for (let i=0;i<3;i++) { socket.write("news "+i+"\r\n"); await pause(200); }
   page.off("requestfinished",onAnswer);
   page.off("request",onAsk);
-  assert.ok(asked>=2&&asked<=7,"asked "+asked+" times in 1.5 s without news");
   assert.ok(gap<80,"news can wait "+gap+" ms for the page to ask");
   // A client that does not answer is not asked all the time.
   await page.route("**/state",route=>route.abort());
@@ -109,7 +110,7 @@ try {
   assert.ok(asked<=2,"asked "+asked+" times in 1.5 s without a client");
   await page.unroute("**/state");
   asked=0;
-  await until(()=>asked>=3);
+  await until(()=>asked>=2); // The client answered the first.
   await cmd.fill("remaining draft");
   // The bottom search is usable before invoking Ctrl+F. Search controls
   // never submit the enclosing game command form.

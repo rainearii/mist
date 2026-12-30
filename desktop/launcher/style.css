@@ -35,7 +35,7 @@ summary {color:var(--sea)}
 #updates summary,#web-links summary,#troubleshooting summary {color:var(--muted);display:list-item}
 #updates button {font-size:14px;text-align:left}
 #updates button:disabled {opacity:.55;cursor:default}
-#update-actions,#confirm-rollback div {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#update-actions,#confirm-rollback div,#confirm-restart div {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #update-actions[hidden],#updates p:empty,#web-links p:empty,#troubleshooting p:empty {display:none}
 #restart,#restore,#update-message.error,#web-links-message,#troubleshooting-message {color:#ffbd91}
 #update-message {color:var(--sea)}

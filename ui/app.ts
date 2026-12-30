@@ -860,6 +860,9 @@ document.addEventListener("click", event => {
     event.stopImmediatePropagation();
   }
 }, true);
+// Most updates change none of this. Writing the same text again would still make
+// the browser lay out the page once more before new game text shows.
+function say(node: HTMLElement, text: string) { if (node.textContent !== text) node.textContent = text; }
 // The connection status, and the controls that need a connection.
 function setStatus(active: boolean, message: string, transient=false, reconnectOnly=false) {
   reveal.hidden = !active || !current?.secret || current.display?.interface.passwordButton === false;
@@ -894,7 +897,7 @@ function setStatus(active: boolean, message: string, transient=false, reconnectO
   Atlas.refresh();
   renderWalk();
   Widgets.enableCommands(connected && !current?.secret);
-  el("status").textContent = MenuLanguage.text(message);
+  say(el("status"), MenuLanguage.text(message));
   el("status").classList.toggle("live", active);
   field.disabled = !active && !reconnectOnly;
   // One missed answer changes nothing about the connection.
@@ -1074,23 +1077,39 @@ const canHover = matchMedia("(hover: hover)");
 coarsePointer.addEventListener("change", resize);
 canHover.addEventListener("change", resize);
 window.addEventListener("resize", resize);
+const pen = document.createElement("canvas").getContext("2d")!;
+// The widths of characters, measured once for each font and screen.
+const widths = new Map<string, number>();
+document.fonts.addEventListener("loadingdone", () => { widths.clear(); resize(); });
+function widthOf(text: string, font: string) {
+  const key = devicePixelRatio + " " + text.length + " " + font;
+  let width = widths.get(key);
+  if (width === undefined) {
+    if (widths.size > 500) widths.clear();
+    pen.font = font;
+    widths.set(key, width = pen.measureText(text).width);
+  }
+  return width;
+}
 function resize() {
   if (!connected && !current?.replay) return;
   const css = getComputedStyle(logView);
   const width = logView.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
   const height = logView.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  ctx.font = css.fontSize + " " + css.fontFamily;
   // A package can reserve almost all of a small window. Keep reporting
   // size changes so its resize handler gets a chance to adapt.
   if (!surface.clientWidth || !surface.clientHeight) return;
   const view = innerWidth + "x" + innerHeight;
   if (!sizeOurs && view === lastView) return;
   // Lines are wrapped at this width, so allow for the rounding of clientWidth.
-  const fit = Math.max(1, Math.floor((width - .5) / ctx.measureText("M").width));
+  const fit = Math.max(1, Math.floor((width - .5) / widthOf("M", css.fontSize + " " + css.fontFamily)));
   const cols = Math.min(fit, current?.display?.interface.columns ?? fit);
   const rows = Math.max(1, Math.floor(height / parseFloat(css.lineHeight)));
-  const device = { coarse: coarsePointer.matches, hover: canHover.matches, ratio: devicePixelRatio };
+  // Scripts wrap the text of their windows themselves, so they need the real width of a character. It does not
+  // grow evenly with the size: some screens round it to whole pixels. The family is that of consoleFont().
+  const advance = Array.from({ length: 24 }, (_, i) =>
+    Math.round(widthOf("M".repeat(64), (i + 1) + "pt Bitstream Vera Sans Mono, monospace") / 64 * 1e4) / 1e4);
+  const device = { coarse: coarsePointer.matches, hover: canHover.matches, ratio: devicePixelRatio, advance };
   const size = { type: "resize", width: surface.clientWidth, height: surface.clientHeight, cols, rows, device };
   const key = JSON.stringify(size);
   if (key === lastSize) return;
@@ -1806,16 +1825,23 @@ function consoleColor(color:string, fallback=color, onDefault=false) {
   return "var(--console-ansi-"+index+", "+base+")";
 }
 function applyConsoleColors(settings?: Preferences.Settings) {
+  paintConsole(logView,settings);
+  // The chat panel looks like the console unless it has a colour of its own.
+  const {chatForeground,chatBackground} = settings ?? {};
+  paintConsole(el("panels"), settings && (chatForeground || chatBackground)
+    ? {...settings,foreground:chatForeground ?? "",background:chatBackground ?? ""} : settings);
+}
+function paintConsole(view: HTMLElement, settings?: Preferences.Settings) {
   // Use a readable fallback alongside a single saved custom color.
   const light = settings?.background || settings?.foreground
     ? Preferences.lightConsole(settings.foreground,settings.background)
     : document.documentElement.dataset.theme==="light";
   const foreground = settings?.foreground || (light ? "#192934" : "#dce7e9");
   const background = settings?.background || (light ? "#ffffff" : "#000000");
-  Preferences.ansi.forEach((_,i)=>logView.style.setProperty("--console-base-"+i,light ? Preferences.lightAnsi[i] : ""));
-  logView.style.setProperty("--console-fg", foreground);
-  logView.style.setProperty("--console-bg", background);
-  Preferences.ansi.forEach((_,i)=>logView.style.setProperty("--console-ansi-"+i, settings?.ansi?.[i] || ""));
+  Preferences.ansi.forEach((_,i)=>view.style.setProperty("--console-base-"+i,light ? Preferences.lightAnsi[i] : ""));
+  view.style.setProperty("--console-fg", foreground);
+  view.style.setProperty("--console-bg", background);
+  Preferences.ansi.forEach((_,i)=>view.style.setProperty("--console-ansi-"+i, settings?.ansi?.[i] || ""));
 }
 
 // Every main console row a player can click in.
@@ -3858,9 +3884,9 @@ function drawMap() {
   const count = chart?.selected.length ?? 0;
   choose.disabled = clearSelection.disabled = !canPlan();
   choose.setAttribute("aria-pressed", String(selecting));
-  choose.textContent = selecting ? "Done" : "Select";
+  say(choose, selecting ? "Done" : "Select");
   clearSelection.hidden = !count;
-  clearSelection.textContent = "Clear " + count;
+  say(clearSelection, "Clear " + count);
   el("map-footer").hidden = !chart;
   el("room-stale").hidden = current?.roomConfirmed !== false;
   const zoom = chart?.zoom ?? 100;
@@ -3877,12 +3903,12 @@ function drawMap() {
     lastArea = chart.areaId;
   }
   const title = chart?.title || "Local map";
-  el("map-title").textContent = title;
+  say(el("map-title"), title);
   el("map-title").title = title;
-  el("area").textContent = chart?.area ?? "";
+  say(el("area"), chart?.area ?? "");
   el("area").title = chart?.area ?? "";
   el("floor").hidden = !chart;
-  el("floor").textContent = chart ? "Z " + chart.z : "";
+  say(el("floor"), chart ? "Z " + chart.z : "");
   el("map-details").hidden = !chart;
   hoverRoom(chart?.rooms.find((r) => r.id === hoveredId));
   el("empty").hidden = !!chart;
@@ -4791,15 +4817,16 @@ function update(s: State) {
   if (el("history").textContent !== historyLabel) menuText(el("history"),historyLabel);
   setStatus(s.connected, s.connected ? "Connected" : s.startupIdle && !s.retry ? "Disconnected" : "Reconnecting", false, reconnectOnly);
   if (!gameDialog.open && focus && !RetryBar.focused() && !StuckBar.focused() && !field.disabled && !matchMedia("(pointer:coarse)").matches) field.focus();
-  el("profile").textContent = s.profile;
+  say(el("profile"), s.profile);
   // A long address breaks before the port, never inside it.
-  el("host").replaceChildren(s.host, document.createElement("wbr"), ":" + s.port);
-  el("transport").textContent = s.transport === "Telnet" ? "Unencrypted Telnet" : s.transport;
+  if (el("host").textContent !== s.host + ":" + s.port)
+    el("host").replaceChildren(s.host, document.createElement("wbr"), ":" + s.port);
+  say(el("transport"), s.transport === "Telnet" ? "Unencrypted Telnet" : s.transport);
   el("transport").classList.toggle("plain", s.transport === "Telnet");
   recordingControls(s);
   if(s.replay) updateReplay(s.replay);
-  el("gmcp").textContent = s.gmcp ? "GMCP on" : "GMCP off";
-  el("packages").textContent = s.packages + " package" + (s.packages === 1 ? "" : "s");
+  say(el("gmcp"), s.gmcp ? "GMCP on" : "GMCP off");
+  say(el("packages"), s.packages + " package" + (s.packages === 1 ? "" : "s"));
   // Give an embedded mapper the full width until the user chooses a layout.
   if (s.widgets.mapBox && !sidebarChosen && !el("side").hidden) sidebar(false);
   const [top, , bottom] = s.widgets.borders;
@@ -4831,9 +4858,12 @@ function update(s: State) {
 // The preferences form allows one pending save. Reuse the serial poll loop
 // so a separate refresh cannot race its ETag or overwrite newer game data.
 let displayWaiter: ((success:boolean)=>void) | undefined;
+// Ends a request that the client may hold for seconds.
+let endRest: (()=>void) | undefined;
+let answered = false;
 function nextDisplayPoll():Promise<boolean> {
   if (finished) return Promise.resolve(false);
-  return new Promise(resolve=>{ displayWaiter=resolve; });
+  return new Promise(resolve=>{ displayWaiter=resolve; endRest?.(); });
 }
 async function poll() {
   if (finished) return;
@@ -4841,12 +4871,19 @@ async function poll() {
   displayWaiter=undefined;
   const themeSaves=Preferences.themeSaves();
   let pause = 0;
+  // The client answers when there is something new, or after a moment. That is
+  // seconds for a page with nothing to wait for, so that it rests.
+  const rest = answered && !scriptsBusy && !notifyDisplay && {"X-Rest": Preferences.shared() || ""};
+  const request = new AbortController(), limit = window.setTimeout(() => request.abort(), 6000);
+  let woken = false;
+  if (rest) endRest = () => { woken = true; request.abort(); };
   try {
-    // The client answers when there is something new, or after a moment.
     const response = await fetch("/state", {
-      headers: { ...auth, "If-None-Match": etag || '"none"' },
-      signal: AbortSignal.timeout(6000),
+      headers: { ...auth, "If-None-Match": etag || '"none"', ...rest },
+      signal: request.signal,
     });
+    endRest = undefined;
+    answered = true;
     // The game ended while the client held the request.
     if (finished) return notifyDisplay?.(false);
     const began = performance.now();
@@ -4876,10 +4913,16 @@ async function poll() {
     const took = performance.now() - began;
     pause = took > 40 ? Math.min(130, took) : 0;
   } catch {
-    pause = 900;
-    notifyDisplay?.(false);
-    if (current?.startupIdle) etag = ""; // Restore idle permissions from a fresh state after an outage.
-    if (!finished) setStatus(false, "Offline",true);
+    if (!woken) {
+      answered = false;
+      pause = 900;
+      notifyDisplay?.(false);
+      if (current?.startupIdle) etag = ""; // Restore idle permissions from a fresh state after an outage.
+      if (!finished) setStatus(false, "Offline",true);
+    }
+  } finally {
+    window.clearTimeout(limit);
+    endRest = undefined;
   }
   if (!finished) OwnWindow.later(poll, pause);
 }
@@ -5627,7 +5670,11 @@ const menuKeys = new Map<string,HTMLButtonElement>();
 // inside a nested panel and must never acquire a saved menu shortcut.
 const menuBindings = Array.from(document.querySelectorAll<HTMLButtonElement>("#menubar > details > div > button[id], #menubar .menu-group > button[id]"),
   button=>({button,original:button.dataset.shortcut ?? "",label:button.textContent ?? ""}));
-function bindMenuKeys(overrides:Record<string,string>, enabled:boolean) {
+const scrollClicks = {middle:"Middle click", ctrlMiddle:"Ctrl+Middle click", shiftMiddle:"Shift+Middle click", altMiddle:"Alt+Middle click", off:"Off"};
+type ScrollClick = keyof typeof scrollClicks;
+let scrollClick: ScrollClick = "middle";
+function bindMenuKeys(overrides:Record<string,string>, enabled:boolean, click:ScrollClick = "middle") {
+  scrollClick = click;
   menuKeys.clear();
   const list = el("shortcut-list");
   list.replaceChildren();
@@ -5647,8 +5694,37 @@ function bindMenuKeys(overrides:Record<string,string>, enabled:boolean) {
     shortcut.textContent = active ? key : MenuLanguage.text(key ? "Disabled" : "Unassigned");
     list.append(name,shortcut);
   }
+  const name = document.createElement("dt"), button = document.createElement("dd");
+  name.textContent = MenuLanguage.text("Scroll to the newest line");
+  button.textContent = MenuLanguage.text(scrollClicks[click]);
+  list.append(name,button);
 }
 bindMenuKeys({},true);
+// Scrolls what is under the pointer to its end. Text fields keep the button, which pastes on Linux, and so
+// do maps, web links and script labels that ask for it.
+OwnWindow.onDocument("mousedown", event => {
+  if (event.button !== 1 || event.defaultPrevented || event.metaKey || scrollClick === "off") return;
+  const held = (event.ctrlKey ? "ctrl" : "")+(event.shiftKey ? "shift" : "")+(event.altKey ? "alt" : "");
+  if (held !== scrollClick.replace(/middle/i,"")) return;
+  const target = OwnWindow.element(event.target);
+  if (!target || target.closest("input,textarea,select,a[href],[contenteditable]") || target.closest(mapViews)) return;
+  for (let node: Element | null = target; node; node = node.parentElement) {
+    const at = node as HTMLElement;
+    if (at.onmousedown) return;
+    if (at === logView || at === tailView) {
+      closeFind(false);
+      latestOutput();
+    } else if (at.matches(".miniconsole")) {
+      if (at.style.overflowY === "hidden") return;
+      Widgets.toEnd(at);
+    } else if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(OwnWindow.home(at).getComputedStyle(at).overflowY)) {
+      at.scrollTop = at.scrollHeight;
+    } else continue;
+    // Windows would start scrolling with the pointer.
+    event.preventDefault();
+    return;
+  }
+});
 OwnWindow.onDocument("keydown", event => {
   if (event.key === "F10" && event.view === window && !event.defaultPrevented && !event.isComposing && !event.altKey &&
       !event.ctrlKey && !event.shiftKey && !event.metaKey && !document.querySelector("dialog[open]")) {

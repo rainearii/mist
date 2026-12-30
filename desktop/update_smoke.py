@@ -28,6 +28,17 @@ def ready():
 
 
 
+def running(folder, release):
+    program, found = folder / "versions" / str(release) / "mist-desktop", []
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if (entry / "exe").readlink() == program:
+                found.append(int(entry.name))
+        except OSError:
+            pass
+    return found
+
+
 def run(source, root):
     package = Path(__file__).resolve().parents[1] / "tools" / "portable.py"
     key, public = root / "private.pem", root / "public.pem"
@@ -83,13 +94,34 @@ def run(source, root):
         wait_for(lambda: state()["previous"] == 4)
         assert (folder / "versions" / "6").is_dir()
         assert app.poll() is None
+
+        # One button installs the next release, closes this launcher and opens the new one.
+        subprocess.run([sys.executable, package, "publish", "--bin", source, "--sequence", "7",
+                        "--output", feed, "--signing-key", key], check=True)
+        assert running(folder, 5) and not running(folder, 7)
+        time.sleep(.8)
+        panel("connection")
+        # Back over Web links, both old version and automatic update switches, Roll back and Apply update to
+        # Check for updates. The restart button then shows before it.
+        keyboard("key", *["shift+Tab"] * 6, "Return")
+        time.sleep(1.5)
+        keyboard("key", "shift+Tab", "Return")
+        wait_for(lambda: current() == 7)
+        assert app.wait(timeout=30) == 0
+        wait_for(lambda: running(folder, 7))
+        assert not running(folder, 5)
+        # The new launcher knows the player's own home.
+        env = Path(f"/proc/{running(folder, 7)[0]}/environ").read_bytes().split(b"\0")
+        assert f"MIST_USER_HOME={os.environ['HOME']}".encode() in env, "the portable folder became the home"
     finally:
         if app.poll() is None:
             os.killpg(app.pid, signal.SIGTERM)
             app.wait(timeout=30)
+        for pid in running(folder, 7):
+            os.kill(pid, signal.SIGTERM)
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         run(Path(sys.argv[1]).resolve(), Path(directory))
-    print("Portable launcher removed an old release, toggled automatic updates, installed and rolled back a signed release without restarting")
+    print("Portable launcher removed an old release, toggled automatic updates, installed and rolled back a signed release, and restarted into the next one")

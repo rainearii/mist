@@ -130,10 +130,15 @@ pub fn resize(
     let size = (width.into(), height.into());
     let mut windows = session.profile.windows.borrow_mut();
     let resized = windows.main_window_size != Some(size);
+    let font_changed = windows.device().advance != device.advance;
     let changed = windows.update_viewport(size, device);
     drop(windows);
     crate::window::measured(session);
-    crate::window::notify(&session.lua, &session.profile.automation, size, resized, changed)
+    crate::window::notify(&session.lua, &session.profile.automation, size, resized, changed)?;
+    if font_changed {
+        mud_lua::geyser::refit_docks(&session.lua, &session.profile.windows)?;
+    }
+    Ok(())
 }
 
 fn vitals(session: &Session) -> Value {
@@ -216,6 +221,18 @@ pub fn page(session: &Session, revision: u64, to: PageTo) {
     }
 }
 
+/// Follows new output again in the main console or the named mini console, unless a script scrolled it meanwhile.
+pub fn latest(session: &Session, revision: u64, name: Option<&str>) {
+    let mut windows = session.profile.windows.borrow_mut();
+    let console = match name {
+        None => Some(&mut windows.main),
+        Some(name) => windows.console_mut(name),
+    };
+    if let Some(c) = console.filter(|c| c.scroll_revision == revision && c.scroll_row.is_some()) {
+        c.scroll_to(None);
+    }
+}
+
 /// Sends a snapshot only if it differs from the last one.
 pub fn publish(
     bridge: &Bridge,
@@ -236,6 +253,7 @@ pub fn publish_with_startup(
     startup_can_dial: Option<bool>,
 ) {
     crate::window::flush(session);
+    crate::chat_panel::update(session);
     // Keep primary and secondary PNG IDs alive together, with one shared budget.
     let (chart, views) = {
         let mut frame = bridge.images.frame();
@@ -695,6 +713,31 @@ mod tests {
     }
 
     #[test]
+    fn the_newest_rows_return_only_in_the_console_that_was_asked_for() {
+        let session = Session::new("latest", ".".as_ref()).unwrap();
+        let script = r#"
+            for _, name in ipairs{"one", "two"} do
+                createMiniConsole(name, 0, 0, 100, 100)
+                for i = 1, 9 do echo(name, i .. "\n") end
+                scrollTo(name, 2)
+            end
+        "#;
+        session.lua.load(script).exec().unwrap();
+        let at = |name: &str| {
+            let mut windows = session.profile.windows.borrow_mut();
+            let c = windows.console_mut(name).unwrap();
+            (c.scroll_row.is_some(), c.scroll_revision)
+        };
+        let revision = at("one").1;
+        latest(&session, revision + 1, Some("one"));
+        latest(&session, revision, Some("none"));
+        latest(&session, 0, None);
+        assert!(at("one").0 && at("two").0);
+        latest(&session, revision, Some("one"));
+        assert!(!at("one").0 && at("two").0);
+    }
+
+    #[test]
     fn turning_pages_never_leaves_a_short_band() {
         let mut session = Session::new("pages", ".".as_ref()).unwrap();
         session.connect("localhost", 4000);
@@ -898,12 +941,84 @@ mod tests {
             coarse: true,
             hover: false,
             ratio: 2.0,
+            ..Default::default()
         };
         resize(&mut s, 80, 24, 900, 900, device).unwrap();
         s.lua.load(r#"
             assert(table.concat(events,",")=="resize,resize,mediummediumlandscapefine,resize,resize,expandedexpandedportraitfine,resize,resize,expandedexpandedportraitcoarse")
             assert(not getMainWindowInfo().hover and getMainWindowInfo().devicePixelRatio==2)
         "#).exec().unwrap();
+    }
+
+    #[test]
+    fn chat_wraps_at_the_width_the_page_measured() {
+        let mut s = Session::new("demo", ".".as_ref()).unwrap();
+        s.lua
+            .load(
+                r#"
+            events=0
+            classes=0
+            registerAnonymousEventHandler("sysMainWindowClassChanged",function() classes=classes+1 end)
+            registerAnonymousEventHandler("sysUserWindowResizeEvent",function() events=events+1 end)
+            dock=Geyser.UserWindow:new({name="Dock",docked=true,x=0,y=0,width=502,height=300})
+            text=Geyser.MiniConsole:new({name="Text",x=0,y=0,width=500,height=200,autoWrap=true,scrollBar=true,fontSize=11},dock)
+            own=Geyser.MiniConsole:new({name="Own",x=0,y=0,width=500,height=200,autoWrap=true,scrollBar=true,fontSize=11})
+        "#,
+            )
+            .exec()
+            .unwrap();
+        let wrap = |s: &Session, name: &str| {
+            s.lua
+                .load(format!("return getWindowWrap('{name}')"))
+                .eval::<i32>()
+                .unwrap()
+        };
+        let events = |s: &Session| s.lua.globals().get::<i32>("events").unwrap();
+        resize(&mut s, 80, 24, 900, 600, Default::default()).unwrap();
+        s.profile
+            .windows
+            .borrow_mut()
+            .consoles
+            .get_mut("Own")
+            .unwrap()
+            .font_family = "Consolas".into();
+        // Nothing measured: 9 pixels are assumed.
+        assert_eq!((wrap(&s, "Text"), wrap(&s, "Own")), (53, 53));
+        let mut device = mud_lua::console::Device::default();
+        for (width, columns) in [(8.066_f32, 60), (8.4, 57), (9.5, 51)] {
+            device.advance[10] = width;
+            let before = events(&s);
+            resize(&mut s, 80, 24, 900, 600, device).unwrap();
+            assert_eq!(wrap(&s, "Text"), columns, "{width}");
+            // A font that a script chose was not measured.
+            assert_eq!(wrap(&s, "Own"), 53);
+            assert_eq!(events(&s), before + 1);
+            resize(&mut s, 80, 24, 900, 600, device).unwrap();
+            assert_eq!(events(&s), before + 1, "nothing changed");
+        }
+        s.lua
+            .load("assert(classes==1,classes) local w=calcFontSize('Text') assert(w==9 and calcFontSize(11)==9)")
+            .exec()
+            .unwrap();
+    }
+
+    #[test]
+    fn character_widths_must_be_possible() {
+        let mut device = mud_lua::console::Device::default();
+        assert!(device.valid());
+        for (width, good) in [
+            (8.066_f32, true),
+            (3.0, false),
+            (40.0, false),
+            (-8.0, false),
+            (f32::NAN, false),
+        ] {
+            device.advance[10] = width;
+            assert_eq!(device.valid(), good, "{width}");
+        }
+        // Pages from before 0.6.4 do not send any.
+        let old: mud_lua::console::Device = serde_json::from_str(r#"{"coarse":true,"hover":false,"ratio":2}"#).unwrap();
+        assert!(old.valid() && old.advance[10] == 0.0);
     }
 
     #[test]

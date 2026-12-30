@@ -40,7 +40,7 @@ try {
     })}];
   }));
   const near = (a,b)=>Math.abs(a-b)<1.1;
-  const counts = {appearance:[2,16],input:[5],editor:[8]};
+  const counts = {appearance:[2,2,16],input:[5],editor:[8]};
   const problems = [];
   for (const look of ["dark","light"]) for (const language of ["en","es","de"]) for (const width of [1100,420]) {
     await page.setViewportSize({width,height:800});

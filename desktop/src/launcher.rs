@@ -1064,13 +1064,14 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
     crate::debug("Starting connection manager");
     let launcher = Launcher::new(env::var_os("MUD_PORTABLE_DATA").map(PathBuf::from))?;
     // Held until this process ends.
-    let _first = start::prepare(&launcher, args, env::var("MUD_MCP_PROFILE").ok());
+    let first = start::prepare(&launcher, args, env::var("MUD_MCP_PROFILE").ok());
     let data = crate::webview_directory(launcher.portable.then_some(launcher.directory.as_path()), "launcher")?;
     let context = tauri::generate_context!();
     let app = tauri::Builder::default()
         .plugin(crate::text_menu::plugin())
         .manage(launcher)
         .manage(tabs::Tabs::default())
+        .manage(updates::Restart::default())
         .manage(tab_views::Shown::default())
         .on_menu_event(|app, event| tab_menu::chosen(app, &event))
         .invoke_handler(move |invoke| {
@@ -1110,6 +1111,7 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                     automation::save_automation,
                     portable_data,
                     portable_updates,
+                    updates::restart,
                     old_versions::old_versions,
                     profiles,
                     look::profile_icon,
@@ -1177,7 +1179,11 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
         })
         .build(context)
         .map_err(io::Error::other)?;
-    Ok(app.run_return(|_, _| {}))
+    let handle = app.handle().clone();
+    let code = app.run_return(|_, _| {});
+    drop(first);
+    handle.state::<updates::Restart>().run()?;
+    Ok(code)
 }
 
 #[cfg(test)]
@@ -1210,6 +1216,7 @@ mod tests {
             "save_automation",
             "portable_data",
             "portable_updates",
+            "restart",
             "old_versions",
             "profiles",
             "profile_icon",

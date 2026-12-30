@@ -597,6 +597,9 @@ computer.
 
 - **Check for updates** verifies the signed feed without installing anything.
 - **Apply update** checks again and installs the newest eligible release.
+- **Apply update and restart now** shows after a check that found a release. It installs the
+  release and restarts M*st. When a release already waits, the button is **Restart now**. If
+  games are open in tabs, M*st asks before it closes them.
 - **Roll back** shows when there is a previous release. Confirm with **Restore** to select
   it, even if the feed is unavailable. After a restart you can go back one more. The
   updater remembers the highest installed release and skips it after a rollback.
@@ -604,8 +607,8 @@ computer.
   and any that a game still runs from. The panel shows how much space they use. This also
   happens after each update unless you clear **Remove old versions after each update**.
 
-To use a newly selected release, restart the launcher through `mist`. Open games stay on
-their version. Reopen the panel to see changes made by another launcher.
+To use a newly selected release, select **Restart now** or start `mist` again yourself. Games in
+their own windows stay open on their version. Reopen the panel to see changes made by another launcher.
 
 **Check for updates** and **Apply update** need a trusted `updates.json` beside `mist`.
 See [signed updates](../docs/portable.md#signed-updates) for setup.

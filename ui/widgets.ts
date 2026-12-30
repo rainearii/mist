@@ -68,10 +68,13 @@ namespace Widgets {
     customCursor?: [string, number, number];
     rows?: Run[][];
     rowStart?: number;
-    scrollRevision?:number; scrollBar?:boolean; scrolling?:boolean;
+    /** The built-in chat panel, which has these lines in place of rows. */
+    chat?: ChatLine[] | null;
+    scrollRevision?:number; pinned?:boolean; scrollBar?:boolean; scrolling?:boolean;
     font?: number;
     family?: string | null;
   }
+  interface ChatLine { id: number; tab: string; spans: Run[] }
   export interface Snapshot {
     hiddenWindows?: [string,string][];
     appStyle?: string;
@@ -711,6 +714,17 @@ namespace Widgets {
       node.scrollTop + node.clientHeight >= node.scrollHeight - 3;
   }
 
+  // Shows the newest rows of a mini console or script window, also those the client has not sent
+  // while a script keeps it at older ones.
+  export function toEnd(node: HTMLElement) {
+    // The rows of a script window are in a child without a name of its own.
+    const name = node.closest<HTMLElement>("[data-name]")?.dataset.name;
+    const item = latest?.items.find(item => item.rows && item.name === name);
+    if (item?.pinned) void post({type:"latest", revision:item.scrollRevision, name:item.name})
+      .catch(() => notice("Could not resume live output"));
+    node.scrollTop = node.scrollHeight;
+  }
+
   // TConsole sets the widget font. Matching Qt sheet declarations take
   // precedence, including after a later setMiniConsoleFontSize call.
   function consoleFont(node: HTMLElement, item: Item) {
@@ -1241,6 +1255,7 @@ namespace Widgets {
     reported?: string;
     fitting?: number;
     pendingDock?: { side: Dock | "close"; until: number };
+    chat?: ChatView;
   }
   const workspace = document.getElementById("workspace")!;
   const panels = document.getElementById("panels")!;
@@ -1613,6 +1628,7 @@ namespace Widgets {
     if (!node.id) node.id = "user-window-" + (++panelId);
     node.dataset.name = item.name;
     node.setAttribute("role", "region");
+    if (item.chat && item.title === "Chat") item = {...item,title:MenuLanguage.text("Chat")};
     node.setAttribute("aria-label", item.title || item.name);
     const panel = view.panel ??= setupPanel(node, item);
     if (panel.item.dock !== item.dock || panel.item.size.join() !== item.size.join() ||
@@ -1633,10 +1649,117 @@ namespace Widgets {
     output.hidden = !!item.holdsMap;
     consoleFont(output, item);
     applyApp(output, "miniconsole", item.name);
-    consoleRows(output, item);
+    if (item.chat) chatRows(panel, node, item.chat);
+    else consoleRows(output, item);
     panel.field.hidden = !item.command;
     if (item.command) commandField(panel.field, item);
     else panel.field.replaceChildren();
+  }
+
+  const atEnd = (output: HTMLElement) => output.scrollTop + output.clientHeight >= output.scrollHeight - 3;
+  // The built-in chat panel. Lines never change, so only new and dropped ones are touched.
+  interface ChatView { strip: HTMLElement; tab: string; seen: Map<string,number>; last: number }
+  const chatOrder = ["Channels","Tells","Say"];
+  function chatRows(panel: Panel, node: HTMLElement, lines: ChatLine[]) {
+    const output = panel.output;
+    const newest = lines.length ? lines[lines.length-1].id : 0;
+    let chat = panel.chat;
+    if (!chat) {
+      const strip = document.createElement("div");
+      strip.className = "chat-tabs";
+      strip.setAttribute("role","tablist");
+      strip.setAttribute("aria-label",MenuLanguage.text("Chat"));
+      strip.onkeydown = event => {
+        const tabs = Array.from(strip.children) as HTMLButtonElement[], i = tabs.indexOf(event.target as HTMLButtonElement);
+        const next = event.key === "ArrowLeft" ? i-1 : event.key === "ArrowRight" ? i+1 :
+          event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : undefined;
+        if (i < 0 || next === undefined) return;
+        event.preventDefault();
+        const tab = tabs[(next+tabs.length)%tabs.length];
+        tab.click();
+        tab.focus();
+      };
+      output.before(strip);
+      chat = panel.chat = {strip, tab:"", seen:new Map, last:0};
+      // A panel that gets lower or narrower keeps showing the newest line.
+      let end = true;
+      output.addEventListener("scroll",() => { end = atEnd(output); });
+      new ResizeObserver(() => { if (end) output.scrollTop = output.scrollHeight; }).observe(output);
+    }
+    const view = chat;
+    // A profile that loads again starts its numbers over.
+    if (newest < view.last) {
+      output.replaceChildren();
+      view.seen.clear();
+    }
+    view.last = newest;
+    const present = new Set(lines.map(line => line.tab));
+    const names = [...chatOrder.filter(tab => present.has(tab)), ...[...present].filter(tab => !chatOrder.includes(tab))];
+    if (view.tab && !present.has(view.tab)) view.tab = "";
+    const latest = new Map(lines.map(line => [line.tab,line.id]));
+    const reading = output.offsetHeight > 0;
+    const paint = () => {
+      const follow = atEnd(output);
+      if (reading) for (const [tab,id] of latest) if (!view.tab || tab === view.tab) view.seen.set(tab,id);
+      node.classList.add("chat");
+      node.classList.toggle("tabbed",names.length > 1);
+      view.strip.hidden = names.length < 2;
+      const all = ["",...names];
+      while (view.strip.children.length > all.length) view.strip.lastChild!.remove();
+      all.forEach((tab,i) => {
+        let button = view.strip.children[i] as HTMLButtonElement | undefined;
+        if (!button) {
+          button = document.createElement("button");
+          button.type = "button";
+          button.setAttribute("role","tab");
+          view.strip.append(button);
+        }
+        const unread = !!tab && (latest.get(tab) ?? 0) > (view.seen.get(tab) ?? 0);
+        const label = !tab ? MenuLanguage.text("All") : chatOrder.includes(tab) ? MenuLanguage.text(tab) : tab;
+        button.textContent = label;
+        button.dataset.tab = tab;
+        button.setAttribute("aria-selected",String(tab === view.tab));
+        button.tabIndex = tab === view.tab ? 0 : -1;
+        button.classList.toggle("unread",unread);
+        if (unread) button.setAttribute("aria-label",label+", "+MenuLanguage.text("new messages"));
+        else button.removeAttribute("aria-label");
+        button.onclick = () => {
+          view.tab = tab;
+          output.replaceChildren();
+          paint();
+          output.scrollTop = output.scrollHeight;
+        };
+      });
+      const shown = lines.filter(line => !view.tab || line.tab === view.tab);
+      const wanted = new Set(shown.map(line => String(line.id)));
+      const anchor = !follow && Array.from(output.children).find(row => wanted.has((row as HTMLElement).dataset.line!) &&
+        row.getBoundingClientRect().bottom > output.getBoundingClientRect().top);
+      const at = anchor ? anchor.getBoundingClientRect().top : 0;
+      for (const row of Array.from(output.children) as HTMLElement[]) if (!wanted.has(row.dataset.line!)) row.remove();
+      const drawn = Number((output.lastElementChild as HTMLElement | null)?.dataset.line ?? 0);
+      for (const line of shown) {
+        if (line.id <= drawn) continue;
+        const row = document.createElement("div");
+        row.dataset.line = String(line.id);
+        for (const run of line.spans) {
+          const span = document.createElement("span");
+          span.textContent = run.text;
+          if (run.fg) span.style.color = consoleColor(run.fg,run.bg ? run.fg : darkPalette[run.fg] ?? run.fg,!run.bg);
+          if (run.bg) span.style.backgroundColor = consoleColor(run.bg);
+          if (run.bold) span.style.fontWeight = "bold";
+          if (run.italic) span.style.fontStyle = "italic";
+          span.style.textDecoration = [run.underline ? "underline" : "",run.strike ? "line-through" : ""].join(" ").trim();
+          row.append(span);
+        }
+        HighlightPaint.paint(row);
+        output.append(row);
+      }
+      if (follow) output.scrollTop = output.scrollHeight;
+      else if (anchor) output.scrollTop += anchor.getBoundingClientRect().top - at;
+      if (search?.output === output) search.prune();
+    };
+    output.style.overflowY = "auto";
+    paint();
   }
 
   // Keep the tab controls separate from Lua's windows. An inactive tab still

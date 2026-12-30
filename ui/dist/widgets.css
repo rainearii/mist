@@ -104,10 +104,18 @@
 #panels {
   z-index: 2;
 }
+:is(#widgets,#panels) {
+  /* The menu bar's colours. Script windows can be styled over them. */
+  --bar: #353535;
+  --bar-ink: #f6f6f6;
+  --bar-line: #606060;
+  --bar-field: #282828;
+  --bar-on: #515151;
+}
 #panels .userwindow {
   pointer-events: auto;
-  background: #0c171e;
-  box-shadow: inset 0 0 0 1px #3e5964, 0 7px 25px #0006;
+  background: #000;
+  box-shadow: inset 0 0 0 1px var(--bar-line), 0 7px 25px #0006;
   border-radius: 6px;
 }
 #panels .userwindow:focus-within { z-index: 1; }
@@ -117,7 +125,8 @@
   height: 30px;
   gap: 4px;
   padding: 0 4px 0 9px;
-  background: #233b46;
+  background: var(--bar);
+  color: var(--bar-ink);
 }
 #panels .panel-bar strong {
   flex: 1;
@@ -127,13 +136,13 @@
   cursor: move;
   touch-action: none;
   user-select: none;
-  font-size: 13px;
+  font: bold 13px system-ui, sans-serif;
   line-height: 30px;
 }
 #panels .panel-bar select, #panels .panel-bar button {
-  background: #182932;
-  color: var(--sea);
-  border: 1px solid #456470;
+  background: var(--bar-field);
+  color: var(--bar-ink);
+  border: 1px solid var(--bar-line);
   border-radius: 5px;
   padding: 2px 5px;
   font-size: 12px;
@@ -152,7 +161,7 @@
 #panels .userwindow > .commandline {
   position: absolute;
   inset: auto 0 0;
-  background: #132630;
+  background: #1c1c1c;
   height: 28px;
 }
 #panels .userwindow:has(> .commandline:not([hidden])) > .miniconsole { bottom: 28px; }
@@ -164,13 +173,13 @@
   height: 14px;
   cursor: nwse-resize;
   touch-action: none;
-  background: linear-gradient(135deg, transparent 50%, #73afae 51%);
+  background: linear-gradient(135deg, transparent 50%, #8a8a8a 51%);
 }
 
 :is(#widgets,#panels) .textedit {
   pointer-events: auto;
   font: 14px var(--mono);
-  background-color: #101b23;
+  background-color: #1c1c1c;
 }
 :is(#widgets,#panels) .textedit textarea {
   display: block;
@@ -182,12 +191,12 @@
   padding: 6px;
   color: inherit;
   background: transparent;
-  border: 1px solid #58707e;
+  border: 1px solid var(--bar-line);
   border-radius: inherit;
   tab-size: 4;
 }
 :is(#widgets,#panels) .textedit textarea:focus {
-  border-color: var(--sea);
+  border-color: var(--bar-ink);
 }
 
 /* The art alone moves. Text, child widgets and hit testing stay in place. */
@@ -218,10 +227,10 @@
   align-items: center;
   gap: 4px;
   padding: 2px 4px;
-  background: #10212a;
+  background: var(--bar);
   pointer-events: auto;
   font: 12px system-ui, sans-serif;
-  color: #b3cbd3;
+  color: var(--bar-ink);
 }
 #panels .panel-strip > span {
   margin-left: 5px;
@@ -243,18 +252,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   background: transparent;
-  color: var(--sea);
+  color: var(--bar-ink);
   border: 1px solid transparent;
   border-radius: 4px;
   font: inherit;
   padding: 3px 7px;
 }
-#panels .panel-strip > button { margin-left: auto; border-color: #456470; }
-#panels .panel-strip button:hover { background: #233b46; }
+#panels .panel-strip > button { margin-left: auto; border-color: var(--bar-line); }
+#panels .panel-strip button:hover { background: var(--bar-on); }
 #panels .panel-strip button[aria-selected=true] {
-  background: #28505a;
-  border-bottom-color: var(--sea);
-  color: white;
+  background: var(--bar-on);
+  border-bottom-color: var(--bar-ink);
 }
 #panels .panel-strip button:focus-visible { outline-offset: -2px; }
 :is(#widgets,#panels) .miniconsole.mini-field {
@@ -325,15 +333,51 @@
   cursor: row-resize;
 }
 #panels .panel-divider:is(:hover,:active,:focus-visible) {
-  background: var(--sea);
+  background: var(--bar-ink);
 }
 /* A window of its own shows one script window or map view, and nothing else. */
-body.own-window { display:block; height:auto; overflow:hidden; background:#0c171e; }
+body.own-window { display:block; height:auto; overflow:hidden; background:#000; }
 body.own-window :is(#panels,#extra-maps) { position:fixed; inset:0; overflow:hidden; }
 body.own-window :is(.userwindow,.map-view) {
   position: absolute; inset: 0 !important; width: 100% !important; height: 100% !important;
   box-sizing: border-box; border: 0; border-radius: 0; box-shadow: none;
 }
+/* The built-in chat panel. Its colours are the console's, or the player's for it. */
+#panels .chat { background: var(--console-bg); }
+#panels .chat > .miniconsole { color: var(--console-fg); }
+body.override-console-font #panels .chat > .miniconsole { font-family: var(--console-family); }
+#panels .chat.tabbed > .miniconsole { top: 58px; }
+#panels .chat > .miniconsole > div { padding-left: 1em; text-indent: -1em; }
+#panels .chat-tabs:not([hidden]) {
+  position: absolute;
+  inset: 30px 0 auto;
+  height: 28px;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--bar);
+  border-top: 1px solid var(--bar-line);
+  box-sizing: border-box;
+}
+#panels .chat-tabs button {
+  flex: none;
+  max-width: 140px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: none;
+  color: var(--bar-ink);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font: 12px system-ui, sans-serif;
+  padding: 3px 9px;
+}
+#panels .chat-tabs button:hover, #panels .chat-tabs button[aria-selected=true] { background: var(--bar-on); }
+#panels .chat-tabs button[aria-selected=true] { border-bottom-color: var(--bar-ink); }
+#panels .chat-tabs button.unread { font-weight: bold; }
+#panels .chat-tabs button.unread::after { content: " •"; }
+#panels .chat-tabs button:focus-visible { outline-offset: -2px; }
 body.own-window .panel-bar strong { cursor: default; touch-action: auto; }
 body.own-window .panel-scale { display: none; }
 body.own-window .map-view .view-head { cursor: default; }

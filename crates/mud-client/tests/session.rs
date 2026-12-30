@@ -1908,3 +1908,17 @@ fn a_reconnect_makes_room_for_new_game_data() {
         session.disconnect();
     }
 }
+
+/// A game that hides what is typed, as at its menu, is told the same words.
+#[test]
+fn a_hidden_line_also_tells_whether_the_player_leaves() {
+    let mut s = session();
+    for (line, leaves) in [("quit", true), ("kill orc", false), ("0", true)] {
+        s.mark_remote_echo(true);
+        s.input(line).unwrap();
+        assert_eq!(s.leaving(), leaves, "{line}");
+    }
+    s.mark_remote_echo(false);
+    s.input("connect Ada secret").unwrap();
+    assert!(!s.leaving());
+}

@@ -1,5 +1,6 @@
 //! Per-profile graphical preferences. Only an explicit Save writes a file.
 use crate::{discord, script_io::irc, storage::Storage, Session};
+use mud_client::chat;
 use mud_lua::config::{CommandEchoMode, MapAppearance};
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::BTreeMap, path::Path};
@@ -94,6 +95,12 @@ impl From<FontName> for String {
 #[serde(try_from = "String", into = "String")]
 struct ColorChoice(Option<u32>);
 
+impl ColorChoice {
+    fn is_default(&self) -> bool {
+        self.0.is_none()
+    }
+}
+
 impl TryFrom<String> for ColorChoice {
     type Error = &'static str;
     fn try_from(value: String) -> Result<Self, Self::Error> {
@@ -138,6 +145,24 @@ enum ReviewKey {
     Off,
     F7,
     CtrlF7,
+}
+
+/// The click that scrolls what is under the pointer to its end.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum ScrollClick {
+    #[default]
+    Middle,
+    CtrlMiddle,
+    ShiftMiddle,
+    AltMiddle,
+    Off,
+}
+
+impl ScrollClick {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 // Stable menu IDs are also the keys in display.json. Keep the hot snapshot
@@ -387,6 +412,14 @@ struct Interface {
     /// Keep the newest output in view below older output.
     #[serde(skip_serializing_if = "Clone::clone")]
     split_scroll: bool,
+    #[serde(skip_serializing_if = "ScrollClick::is_default")]
+    scroll_click: ScrollClick,
+    #[serde(skip_serializing_if = "chat::Mode::is_default")]
+    chat_panel: chat::Mode,
+    #[serde(skip_serializing_if = "ColorChoice::is_default")]
+    chat_foreground: ColorChoice,
+    #[serde(skip_serializing_if = "ColorChoice::is_default")]
+    chat_background: ColorChoice,
 }
 
 impl Default for Interface {
@@ -467,6 +500,10 @@ impl Default for Interface {
             shortcuts: true,
             open_in_tab: true,
             split_scroll: true,
+            scroll_click: ScrollClick::Middle,
+            chat_panel: chat::Mode::Auto,
+            chat_foreground: ColorChoice::default(),
+            chat_background: ColorChoice::default(),
         }
     }
 }
@@ -528,6 +565,7 @@ impl Settings {
         session
             .lua
             .set_app_data(mud_client::snapshot::ControlPictures(self.interface.control_pictures));
+        chat::with(&session.lua, |chat| chat.mode = self.interface.chat_panel);
         discord::configure(session, self.interface.discord, discord::id(&self.interface.discord_id));
         let mut windows = session.profile.windows.borrow_mut();
         let buffer = &mut windows.main.buffer;
@@ -791,7 +829,7 @@ mod tests {
     }
 
     #[test]
-    fn choices_older_versions_lack_are_saved_only_when_off() {
+    fn choices_older_versions_lack_are_saved_only_when_changed() {
         let session = Session::new("tabs", ".".as_ref()).unwrap();
         let mut settings = snapshot(&session);
         assert!(settings.interface.open_in_tab && settings.interface.split_scroll);
@@ -799,13 +837,24 @@ mod tests {
         let saved = serde_json::to_value(&settings).unwrap();
         assert!(saved["interface"].get("openInTab").is_none());
         assert!(saved["interface"].get("splitScroll").is_none());
+        assert!(saved["interface"].get("scrollClick").is_none());
         settings.interface.open_in_tab = false;
         settings.interface.split_scroll = false;
+        settings.interface.scroll_click = ScrollClick::CtrlMiddle;
+        for name in ["chatPanel", "chatForeground", "chatBackground"] {
+            assert!(saved["interface"].get(name).is_none(), "{name}");
+        }
+        settings.interface.chat_panel = chat::Mode::Always;
+        settings.interface.chat_background = serde_json::from_str("\"#102030\"").unwrap();
         let saved = serde_json::to_value(&settings).unwrap();
         assert_eq!(saved["interface"]["openInTab"], false);
         assert_eq!(saved["interface"]["splitScroll"], false);
+        assert_eq!(saved["interface"]["scrollClick"], "ctrlMiddle");
         let read: Settings = serde_json::from_value(saved).unwrap();
         assert!(!read.interface.open_in_tab && !read.interface.split_scroll);
+        assert_eq!(read.interface.scroll_click, ScrollClick::CtrlMiddle);
+        assert_eq!(read.interface.chat_panel, chat::Mode::Always);
+        assert_eq!(read.interface.chat_background, settings.interface.chat_background);
     }
 
     #[test]

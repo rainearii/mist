@@ -949,6 +949,28 @@ pub fn relayout_docks(lua: &Lua, shared: &SharedWindows) -> mlua::Result<()> {
     Ok(())
 }
 
+/// Lays the user windows out again although their size is the same, because the
+/// width of a character changed.
+pub fn refit_docks(lua: &Lua, shared: &SharedWindows) -> mlua::Result<()> {
+    let mut names: Vec<_> = {
+        let w = shared.borrow();
+        let docks = w.widgets.items.iter();
+        docks
+            .filter(|(_, item)| item.kind == "userwindow" && item.reported_size.is_some())
+            .map(|(name, _)| name.clone())
+            .collect()
+    };
+    names.sort_unstable();
+    for name in names {
+        // An earlier handler may have closed it.
+        let size = shared.borrow().widgets.items.get(&name).map(|item| item.size);
+        if let Some(size) = size {
+            notify_size(lua, &name, size)?;
+        }
+    }
+    Ok(())
+}
+
 fn dock_area(area: &str, current: &'static str) -> Option<&'static str> {
     Some(match area {
         "f" | "floating" => "floating",

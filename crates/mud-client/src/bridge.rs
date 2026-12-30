@@ -428,6 +428,8 @@ pub enum Command {
     },
     Latest {
         revision: u64,
+        /// A mini console. None is the main console.
+        name: Option<String>,
     },
     Step {
         from: i32,
@@ -484,6 +486,8 @@ struct Console {
     theme: Arc<SharedTheme>,
     public_assets: Vec<&'static str>,
     state: Mutex<(watch::Receiver<String>, u64)>,
+    /// Places for pages that rest.
+    resting: tokio::sync::Semaphore,
     input: mpsc::Sender<Command>,
     interrupt: Interrupt,
 }
@@ -524,14 +528,14 @@ impl SharedTheme {
     }
 }
 
-async fn shared_theme(console: &Console) -> Option<Theme> {
-    let shared = console.theme.clone();
+async fn shared_theme(shared: &Arc<SharedTheme>) -> Option<Theme> {
+    let shared = shared.clone();
     crate::blocking(move || shared.read()).await.ok().flatten()
 }
 
 /// The mode to paint with before the page can ask for the game's state.
 async fn theme_script(State(console): State<Arc<Console>>) -> Response {
-    let shared = shared_theme(&console).await;
+    let shared = shared_theme(&console.theme).await;
     let mode = shared.map_or_else(
         || match std::env::var("MIST_UI_THEME").as_deref() {
             Ok("light") => "light",
@@ -618,7 +622,7 @@ async fn snapshot(State(console): State<Arc<Console>>, headers: HeaderMap) -> Re
         );
     }
     // Outside the state, so that a change reaches games that are standing still.
-    if let Some(theme) = shared_theme(&console).await {
+    if let Some(theme) = shared_theme(&console.theme).await {
         response
             .headers_mut()
             .insert("x-theme", HeaderValue::from_static(theme.name()));
@@ -629,13 +633,24 @@ async fn snapshot(State(console): State<Arc<Console>>, headers: HeaderMap) -> Re
 /// How long scripts may hold up the session before the page offers a stop.
 pub(crate) const BUSY: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// How long a page that has the newest state waits for the next one. What is
-/// not in the state, the theme and a busy script, shows this much later.
+/// How often to look for what is not in the state: the theme and a busy script.
+/// A page that has the newest state and does not rest is answered this late.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// Return once there is a state that the page does not have, or after `HOLD`.
+/// How long a resting page waits when there is no news at all. Each answer costs
+/// its browser part work. The page gives up on a client after 6 seconds.
+const REST: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// A browser opens 6 connections to one address for all its pages. If resting pages held them all,
+/// a command would wait for one of them. More pages than this are answered after [`HOLD`].
+const RESTING: usize = 3;
+
+/// A page that rests says so with the theme it shows, or with nothing for none.
+const RESTS: &str = "x-rest";
+
+/// Return once there is something that the page does not have, or after a while.
 async fn news(console: &Console, headers: &HeaderMap) {
-    let mut rx = {
+    let rx = {
         let state = console.state.lock().unwrap();
         let (rx, version) = &*state;
         let tag = format!(r#""{version}""#);
@@ -644,13 +659,37 @@ async fn news(console: &Console, headers: &HeaderMap) {
         }
         rx.clone()
     };
-    let _ = tokio::time::timeout(HOLD, async {
-        if rx.changed().await.is_err() {
-            // The session is over. An answer at once would only be asked again.
-            std::future::pending::<()>().await;
+    let rests = headers.get(RESTS);
+    // Kept until this page is answered or gone.
+    let place = rests.and_then(|_| console.resting.try_acquire().ok());
+    let rests = rests.filter(|_| place.is_some());
+    next_news(rx, rests, &console.interrupt, &console.theme).await;
+}
+
+async fn next_news(
+    mut rx: watch::Receiver<String>,
+    rests: Option<&HeaderValue>,
+    interrupt: &Interrupt,
+    shared: &Arc<SharedTheme>,
+) {
+    let began = std::time::Instant::now();
+    loop {
+        let quiet = tokio::time::timeout(HOLD, async {
+            if rx.changed().await.is_err() {
+                // The session is over. An answer at once would only be asked again.
+                std::future::pending::<()>().await;
+            }
+        })
+        .await
+        .is_err();
+        let over = rx.has_changed().is_err();
+        let Some(shown) = rests.filter(|_| quiet && !over && began.elapsed() < REST) else {
+            return;
+        };
+        if interrupt.busy_for() >= BUSY || shared_theme(shared).await.is_some_and(|theme| shown != theme.name()) {
+            return;
         }
-    })
-    .await;
+    }
 }
 
 fn tagged_state(console: &Console, headers: &HeaderMap) -> Response {
@@ -981,7 +1020,7 @@ async fn submit(State(console): State<Arc<Console>>, Json(mut command): Json<Com
             width,
             height,
             device,
-        } => (0.05..=64.0).contains(&device.ratio) && [*cols, *rows, *width, *height].iter().all(|&n| n > 0),
+        } => device.valid() && [*cols, *rows, *width, *height].iter().all(|&n| n > 0),
         Command::AreaGraph { .. } => true,
         Command::Search { query } => query.chars().count() <= 100 && !query.chars().any(char::is_control),
         Command::Preview { from, to, .. } => *from > 0 && *to > 0 && from != to,
@@ -1037,8 +1076,8 @@ async fn submit(State(console): State<Arc<Console>>, Json(mut command): Json<Com
         | Command::EndMist { .. }
         | Command::SwitchOn { .. }
         | Command::CancelWalk
-        | Command::Latest { .. }
         | Command::Page { .. } => true,
+        Command::Latest { name, .. } => name.as_deref().is_none_or(valid_name),
         Command::Step { from, to, direction } => *from > 0 && *to > 0 && direction.len() <= 4,
         Command::Link { id, choice } => {
             id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) && *choice < crate::links::MAX_ACTIONS
@@ -1373,6 +1412,7 @@ pub(crate) async fn bind(
         origin,
         authorization: format!("Bearer {token}"),
         state: Mutex::new((updates, 0)),
+        resting: tokio::sync::Semaphore::new(RESTING),
         input: commands.clone(),
         interrupt,
         quitting: AtomicBool::new(false),
@@ -1981,6 +2021,93 @@ mod tests {
         let (status, _, took) = ask(tag).await;
         assert_eq!(status, 304);
         assert!(took >= HOLD, "asked again after {took:?}");
+    }
+
+    #[tokio::test]
+    async fn only_some_pages_rest_at_once() {
+        let home = tempfile::tempdir().unwrap();
+        let (_bridge, url) = bind(Art::new(home.path()), ".".into(), Default::default())
+            .await
+            .unwrap();
+        let (base, token) = url.split_once('#').unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let ask = |tag: &str| {
+            let request = client.get(format!("{base}state")).bearer_auth(token);
+            let request = request.header(header::IF_NONE_MATCH, tag).header(RESTS, "");
+            async move {
+                let began = std::time::Instant::now();
+                let answer = request.send().await.unwrap();
+                (
+                    answer.headers()[header::ETAG].to_str().unwrap().to_owned(),
+                    began.elapsed(),
+                )
+            }
+        };
+        let (tag, _) = ask("\"none\"").await;
+        let rested = || async {
+            let pages: tokio::task::JoinSet<_> = (0..RESTING + 4).map(|_| ask(&tag)).collect();
+            pages.join_all().await.iter().filter(|(_, took)| *took >= REST).count()
+        };
+        assert_eq!(rested().await, RESTING);
+        // Pages that go away in their rest leave their places to others.
+        for _ in 0..RESTING {
+            let gone = tokio::time::timeout(HOLD * 2, ask(&tag)).await;
+            assert!(gone.is_err(), "the page did not rest");
+        }
+        tokio::time::sleep(HOLD).await;
+        assert_eq!(rested().await, RESTING);
+    }
+
+    #[tokio::test]
+    async fn a_resting_page_hears_all_news_and_little_else() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("theme");
+        crate::theme::write(&file, Theme::Dark).unwrap();
+        let shared = Arc::new(SharedTheme::new(Some(file)));
+        let none = Arc::new(SharedTheme::new(None));
+        let idle = Interrupt::default();
+        let wait = |state: &watch::Sender<String>, rests: Option<&'static str>, shared: &Arc<SharedTheme>| {
+            let (state, shared, idle) = (state.subscribe(), shared.clone(), idle.clone());
+            async move {
+                let began = std::time::Instant::now();
+                let rests = rests.map(HeaderValue::from_static);
+                next_news(state, rests.as_ref(), &idle, &shared).await;
+                began.elapsed()
+            }
+        };
+        let state = watch::Sender::new(String::new());
+        let ended = watch::Sender::new(String::new());
+        let (rested, plain, restless, other_theme, over) = tokio::join!(
+            wait(&state, Some("dark"), &shared),
+            wait(&state, Some(""), &none),
+            wait(&state, None, &shared),
+            wait(&state, Some("light"), &shared),
+            async {
+                let waiting = wait(&ended, Some(""), &none);
+                drop(ended);
+                waiting.await
+            },
+        );
+        for took in [rested, plain] {
+            assert!(took >= REST && took < REST + 3 * HOLD, "rested {took:?}");
+        }
+        for took in [restless, other_theme, over] {
+            assert!(took >= HOLD && took < 3 * HOLD, "answered after {took:?}");
+        }
+        // Later than the first look, at which nothing was new.
+        let late = HOLD * 2;
+        let still = watch::Sender::new(String::new());
+        let (news, theme, ()) = tokio::join!(
+            wait(&state, Some("dark"), &shared),
+            wait(&still, Some("dark"), &shared),
+            async {
+                tokio::time::sleep(late).await;
+                state.send("[1]".into()).unwrap();
+                shared.write(Theme::Light).unwrap();
+            },
+        );
+        assert!(news >= late && news < late + HOLD / 2, "news took {news:?}");
+        assert!(theme >= late && theme < late + 3 * HOLD, "a theme took {theme:?}");
     }
 
     #[tokio::test]

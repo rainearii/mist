@@ -95,6 +95,7 @@ const SWITCHES: &[(&str, bool)] = &[
     ("show3dMapView", false),
     ("mistTerrainTiles", false),
     ("mistBuiltInMap", true),
+    ("mistChatPanel", true),
     ("mistFloorsAbove", true),
     ("mistFloorsBelow", true),
     ("experiment.3dmap.modernmapper", true),

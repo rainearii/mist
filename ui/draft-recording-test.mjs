@@ -89,7 +89,7 @@ try {
   assert.equal(names[1],"replay-1600000000-00112233445566ff.dat");
   await test.click();
   await until(async ()=>(await status.textContent()) === "1 match.","No result: "+await status.textContent());
-  assert.deepEqual(Object.keys(bodies.at(-1)).sort(),["generation","recording"]);
+  assert.deepEqual(Object.keys(bodies.findLast(body => "recording" in body) ?? {}).sort(),["generation","recording"]);
   assert.ok(!JSON.stringify(bodies).includes("ran-draft"),"The draft's script was sent");
   assert.equal(await rows.count(),1);
   assert.equal(await rows.locator("td").nth(1).textContent(),"A wolf <img src=x onerror=boom()> hits you for 12.");

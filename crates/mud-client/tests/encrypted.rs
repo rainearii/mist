@@ -458,12 +458,12 @@ async fn state(client: &reqwest::Client, base: &str, token: &str) -> serde_json:
     serde_json::from_str(&response.text().await.unwrap()).unwrap()
 }
 
-async fn post_input(client: &reqwest::Client, base: &str, token: &str, body: &'static str) {
+async fn post_input(client: &reqwest::Client, base: &str, token: &str, body: &str) {
     let reply = client
         .post(format!("{base}input"))
         .bearer_auth(token)
         .header("content-type", "application/json")
-        .body(body)
+        .body(body.to_owned())
         .send()
         .await
         .unwrap();
@@ -554,8 +554,59 @@ enum Ending {
     Quit,
     /// The game closes it on its own, as for a restart.
     Restart,
+    /// It does so just after a line that has nothing to do with it.
+    Crash,
     /// The network fails. A plain connection had just sent a line.
     Broken,
+    /// A quit without the keyboard, by one of `CONTROLS`.
+    QuitBy(&'static str),
+    /// The game refuses a quit. Then one of `CONTROLS` sends another command, and the game closes the connection.
+    PlaysOnBy(&'static str),
+}
+
+const CONTROLS: [&str; 5] = ["key", "button", "activate", "link", "click"];
+
+/// Every one of `CONTROLS` sends WORD. The game learns their numbers.
+const CONTROLS_LUA: &str = r#"
+    local function go() send("WORD", false) end
+    local key = tempKey(16777264, go)
+    tempButtonToolbar("Bar", 0, 0)
+    local button = tempButton("Bar", "Go", 0)
+    registerAnonymousEventHandler("sysButtonClicked", go)
+    local command = addCommand{name="Go", surfaces="menu"}
+    registerAnonymousEventHandler("sysCommandClicked", go)
+    createLabel("spot", 0, 0, 50, 50, 1)
+    setLabelClickCallback("spot", go)
+    echoLink("Go", go, "Go", true)
+    registerAnonymousEventHandler("sysConnectionEvent", function()
+        send(table.concat({"numbers", key, button, command, "end"}, " "), false)
+    end)
+"#;
+
+/// What the page posts when the player uses `control`.
+async fn pressed(control: &str, socket: &mut tokio::net::TcpStream, state: &serde_json::Value) -> String {
+    let mut seen = Vec::new();
+    while !seen.ends_with(b" end\r\n") {
+        assert_ne!(socket.read_buf(&mut seen).await.unwrap(), 0);
+    }
+    let seen = String::from_utf8_lossy(&seen);
+    let numbers: Vec<i32> = seen.split(' ').filter_map(|number| number.parse().ok()).collect();
+    let [key, button, command] = numbers[..] else {
+        panic!("{seen}")
+    };
+    match control {
+        "key" => serde_json::json!({"type":"key","id":key,"code":16777264,"modifiers":0}),
+        "button" => serde_json::json!({"type":"button","id":button}),
+        "activate" => serde_json::json!({"type":"activate","id":command}),
+        "click" => serde_json::json!({"type":"click","name":"spot","x":5,"y":5}),
+        _ => {
+            let lines = state["lines"].as_array().unwrap();
+            let mut spans = lines.iter().flat_map(|line| line.as_array().unwrap());
+            let id = spans.find_map(|span| span["link"]["id"].as_str()).expect("no link");
+            serde_json::json!({"type":"link","id":id,"choice":0})
+        }
+    }
+    .to_string()
 }
 
 /// Opens a window with `--reconnect`, ends its first connection and tells
@@ -573,6 +624,15 @@ async fn comes_back(ssh: bool, ending: Ending) -> (bool, String) {
         // Gateway refuses this and ends that channel, which is not the game's.
         args.extend(["--ssh", "guest", "--accept-new", "--identity", "identity"]);
         args.extend(["--subsystem", "refused"]);
+    }
+    if let Ending::QuitBy(_) | Ending::PlaysOnBy(_) = ending {
+        let word = if matches!(ending, Ending::QuitBy(_)) {
+            "quit"
+        } else {
+            "kill orc"
+        };
+        fs::write(home.path().join("controls.lua"), CONTROLS_LUA.replace("WORD", word)).unwrap();
+        args.extend(["--script", "controls.lua"]);
     }
     let mut child = handshake_child(&listener, &home, &args);
     let mut stderr = BufReader::new(child.stderr.take().unwrap()).lines();
@@ -609,26 +669,46 @@ async fn comes_back(ssh: bool, ending: Ending) -> (bool, String) {
         while state(&client, base, token).await["connected"] != true {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        let quit = r#"{"type":"send","text":"quit","secret":false}"#;
+        let (command, quit) = if ending == Ending::Crash {
+            ("kill orc", r#"{"type":"send","text":"kill orc","secret":false}"#)
+        } else {
+            ("quit", r#"{"type":"send","text":"quit","secret":false}"#)
+        };
         if let Some(mut socket) = plain {
-            if ending != Ending::Restart {
+            if let Ending::QuitBy(control) | Ending::PlaysOnBy(control) = ending {
+                let press = pressed(control, &mut socket, &state(&client, base, token).await).await;
+                let mut seen = Vec::new();
+                if matches!(ending, Ending::PlaysOnBy(_)) {
+                    post_input(&client, base, token, quit).await;
+                    while !seen.ends_with(b"quit\r\n") {
+                        assert_ne!(socket.read_buf(&mut seen).await.unwrap(), 0);
+                    }
+                    seen.clear();
+                }
+                post_input(&client, base, token, &press).await;
+                while !seen.ends_with(b"quit\r\n") && !seen.ends_with(b"kill orc\r\n") {
+                    assert_ne!(socket.read_buf(&mut seen).await.unwrap(), 0);
+                }
+            } else if ending != Ending::Restart {
                 post_input(&client, base, token, quit).await;
                 let mut seen = Vec::new();
-                while !seen.ends_with(b"quit\r\n") {
+                while !seen.ends_with(format!("{command}\r\n").as_bytes()) {
                     assert_ne!(socket.read_buf(&mut seen).await.unwrap(), 0);
                 }
             }
             if ending == Ending::Broken {
                 socket.set_zero_linger().unwrap();
             }
-        } else if ending == Ending::Quit {
+        } else if matches!(ending, Ending::Quit | Ending::Crash) {
             // Gateway ends the channel after the first line.
             post_input(&client, base, token, quit).await;
         } else {
             cable.unwrap().shutdown(std::net::Shutdown::Both).unwrap();
         }
-        // The first new try comes after one second.
-        let back = timeout(Duration::from_secs(3), listener.accept()).await.is_ok();
+        // The first new try comes after five seconds.
+        let early = timeout(Duration::from_secs(4), listener.accept()).await.is_ok();
+        assert!(!early, "back too soon");
+        let back = timeout(Duration::from_secs(4), listener.accept()).await.is_ok();
         let lines = state(&client, base, token).await["lines"].to_string();
         post_input(&client, base, token, r#"{"type":"quit"}"#).await;
         (back, lines)
@@ -639,20 +719,28 @@ async fn comes_back(ssh: bool, ending: Ending) -> (bool, String) {
 
 #[tokio::test]
 async fn a_window_stays_out_only_after_the_player_quits() {
-    for (ssh, ending) in [
+    let mut endings = vec![
         (false, Ending::Quit),
         (false, Ending::Restart),
+        (false, Ending::Crash),
         (false, Ending::Broken),
         (true, Ending::Quit),
+        (true, Ending::Crash),
         (true, Ending::Broken),
-    ] {
+    ];
+    for control in CONTROLS {
+        endings.extend([(false, Ending::QuitBy(control)), (false, Ending::PlaysOnBy(control))]);
+    }
+    let runs = endings.into_iter().map(|(ssh, ending)| async move {
         let (back, lines) = comes_back(ssh, ending).await;
-        assert_eq!(back, ending != Ending::Quit, "ssh {ssh}, {ending:?}: {lines}");
+        let quit = matches!(ending, Ending::Quit | Ending::QuitBy(_));
+        assert_eq!(back, !quit, "ssh {ssh}, {ending:?}: {lines}");
         let lost = lines.contains("Connection lost: ");
         assert_eq!(lost, ending == Ending::Broken, "ssh {ssh}, {ending:?}: {lines}");
         let idle = lines.contains("Disconnected. Type /reconnect");
-        assert_eq!(idle, ending == Ending::Quit, "ssh {ssh}, {ending:?}: {lines}");
-    }
+        assert_eq!(idle, quit, "ssh {ssh}, {ending:?}: {lines}");
+    });
+    futures_util::future::join_all(runs).await;
 }
 
 /// Damaged compression and an endless line used to end the whole client.
@@ -725,7 +813,7 @@ async fn unreadable_game_data_only_ends_that_connection() {
             };
             assert!(lines.contains("Connection lost: the game sent data that could not be read"));
             assert!(bad.len() > 1000 || lines.contains("The gate opens."));
-            assert_eq!(lines.contains("Reconnecting in 1s."), reconnect);
+            assert_eq!(lines.contains("Reconnecting in 5s."), reconnect);
             post_input(&client, base, token, r#"{"type":"quit"}"#).await;
             assert!(child.wait().await.unwrap().success());
         })

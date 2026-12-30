@@ -17,3 +17,4 @@ tools/test_keyring.py: a locked keyring read as nothing saved, its question left
 crates/mud-client/src/auto_login.rs a_login_read_at_the_start_*: the store asked again for each connection
 tools/test_keyring.py, /proc/self/mem "shut": set_dumpable_behavior left out of main.rs (all modes that run the client failed)
 Not covered: a real GNOME Keyring or KWallet; the keyring here is a stand-in, libsecret is the real one.
+tools/test_keyring.py "keeps", 29-DEC-2026: the oldest login read first, or a refused removal failing the save

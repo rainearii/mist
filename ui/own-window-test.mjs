@@ -42,6 +42,7 @@ try {
     for i=1,80 do echo("log","Entry "..i.."\\n") end
     echoLink("log","Harbour",[[send("harbour",false)]],"Go there",true)
     echoPopup("log"," Menu",{[[send("one",false)]],[[send("two",false)]]},{"First","Second"},true)
+    tempExactMatchTrigger("Back",function() scrollTo("log",5) end)
     tempExactMatchTrigger("More",function() echo("log","\\nEntry more\\n") end)
     tempExactMatchTrigger("Hull",function() hull:setValue(75,100) end)
     tempExactMatchTrigger("Retitle",function() setUserWindowTitle("deck","Bridge") end)
@@ -211,6 +212,17 @@ try {
   await ownLog.getByRole("button",{name:"Menu"}).click();
   await child2.locator("#link-menu button").nth(1).click();
   await got("two");
+  // Middle click works here too, also after a script went back to rows that lack the newest.
+  const atEnd = () => ownOutput.evaluate(node => node.textContent.includes("Entry more") &&
+    node.scrollHeight-node.scrollTop-node.clientHeight <= 3);
+  await ownOutput.evaluate(node => { node.scrollTop = 100; });
+  assert.ok(!await atEnd());
+  await ownOutput.click({button:"middle",position:{x:200,y:20}});
+  await until(atEnd, "the end after a middle click");
+  say("Back");
+  await until(async () => !(await ownOutput.textContent()).includes("Entry more"), "the older rows");
+  await ownOutput.click({button:"middle",position:{x:200,y:20}});
+  await until(atEnd, "the newest rows");
   const select = () => child2.evaluate(() => {
     const row = [...document.querySelectorAll(".miniconsole > div")].find(n => n.textContent.trim() === "Entry 40");
     row.scrollIntoView({block:"center"});

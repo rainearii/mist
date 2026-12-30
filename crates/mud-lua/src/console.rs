@@ -1545,6 +1545,15 @@ fn set_border_sizes(lua: &Lua, w: &mut Windows, a: &Args) -> Ret {
 }
 
 fn calc_font_size(lua: &Lua, w: &mut Windows, a: &Args) -> Ret {
+    // A mini console that wraps by itself asks for the average width. It needs
+    // the exact one: rounded, long lines would stop short or run over the edge.
+    if let (2, Some(Value::String(_)), Some(Value::Boolean(true))) = (a.len(), a.get(1), a.get(2)) {
+        let name = window_name(a, 1)?;
+        if let Some(advance) = w.measured_advance(&name) {
+            let height = w.text_font_size(&name).map(|points| font_metrics(points).1);
+            return ret(lua, (advance, height));
+        }
+    }
     // A trailing boolean requests average width. For the headless fixed
     // pitch estimate it equals the width of W. A trailing nil is accepted
     // after a window name but is an invalid font name after a number.

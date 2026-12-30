@@ -149,10 +149,7 @@ pub(super) async fn wait(
                     if let Input::Web(ui) = &*input { request.answer(ui,session,reply); }
                 }
                 Some(Command::Page{revision,to}) => screen::page(session,revision,to),
-                Some(Command::Latest{revision}) => {
-                    let mut windows = session.profile.windows.borrow_mut();
-                    if revision == windows.main.scroll_revision { windows.main.scroll_to(None); }
-                }
+                Some(Command::Latest{revision,name}) => screen::latest(session,revision,name.as_deref()),
                 Some(Command::StartupReconnect) if can_dial && !session.remote_echo => break Wake::Manual,
                 Some(Command::StopRetry) if deadline.is_some() => {
                     cancel_pending(session);

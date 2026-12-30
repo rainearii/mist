@@ -11,6 +11,8 @@ try {
     await page.addInitScript(enabled => {
       window.actions=[];
       window.oldActions=[];
+      window.restarts=[];
+      window.tabs=0;
       window.old={automatic:true, count:57, bytes:5324*1024*1024};
       window.inUse=0;
       window.view={running:"1", selected:"1", previous:null, configured:false};
@@ -27,6 +29,10 @@ try {
             Object.assign(window.old,{count:window.inUse,bytes:window.inUse*90*1024*1024});
           }
           return {...window.old};
+        }
+        if (name === "restart") {
+          window.restarts.push(args.close);
+          return args.close ? 0 : window.tabs;
         }
         if (name === "portable_updates") {
           const {action}=args;
@@ -68,6 +74,28 @@ try {
     assert.match(await auto.innerText(), /Enable/);
     await check.click();
     assert.match(await page.locator("#update-message").innerText(),/Release 2 is available/);
+    // One button installs and restarts. Open games are closed only after a second answer.
+    const now=page.locator("#restart-now");
+    assert.equal(await now.innerText(),"Apply update and restart now");
+    await page.evaluate(()=>{window.tabs=2});
+    await now.click();
+    await page.waitForSelector("#cancel-restart:focus");
+    assert.equal(await page.locator("#restart-games").innerText(),"2 games are open in tabs. Restarting closes them.");
+    assert.equal((await page.evaluate(()=>window.actions)).at(-1),"install");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#restart-now:focus");
+    assert.equal(await now.innerText(),"Restart now");
+    assert.deepEqual(await page.evaluate(()=>window.restarts),[false]);
+    const installs=await page.evaluate(()=>window.actions.length);
+    await now.click();
+    await page.locator("#close-restart").click();
+    await page.waitForFunction(()=>window.restarts.length === 3);
+    assert.deepEqual(await page.evaluate(()=>window.restarts),[false,false,true]);
+    assert.equal(await page.evaluate(()=>window.actions.length),installs,"a restart installs nothing again");
+    await page.evaluate(()=>{window.tabs=0});
+    await now.click();
+    await page.waitForFunction(()=>window.restarts.length === 4);
+    assert.ok(await page.locator("#confirm-restart").isHidden());
     await page.locator("#install-update").click();
     assert.ok(await page.locator("#restart").isVisible());
     assert.match(await page.locator("#selection").innerText(),/Running release 1.*Selected release 2/);
@@ -78,6 +106,7 @@ try {
     await page.locator("#restore").click();
     assert.ok(!await page.locator("#restart").isVisible());
     assert.ok(!await page.locator("#rollback").isVisible());
+    assert.ok(!await now.isVisible());
     assert.match(await page.locator("#update-message").innerText(),/Restored release 1/);
 
     // Old versions: asked to clean up once per start, then only read until the player chooses.

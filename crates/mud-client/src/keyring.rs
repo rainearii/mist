@@ -18,6 +18,7 @@ const NO_LIBRARY: &str = "This computer has no libsecret, which reaches the syst
 const NO_KEYRING: &str = "No system keyring is running, such as GNOME Keyring or KWallet.";
 const LOCKED: &str = "The system keyring is locked.";
 const SILENT: &str = "The system keyring did not answer.";
+const FAILED: &str = "The system keyring reported an error.";
 
 type Pointer = *mut c_void;
 type Text = *const c_char;
@@ -98,6 +99,7 @@ library! {
         unsafe extern "C" fn(*const Schema, c_int, Pointer, *mut *mut GError, ...) -> *mut GList,
     free_password = c"secret_password_free": unsafe extern "C" fn(*mut c_char),
     attributes = c"secret_retrievable_get_attributes": unsafe extern "C" fn(Pointer) -> Pointer,
+    modified = c"secret_retrievable_get_modified": unsafe extern "C" fn(Pointer) -> u64,
     find = c"g_hash_table_lookup": unsafe extern "C" fn(Pointer, Text) -> Text,
     free_table = c"g_hash_table_unref": unsafe extern "C" fn(Pointer),
     free_object = c"g_object_unref": unsafe extern "C" fn(Pointer),
@@ -161,15 +163,19 @@ impl Keyring {
         };
         const IS_LOCKED: c_int = 2;
         const CANCELLED: c_int = 19;
+        /// An error the service itself sent, with a name GLib knows or does not know.
+        const SENT: (c_int, c_int) = (0, 36);
         Err(match (domain.as_str(), code) {
             ("secret-error", IS_LOCKED) => locked(),
             ("g-io-error-quark", CANCELLED) => silent(),
+            ("g-dbus-error-quark", code) if code == SENT.0 => io::Error::other(FAILED),
+            ("g-io-error-quark", code) if code == SENT.1 => io::Error::other(FAILED),
             // Everything else means that the bus or the service on it is not there.
             _ => io::Error::new(io::ErrorKind::Unsupported, NO_KEYRING),
         })
     }
 
-    /// The login names saved for the target. This never makes the keyring ask for its password.
+    /// The login names saved for the target, the latest first. This never makes the keyring ask for its password.
     fn names(&self, target: &CStr) -> io::Result<Vec<CString>> {
         const ALL: c_int = 1 << 1;
         let mut error = null_mut();
@@ -192,7 +198,8 @@ impl Keyring {
                 if !table.is_null() {
                     let name = (self.library.find)(table, NAME);
                     if !name.is_null() {
-                        names.push(CStr::from_ptr(name).to_owned());
+                        let modified = (self.library.modified)((*item).data);
+                        names.push((modified, CStr::from_ptr(name).to_owned()));
                     }
                     (self.library.free_table)(table);
                 }
@@ -202,7 +209,8 @@ impl Keyring {
             (self.library.free_list)(list);
         }
         self.check(error)?;
-        Ok(names)
+        names.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+        Ok(names.into_iter().map(|(_, name)| name).collect())
     }
 
     fn read(&self, target: &CStr) -> io::Result<Option<Login>> {
@@ -259,10 +267,13 @@ impl Keyring {
         if saved == 0 {
             return Err(locked());
         }
-        // The name is part of the entry, so another name made a second one.
+        // The name is part of the entry, so another name made a second one. The new login is saved, and
+        // as the latest it is the one in use, even if the keyring keeps the old one.
         for old in self.names(target)? {
             if *old != *name {
-                self.remove(target, &old)?;
+                if let Err(error) = self.remove(target, &old) {
+                    eprintln!("The login saved before could not be removed. {error}");
+                }
             }
         }
         Ok(())
@@ -376,6 +387,20 @@ mod tests {
     use super::*;
 
     const SAVED: &str = "mist test";
+
+    #[ignore = "tools/test_keyring.py runs it with a keyring"]
+    #[test]
+    fn a_login_the_keyring_keeps_is_not_used() {
+        let login = Login {
+            name: "newer".into(),
+            password: Zeroizing::new("new".into()),
+        };
+        save(SAVED, &login).unwrap();
+        assert_eq!(name(SAVED).unwrap().as_deref(), Some("newer"));
+        let found = read(SAVED).unwrap().unwrap();
+        assert_eq!((found.name.as_str(), found.password.as_str()), ("newer", "new"));
+        assert_eq!(forget(SAVED).unwrap_err().to_string(), FAILED);
+    }
 
     #[ignore = "tools/test_keyring.py runs it with a keyring"]
     #[test]

@@ -1,5 +1,27 @@
 # Changes
 
+## 0.6.4 (December 2026)
+
+- [Chat panel](docs/chat-panel.md): games that send chat separately (GMCP) get a window with tabs for channels,
+  tells and say. It uses your console colors, and closes itself when a script handles chat. Choose colors or turn
+  it off under **Preferences → Appearance → Chat panel**.
+- Script windows have grey title bars like the menu instead of teal ones.
+- Text in chat windows and other mini consoles uses their whole width. M*st assumed how wide a character is,
+  so with narrower fonts such as Consolas lines ended early.
+- Middle click scrolls the panel under the pointer to its newest line. Choose another click or turn it off under
+  **Preferences → Shortcuts**.
+- Portable version: when **Check for updates** finds a release, **Apply update and restart now** installs it and
+  restarts M*st. If games are open in tabs it asks before closing them.
+- **Retry dropped connections** waits 5 seconds before each of the first three tries, not 1, 2 and 4.
+- It now stays disconnected only after a command to leave, such as `quit`, `logout` or `exit`. Any line within two
+  seconds used to count, so a game that crashed in a fight was not tried again. Games that take up to a minute
+  to let you go work too.
+- M*st uses about half as much processor time while nothing happens.
+- Fonts installed for a profile now show. Text stayed in the default font.
+- The notice that a script is busy goes away when a script started by a timer ends. It could stay until something
+  else happened.
+- Linux: if the system keyring refuses to remove the login you replaced, M*st still uses the new one.
+
 ## 0.6.3 (December 2026)
 
 - Windows: long bursts of text take about a third less time. Windows ran the part of M*st that reads the game on

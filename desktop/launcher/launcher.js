@@ -1080,6 +1080,8 @@ function enableUpdates() {
 
   const actions = byId("update-actions");
   const confirm = byId("confirm-rollback");
+  const confirmRestart = byId("confirm-restart");
+  const restartNow = byId("restart-now");
   const message = byId("update-message");
   const check = byId("check-update");
   const install = byId("install-update");
@@ -1092,6 +1094,7 @@ function enableUpdates() {
   let old;
   function ask(yes) {
     confirm.hidden = !yes;
+    confirmRestart.hidden = true;
     actions.hidden = yes;
   }
   function renderView() {
@@ -1111,7 +1114,11 @@ function enableUpdates() {
     byId("release").textContent = "· " + view.running;
     byId("selection").textContent = "Running release " + view.running +
       (view.running === view.selected ? "." : ". Selected release " + view.selected + ".");
-    byId("restart").hidden = view.running === view.selected;
+    const waiting = view.running !== view.selected;
+    byId("restart").hidden = !waiting;
+    restartNow.hidden = !waiting && !view.available;
+    restartNow.disabled = running;
+    restartNow.textContent = waiting ? "Restart now" : "Apply update and restart now";
     byId("feed").textContent = view.configured ? "" : "Updates need a trusted updates.json file in the portable folder.";
     if (view.previous) rollback.textContent = "Roll back to " + view.previous;
   }
@@ -1174,6 +1181,42 @@ function enableUpdates() {
       renderView();
     }
   }
+  // Games in tabs end with this window, so the player decides first.
+  async function restart(close) {
+    if (running) return;
+    running = true;
+    ask(false);
+    renderView();
+    message.classList.remove("error");
+    message.textContent = "Restarting…";
+    let open = 0;
+    try {
+      open = await invoke("restart", {close});
+      if (open) message.textContent = "";
+    } catch (error) {
+      message.classList.add("error");
+      message.textContent = String(error);
+    } finally {
+      running = false;
+      renderView();
+    }
+    if (!open) return;
+    byId("restart-games").textContent = (open === 1 ? "1 game is open in a tab." : open + " games are open in tabs.") +
+      " Restarting closes " + (open === 1 ? "it" : "them") + ".";
+    ask(true);
+    confirm.hidden = true;
+    confirmRestart.hidden = false;
+    byId("cancel-restart").focus();
+  }
+  restartNow.onclick = async () => {
+    if (view.running === view.selected) await update("install");
+    if (view.running !== view.selected) await restart(false);
+  };
+  byId("cancel-restart").onclick = () => {
+    ask(false);
+    restartNow.focus();
+  };
+  byId("close-restart").onclick = () => restart(true);
   auto.onclick = () => update(view.automatic ? "disable" : "enable");
   removeOld.onclick = () => oldVersions("remove");
   autoRemove.onchange = () => oldVersions(autoRemove.checked ? "enable" : "disable");

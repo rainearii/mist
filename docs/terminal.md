@@ -157,11 +157,12 @@ system](script-io.md#http-requests) instead.
 See [switching servers](telnet.md#switching-servers) for Lua connection
 requests and game link confirmation.
 
-Add `--reconnect` to retry after a dropped session. The first waits are 1, 2 and 4
-seconds, and piped runs stop after these. A window or interactive terminal keeps trying
+Add `--reconnect` to retry after a dropped session. The first three waits are 5 seconds
+each, and piped runs stop after these. A window or interactive terminal keeps trying
 for about 15 minutes, at most 30 seconds apart, so it comes back after a game restarts. A
-window stays disconnected if the game closes the connection within two seconds of a line
-you sent, such as `quit`.
+window stays disconnected if you quit: the last line you sent was a command such as `quit`,
+`logout`, `exit`, `camp` or `q`, no more than a minute before the game closed the connection. An
+alias, key or button that sends one counts too. If your game uses another word, choose **Stop trying**.
 
 Scripted retries share the limit. It resets after five seconds online or a typed
 `/reconnect`. Shorter connections use the remaining retries. While waiting, other input is

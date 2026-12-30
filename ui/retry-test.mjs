@@ -15,15 +15,17 @@ const binary = process.env.MUD_CLIENT ?? path.join(import.meta.dirname, "../targ
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const home = fs.mkdtempSync(path.join(os.tmpdir(),"mist-retry-"));
 async function until(check, message) {
-  for (let i=0; i<300; i++) {
+  for (let i=0; i<600; i++) {
     if (await check()) return;
     await pause(50);
   }
   throw Error(message);
 }
 
-// A game that can be lost, and a page watching it.
-async function play(name, args, run) {
+// A game that can be lost, and a page watching it. The cases share nothing, so they run side by side.
+const cases = [];
+const play = (name, args, run) => cases.push(playing(name,args,run));
+async function playing(name, args, run) {
   const sockets = [];
   let port = 0, short = false;
   const server = net.createServer(socket => {
@@ -52,7 +54,7 @@ async function play(name, args, run) {
       page, child, sockets, up, down, bar:page.locator("#retry-bar"), text:page.locator("#retry-text"),
       shorten:on=>{ short = on; },
       cards:()=>page.locator("#notifications").getByText("Connected again").count(),
-      online:()=>page.waitForFunction(()=>document.getElementById("status").textContent==="Connected"),
+      online:()=>page.waitForFunction(()=>document.getElementById("status").textContent==="Connected",null,{timeout:20000}),
       // Headless pages can all appear focused, so give the signal by hand.
       look:on=>page.evaluate(on => {
         if (on) delete document.hasFocus; else document.hasFocus=()=>false;
@@ -87,10 +89,10 @@ const waiting = /^Trying again in \d+ s\. Attempt (\d+) of 34\.$/;
 const attempt = async (page, least) => page.waitForFunction(least => {
   const found = /Trying again in \d+ s\. Attempt (\d+)/.exec(document.getElementById("retry-text").textContent);
   return found && +found[1] >= least;
-},least);
+},least,{timeout:20000});
 
 try {
-  await play("counting",["--reconnect"],async ({page,sockets,up,down,bar,text,online,cards}) => {
+  play("counting",["--reconnect"],async ({page,sockets,up,down,bar,text,online,cards}) => {
     sockets[0].write("Trying again in 99 s. Attempt 1 of 1.\r\n");
     await page.waitForFunction(()=>document.getElementById("log").textContent.includes("99 s"));
     assert.ok(await bar.isHidden(),"the game can show the bar");
@@ -102,11 +104,11 @@ try {
     await down();
     await attempt(page,3);
     assert.match(await text.textContent(),waiting);
-    assert.match(await page.textContent("#log"),/Reconnecting in 4s\. Type \/reconnect to try now\./);
+    assert.match(await page.textContent("#log"),/Reconnecting in 5s\. Type \/reconnect to try now\./);
     // It counts between two answers from the client, and only the number changes.
     const first = await text.textContent();
     await page.waitForFunction(first=>document.getElementById("retry-text").textContent!==first,first);
-    assert.match(await text.textContent(),/Trying again in [1-3] s\. Attempt 3 of 34\./);
+    assert.match(await text.textContent(),/Trying again in [1-4] s\. Attempt 3 of 34\./);
     // Screen readers hear the state once, never the seconds or each attempt.
     assert.equal(await bar.evaluate(bar=>!!bar.closest("[aria-live],[role=status],[role=alert],[role=log]") ||
       !!bar.querySelector("[aria-live],[role=status],[role=alert]")),false);
@@ -139,7 +141,7 @@ try {
     if (process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,"retry-stopped-dark.png")});
     const before = sockets.length;
     await up();
-    await pause(5000);
+    await pause(6500);
     assert.equal(sockets.length,before,"dialled after Stop trying");
     await page.keyboard.press("Enter");
     await online();
@@ -149,7 +151,7 @@ try {
     assert.equal(await cards(),0,"alerted for a connection made by hand");
   });
 
-  await play("back",["--reconnect"],async ({page,sockets,up,down,online,cards,look,shorten}) => {
+  play("back",["--reconnect"],async ({page,sockets,up,down,online,cards,look,shorten}) => {
     const lose = async () => { await down(); await attempt(page,1); await up(); await online(); };
     // Looking at Mist: the page itself shows it.
     await lose();
@@ -194,7 +196,7 @@ try {
   // A script asks for the connection. Stop trying ends that wait as well.
   const script = path.join(home,"again.lua");
   fs.writeFileSync(script,`registerAnonymousEventHandler("sysDisconnectionEvent",function() if not asked then asked=true; reconnect() end end)`);
-  await play("script",["--script",script],async ({page,sockets,up,down,text}) => {
+  play("script",["--script",script],async ({page,sockets,up,down,text}) => {
     await down();
     await page.waitForFunction(()=>/Attempt [12] of 3\./.test(document.getElementById("retry-text").textContent));
     await page.click("#retry-stop");
@@ -206,7 +208,7 @@ try {
     assert.equal(await text.textContent(),"Disconnected.");
   });
   // Disconnect also ends the session while Mist waits, and while it dials.
-  for (const dialing of [false,true]) await play("end"+dialing,["--reconnect"],async ({page,child,text,down}) => {
+  for (const dialing of [false,true]) play("end"+dialing,["--reconnect"],async ({page,child,text,down}) => {
     await down();
     await attempt(page,1);
     if (dialing) {
@@ -219,6 +221,8 @@ try {
     assert.equal((await Promise.race([exited,pause(8000).then(()=>["still open"])]))[0],0);
     await page.waitForSelector("#quit:disabled",{state:"attached"});
   });
+  // All of them end first, so that no client is left behind.
+  for (const done of await Promise.allSettled(cases)) if (done.reason) throw done.reason;
   console.log("Reconnect countdown, Try now, Stop trying and one alert when the game is back passed");
 } finally {
   await browser.close();

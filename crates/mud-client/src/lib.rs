@@ -14,7 +14,9 @@ use mud_lua::{
 use mud_net::{Decoder, Event};
 
 pub mod auth;
+pub mod chat;
 mod feed;
+mod leaving;
 pub mod map_autosave;
 pub mod room_data;
 mod secret_echo;
@@ -52,6 +54,7 @@ pub struct Session {
     local_text: bool,
     held: Option<server_wrap::Held>,
     sent_at: Option<std::time::Instant>,
+    leaving: leaving::Leaving,
     msdp_enabled: bool,
     /// The game refused the SSH subsystem the player asked for on this connection.
     pub subsystem_refused: bool,
@@ -139,6 +142,7 @@ impl Session {
             local_text: false,
             held: None,
             sent_at: None,
+            leaving: Default::default(),
             msdp_enabled: false,
             subsystem_refused: false,
             room_data: Default::default(),
@@ -210,12 +214,14 @@ impl Session {
         self.wraps = previous.wraps;
         self.has_connected = true;
         self.sent_at = previous.sent_at;
+        self.leaving = previous.leaving;
         self.processing_seconds = previous.processing_seconds;
         self.incoming_revision = previous.incoming_revision;
         self.prompt_marker = previous.prompt_marker;
         self.msdp_enabled = previous.msdp_enabled;
         self.subsystem_refused = previous.subsystem_refused;
         self.room_data = previous.room_data.clone();
+        chat::carry(previous, self);
         let old = previous.profile.automation.borrow();
         let mut state = self.profile.automation.borrow_mut();
         state.outbox.clear();
@@ -336,6 +342,7 @@ impl Session {
             self.event("sysProtocolDisabled", Some("MXP"));
         }
         self.sent_at = None;
+        self.leaving = Default::default();
         self.output.clear();
         self.mark_remote_echo(false);
         self.sync_diagnostics();
@@ -546,6 +553,7 @@ impl Session {
     pub fn input(&mut self, line: &str) -> mlua::Result<()> {
         if self.remote_echo || auth::credential_command(line) {
             // Don't route potential passwords through aliases, command history or Lua globals.
+            self.leaving.sent(line, std::time::Instant::now());
             let encoding = self.profile.automation.borrow().wire.encoding;
             if let Some(bytes) = mud_core::encoding::encode(encoding, line) {
                 if self.inferred_password {
@@ -569,8 +577,27 @@ impl Session {
             return Ok(());
         }
         automation::submit(&self.lua, &self.profile.automation, line)?;
+        // What an alias made of the line counts, not the line.
+        self.player_sent();
         self.drain();
         Ok(())
+    }
+
+    /// Call after a line, key, button or link of the player: what it sends tells whether they are leaving.
+    pub fn player_sent(&mut self) {
+        let now = std::time::Instant::now();
+        for packet in &self.profile.automation.borrow().outbox {
+            match packet {
+                Outgoing::Command(sent) => self.leaving.sent(sent, now),
+                Outgoing::EncodedCommand(sent) => self.leaving.sent(&String::from_utf8_lossy(sent), now),
+                _ => (),
+            }
+        }
+    }
+
+    /// Whether the player has just told the game that they are leaving, so a closed connection is no accident.
+    pub fn leaving(&self) -> bool {
+        self.leaving.at(std::time::Instant::now())
     }
 
     /// Lets `interrupt` stop this session's Lua. Call before scripts load.
@@ -586,6 +613,11 @@ impl Session {
         let stopped = state.interrupt.take();
         state.paused |= stopped;
         stopped
+    }
+
+    /// A loop calls this before it waits. A timer can have run since `take_stop`.
+    pub fn at_rest(&self) {
+        self.profile.automation.borrow().interrupt.rest();
     }
 
     /// Runs due server wraps, script timers, queued output and the map autosave.
@@ -1060,6 +1092,10 @@ impl Session {
                         self.output.extend_from_slice(env!("CARGO_PKG_VERSION").as_bytes());
                         self.output.extend_from_slice(b"\"}\xff\xf0");
                         self.output.extend_from_slice(b"\xff\xfa\xc9Core.Supports.Set [\"Char 1\",\"Char.Skills 1\",\"Char.Items 1\",\"Room 1\"]\xff\xf0");
+                        chat::connection_began(self);
+                        if chat::ask(self) {
+                            self.output.extend_from_slice(chat::SUPPORTS);
+                        }
                     }
                     self.event(
                         if on {
@@ -1093,6 +1129,7 @@ impl Session {
                             .push("GMCP decoder: invalid message".into());
                     } else if !self.remote_echo {
                         self.room_data.observe_gmcp(&data);
+                        chat::observe(self, &data);
                     }
                 }
                 Event::SubnegotiationTooLong(option) => {

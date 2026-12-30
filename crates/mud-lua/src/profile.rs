@@ -433,24 +433,35 @@ fn install_event_handlers(lua: &Lua, automation: &SharedAutomation) -> mlua::Res
         .trim_end()
         .strip_suffix("end")
         .ok_or_else(|| mlua::Error::runtime("unterminated event block"))?;
-    let remove: Function = lua
+    let (remove, events): (Function, Function) = lua
         .load(format!(
             r#"
         local getinfo, packageOwner = ...
         local debug = {{getinfo = getinfo}}
         do{source}
-        local kill, pairs = killAnonymousEventHandler, pairs
+        local kill, pairs, type = killAnonymousEventHandler, pairs, type
         return function(packageName)
           for id, info in pairs(handlerIdsToHandlers) do
             if info.owner == packageName then kill(id) end
           end
+        end, function()
+          local events, n = {{}}, 0
+          for _, info in pairs(handlerIdsToHandlers) do
+            if type(info.event) == "string" then
+              n = n + 1
+              events[n] = info.event
+            end
+          end
+          return events
         end
         end
     "#
         ))
         .set_name("@Other.lua")
         .call((getinfo, owner))?;
-    automation.borrow_mut().remove_handlers = Some(lua.create_registry_value(remove)?);
+    let mut state = automation.borrow_mut();
+    state.remove_handlers = Some(lua.create_registry_value(remove)?);
+    state.list_events = Some(lua.create_registry_value(events)?);
     Ok(())
 }
 

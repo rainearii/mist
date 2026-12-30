@@ -94,6 +94,5 @@
 :root[data-theme=light] #pref-search::placeholder {color:var(--muted)}
 :root[data-theme=light] #menubar #transport.plain {background:#ffedd3;color:#763504;border-color:#a75812}
 :root[data-theme=light] #console :is(#link-menu,#link-menu button,#latest) {background:var(--panel);color:var(--ink)}
-:root[data-theme=light] #panels .panel-bar {background:#e5edf2;color:var(--ink)}
-:root[data-theme=light] #panels .panel-bar :is(select,button) {background:#fff;color:var(--ink);border-color:var(--line)}
+:root[data-theme=light] :is(#widgets,#panels) {--bar:#e5edf2;--bar-ink:var(--ink);--bar-line:var(--line);--bar-field:#fff;--bar-on:#fff}
 :root[data-theme=light] #panels .userwindow > .commandline {color:#dce7e9}

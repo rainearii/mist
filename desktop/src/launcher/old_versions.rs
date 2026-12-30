@@ -112,8 +112,17 @@ fn in_use(files: &[PathBuf]) -> bool {
         .any(|file| fs::OpenOptions::new().write(true).open(file).is_err())
 }
 
+/// Closing the file is not enough: a program that another thread starts at that moment has a copy of it.
+struct Lock(fs::File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// The starter holds this lock while it selects a release.
-fn lock(folder: &Folder) -> Result<fs::File> {
+fn lock(folder: &Folder) -> Result<Lock> {
     let lock = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -124,7 +133,7 @@ fn lock(folder: &Folder) -> Result<fs::File> {
         fs::TryLockError::WouldBlock => BUSY,
         fs::TryLockError::Error(_) => FAILED,
     })?;
-    Ok(lock)
+    Ok(Lock(lock))
 }
 
 /// Releases that a game still uses stay, and so does everything that cannot be removed now.
@@ -303,6 +312,16 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_of_the_lock_does_not_keep_it() {
+        let (_tmp, folder) = setup();
+        let held = lock(&folder).unwrap();
+        let _copy = held.0.try_clone().unwrap();
+        assert!(lock(&folder).is_err());
+        drop(held);
+        assert!(lock(&folder).is_ok());
+    }
+
+    #[test]
     fn newer_and_unknown_folders_stay() {
         let (tmp, mut folder) = setup();
         let versions = tmp.path().join("versions");
@@ -329,7 +348,8 @@ mod tests {
         assert_eq!(run(&folder, Action::Remove).unwrap_err(), BUSY);
         assert_eq!(run(&folder, Action::Start).unwrap(), view(true, 3, 30));
         assert_eq!(left(&tmp).len(), 7);
-        drop(lock);
+        // Closing is not enough while another test starts a program, which holds a copy for a moment.
+        lock.unlock().unwrap();
         run(&folder, Action::Remove).unwrap();
         assert_eq!(left(&tmp), ["4", "5", "6", "7"]);
     }

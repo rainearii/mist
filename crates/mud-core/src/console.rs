@@ -43,6 +43,9 @@ pub struct Background {
     pub mode: i32,
 }
 
+/// Every console starts with this font. No page has it, so the browser shows its own fixed-width font.
+pub const DEFAULT_FONT: &str = "Bitstream Vera Sans Mono";
+
 pub struct Console {
     pub background: Option<Background>,
     pub scrolling_enabled: bool,
@@ -81,7 +84,7 @@ impl Console {
         let (fg, bg) = (Color::LIGHT_GRAY, Color::BLACK);
         Console {
             buffer,
-            font_family: "Bitstream Vera Sans Mono".into(),
+            font_family: DEFAULT_FONT.into(),
             font_size: 14,
             background: None,
             scrolling_enabled: true,

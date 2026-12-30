@@ -24,7 +24,7 @@ names the Mudlet file it comes from in its header.
 | Pathfinding (`TMap::initGraph`, `findPath`, `gotoRoom`, `TAstar.h`) | `mud-core/src/map/path.rs` | Costs checked against an exhaustive search on a random grid and on real maps. |
 | 157 mapper functions of `TLuaInterpreterMapper.cpp` (list: `mud_lua::mapper::function_names()`) | `mud-lua/src/mapper.rs` | Covers all 30 mapper names in the UI package test list. See [map audit and PNG export](docs/export.md). |
 | Console text, window state, borders and fonts (`TConsoleModel`, `TLuaInterpreterUI`), 124 Lua functions | `mud-core/src/console.rs`, `mud-lua/src/console.rs` | See "Console text" below. |
-| Commands and GMCP (`Host::send`, `TLuaInterpreter`, `TLuaInterpreterNetworking`), 3 Lua functions | `mud-lua/src/automation.rs` | See "Outgoing commands and GMCP" below. |
+| Commands and GMCP (`Host::send`, `TLuaInterpreter`, `TLuaInterpreterNetworking`), 3 Lua functions | `mud-lua/src/automation.rs` | See "Outgoing commands, GMCP, ATCP and MSDP" below. |
 | Triggers, aliases, timers, events (`TTrigger`, `TAlias`, `TTimer`, their `*Unit` classes, `TEvent`), 75 names in the automation function list | `mud-core/src/automation.rs`, `mud-lua/src/automation.rs` | Own design, not a translation. See "Triggers, aliases, timers, events" below. |
 | Profile, packages, settings and connection information (`TLuaInterpreter`, `TLuaInterpreterNetworking`, `Host`, `MudletMedia`) | `mud-lua/src/profile.rs`, `config.rs`, `automation.rs` | See "Profile and settings" below. |
 | Mudlet Lua library | `mud-lua/vendor/mudlet-lua/lua` | Import of `src/mudlet-lua/lua` at `e78d575`, unchanged except for the lines named in "Lua library and Geyser" below, which also lists the parts loaded. |
@@ -212,7 +212,7 @@ Differences from Mudlet:
   copies the address, not when the game confirms it. As in Mudlet, a link
   with one command gets `selected=true` or `selected=false` added to it; a
   menu entry or a web address does not.
-- An OSC 8 link never becomes a Lua link (`getLinks`, `setLink` do not see it).
+- An OSC 8 link never becomes a Lua link (`setLink` does not see it).
 - A link counts as visited once a command was chosen or its address opened
   or copied, reported by the view with the `linkclick` bridge command.
 - Hints are kept for the latest 256 links. An older link falls back to plain
@@ -239,20 +239,16 @@ Differences from Mudlet:
 
 ## Buffer ingest and trigger snapshots
 
-For bursts containing ESC and 16 or more line feeds, a scoped worker decodes complete
-UTF-8 rows up to 8 KiB ahead of the session. The queue holds eight rows.
-The session checks parser alignment, SGR state, palette, encoding, MXP
-and server wrapping before accepting each result. On mismatch it resumes
-ordinary parsing at the first uncommitted byte. Links, prompt markers,
-MXP and incomplete sequences stay on the session thread. Lua runs there
-in wire order and sees the original text and colour snapshot even when
-an earlier trigger edits the visible row.
+The session thread parses all game text. Lua runs there in wire order and
+sees the original text and colour snapshot even when an earlier trigger
+edits the visible row.
 
 Stored rows get process-wide IDs. Trimming keeps surviving IDs and the
-first segment keeps the ID on rewrap. Format vectors use copy-on-write.
-Adjacent identical formats up to 4,096 UTF-16 cells share storage, including
-mixed ANSI runs. Unlike Mudlet's uniform representation, unique rows still
-store a cell per UTF-16 unit.
+first segment keeps the ID on rewrap. A row stores its formats as runs of
+equal cells, and shares them with the row before it when both look the
+same. Reading single cells expands the runs to one cell per UTF-16 unit.
+Rows above the newest 400 give those cells up again. Snapshots share a
+row's formats until something edits it.
 
 ## Lua mapper API and view differences
 
@@ -265,8 +261,9 @@ store a cell per UTF-16 unit.
 - [Map information overlays](docs/mapinfo.md) support built-in and Lua
   labels. The Full overlay includes live area bounds on all three axes.
 - [Secondary views](docs/views.md) support independent 2D centring and
-  zoom. The sidebar displays up to eight read-only views and an optional
-  perspective panel covering up to five floors. Movement stays on the 2D map.
+  zoom. Up to eight read-only views float over the game or dock in the
+  sidebar, which also has an optional perspective panel covering up to five
+  floors. Movement stays on the 2D map.
   Environment kits persist in map user data and appear as terrain symbols
   in the perspective panel.
 
@@ -278,9 +275,10 @@ built-in visibility settings and room edits.
 
 - `createMapLabel` estimates text dimensions using Unicode cell widths
   and 96 dpi. It stores text and font metadata without a rendered pixmap.
-  Temporary labels stay out of exported maps. Both canvases display up to
-  64 nearby labels on the current floor. Text labels use a sans-serif font
-  with up to 256 characters and 12 drawn lines. Both kinds respect layer order.
+  Temporary labels stay out of exported maps. The main map displays up to
+  64 nearby labels on the current floor, a zoomed-out view up to 128. Text
+  labels use a sans-serif font with up to 256 characters and 12 drawn lines.
+  Both kinds respect layer order.
 - `createMapImageLabel` accepts static PNGs. Relative paths resolve under
   the profile directory. The source bytes survive binary and JSON saves.
   The zoom argument must be positive. The renderer scales the original
@@ -520,6 +518,9 @@ Commands use the encoding selected at dispatch. The host adds line endings
 and escapes IAC. GMCP, ATCP, channel 102 and MSDP frames already include
 Telnet framing and escaping.
 
+With the chat panel on and no script handling chat, M\*st follows its `Core.Supports.Set` with
+`Core.Supports.Add ["Comm 1","Comm.Channel 1","comm.channel 1"]`. Mudlet does not ask for chat.
+
 - `showSentText` controls echo requests in script, always and never modes.
   Remote echo and prompt handling are left to the host.
 - The host supplies `connected`, `gmcp_enabled` and `ascii_profile` (all
@@ -581,7 +582,8 @@ Hunspell dictionary and a persistent per-profile word list.
 
 See [profile queries and saved commands](docs/preferences.md) for character
 names, profile descriptions, automation counts and optional history files.
-The main graphical command line and interactive Unix terminal support saved history.
+The main graphical command line and interactive Unix and Windows terminals
+support saved history.
 
 `mud_lua::profile::Profile::new(name, home)` sets the map's profile name and
 home directory. Call `profile.register(&lua)` once on a fresh Lua state.
@@ -683,8 +685,9 @@ require user interaction to transfer text or open a browser tab.
 [Profile settings](docs/preferences.md) cover launcher icons and JSON
 snapshots. `saveProfile` exports permanent automation, config and main console display settings.
 
-Desktop [profile events and the Linux file chooser](docs/preferences.md)
-work through process pipes and a local GTK helper. The launcher asks
+Desktop [profile events](docs/preferences.md) work through process pipes.
+The [file chooser](docs/preferences.md#select-a-local-file-or-folder-from-lua)
+uses a local GTK helper on Linux and the system dialog on Windows. The launcher asks
 before opening another saved profile. [Application styles](docs/app-style.md)
 apply to game views with a restricted set of selectors and properties.
 
@@ -872,11 +875,15 @@ The Rust process owns the connection and must run on the browser machine.
 Without arguments, [the desktop launcher](desktop/README.md) offers saved
 connections in a local window. Game sessions run in separate processes
 without access to launcher commands. The Tauri 2 game window starts a separate Rust client and opens its private
-console in WebKitGTK on Linux. It blocks other origins and all new windows
+console in WebKitGTK on Linux and WebView2 on Windows. It blocks other origins and all new windows
 except the [separate windows](docs/user-windows.md#move-a-window-out-of-the-game) that the player moves out.
 Closing the desktop window stops the child. There is also a
 [browser version](docs/browser.md), a Windows installer and an
 [Android app](mobile/android/README.md).
+
+[Profile tabs](desktop/README.md#profile-tabs) hold several live profiles in
+one window. A tab can move to another window and keeps its game, console and
+unsent text. `desktop/tabs_smoke.py` checks this on Linux.
 
 - The console loads at most 200 rows at a time, 65,536 UTF-16 units and
   4,096 styled spans, including the unfinished prompt. After 80 rows, very
@@ -977,6 +984,8 @@ Closing the desktop window stops the child. There is also a
   batches of commands. User windows sharing an edge can switch
   between tabs and split views. See [Geyser user windows](docs/user-windows.md)
   for in-console docks, resizing and profile-local layout persistence.
+- The [chat panel](docs/chat-panel.md) is M\*st's own (`mud-client::chat`). It is a user window named
+  `mist-chat`, so scripts see it as one of theirs. It closes while a script handles a chat event of the game.
 - In Mudlet a floating user window is always a desktop window, and a script opens
   one with `openUserWindow(name, loadLayout, autoDock, "floating")`. Here
   "floating" means above the game text, inside the game's window. Only the player
@@ -1032,10 +1041,12 @@ directly using `connect`, `receive`, `input`, `tick`, `take_output`,
   input keeps the operating system's echo settings. The CLI prints plain text
   and main-console echoes. Styling, links and
   edits to earlier lines stay in the model.
-- Optional `--reconnect` retries after 1, 2 and 4 seconds. Windows and
+- Optional `--reconnect` retries three times, 5 seconds apart (scripted
+  retries without it: after 1, 2 and 4 seconds). Windows and
   interactive terminals then go on for about 15 minutes. The limit resets
   after five seconds online or a typed `/reconnect`. Only established connections can trigger a retry.
-  A window does not retry a clean close within two seconds of the player's line.
+  A window does not retry a clean close within a minute of a quit command, if
+  that was the player's last line.
   TCP dial failures consume the budget. Verification and authentication
   errors stop immediately. The host disables new SSH host key acceptance
   after the first connection. Input lines received offline are discarded.
@@ -1212,7 +1223,9 @@ for key dispatch, package import and persistence.
   Motion reports pause during password entry.
 - Native widget argument checks and messages cover the constructor and
   layout subset. The CLI provides a 1024 by 768 virtual canvas.
-  `calcFontSize` estimates monospace metrics at 96 dpi. Adjustable containers
+  `calcFontSize` estimates monospace metrics at 96 dpi. For a mini console in the
+  default font, `calcFontSize(name, true)` returns the exact width the page
+  measured, so `autoWrap` fills it. Adjustable containers
   use untranslated keys. The model tracks parent changes, sibling stacking,
   singleton mapper geometry and command line actions via `dispatch_command_line`.
   User windows notify scripts of their initial font and size, defer hidden
@@ -1233,15 +1246,12 @@ error whose value is the plain string, as Mudlet's `lua_error` does (a small
 Lua wrapper calls `error(text, 0)`, because an error raised from Rust reaches
 `pcall` as userdata, not as a string).
 
-## Next
+## Open checks
 
-### Tabbed desktop profiles
+These features are built in. No test or note records a check of these cases:
 
-The [profile tabs](desktop/README.md#profile-tabs) support live
-profiles in one window, reordering and moving a console between windows.
-The native GTK test in `desktop/tabs_smoke.py` checks draft and socket
-isolation across a detach and return.
-
-- Verify native WebView2 focus, mixed-DPI moves and cross-window drag on Windows.
-- Test Shift-drag detach and cancellation on Windows with multiple monitors.
-- Check background output, offline and script alert indicators with a Windows screen reader.
+- [Profile tabs](desktop/README.md#profile-tabs) on Windows: dragging a tab to
+  another window, holding Shift to drag a tab out or cancelling that (also with
+  several monitors), and moving a window between monitors with different scaling.
+- The unread, offline and script alert marks on tabs with a Windows screen
+  reader.

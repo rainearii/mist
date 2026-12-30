@@ -105,6 +105,12 @@ mod tests {
                         let unchanged = state().header(header::IF_NONE_MATCH, tag).send().await?;
                         assert_eq!(unchanged.status(), 304);
                         assert_eq!(unchanged.headers()["x-scripts-busy"], busy.headers()["x-scripts-busy"]);
+                        // A page that rests hears of it as soon.
+                        let began = std::time::Instant::now();
+                        let tag = busy.headers()[header::ETAG].clone();
+                        let resting = state().header(header::IF_NONE_MATCH, tag).header("x-rest", "");
+                        assert!(resting.send().await?.headers().contains_key("x-scripts-busy"));
+                        assert!(began.elapsed() < Duration::from_secs(1));
                         let text = busy.headers()["x-scripts-busy"].to_str().unwrap();
                         let running: serde_json::Value = serde_json::from_str(text).unwrap();
                         assert_eq!((&running["kind"], &running["name"]), (&"trigger".into(), &name.into()));

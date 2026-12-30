@@ -92,6 +92,13 @@ Earlier results are plain text without clickable links or commands. Other views 
 scroll position don't move. A page holds up to 200 rows or 65,536 UTF-16 units. An
 oversized row shows its tail. When the buffer fills, new output can push out older rows.
 
+## Jump to the newest line
+
+Click the middle mouse button on the main console, a mini console or any other panel that
+scrolls to go to its end. To use Ctrl, Shift or Alt with it, or to turn it off, change
+**Scroll to the newest line** under **Options → Preferences → Shortcuts**. Maps, text fields and
+script labels that use the middle button keep it.
+
 ## Bookmark lines in output review
 
 Open **Log → Review output**. To open it with a key from the command line, set **Output

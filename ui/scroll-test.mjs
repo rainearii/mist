@@ -44,6 +44,7 @@ try {
       setLabelClickCallback("cover",function() end)
     end)
     tempExactMatchTrigger("Linked",function() echoLink("Go east","send('east')","Walk") echo("\\n") end)
+    tempExactMatchTrigger("Again",function() scrollTo("chat",1) end)
     tempExactMatchTrigger("Resume",function() scrollTo("chat") end)
   `);
   let socket, diagnostics="", received="";
@@ -69,6 +70,21 @@ try {
   assert.match(await log.textContent(),/\d\d:\d\d:\d\d\.\d{3} Main-3!$/);
   assert.match(await mini.textContent(),/\d\d:\d\d:\d\d\.\d{3} Mini-2!$/);
   assert.equal(await log.evaluate(node=>getComputedStyle(node).scrollbarWidth),"none");
+  // Middle click brings the newest rows of the console under the pointer, also those not sent yet, and no others.
+  await mini.click({button:"middle"});
+  await page.waitForFunction(()=>document.querySelector("[data-name=chat]").textContent.includes("Mini-450!"));
+  const gap = node => node.evaluate(node=>node.scrollHeight-node.scrollTop-node.clientHeight);
+  assert.ok(await gap(mini)<=3);
+  assert.match(await log.textContent(),/ Main-3!$/);
+  await mini.hover();
+  await page.mouse.wheel(0,-200);
+  await page.waitForFunction(()=>{const n=document.querySelector("[data-name=chat]"); return n.scrollHeight-n.scrollTop-n.clientHeight>100;});
+  await mini.click({button:"middle",modifiers:["Control"]});
+  assert.ok(await gap(mini)>100,"another click than the chosen one scrolled");
+  await mini.click({button:"middle"});
+  assert.ok(await gap(mini)<=3);
+  socket.write("Again\r\n");
+  await page.waitForFunction(()=>document.querySelector("[data-name=chat]").textContent.match(/Mini-2!$/));
   socket.write("Resume\r\n");
   await page.waitForFunction(()=>document.querySelector("[data-name=chat]").textContent.includes("Mini-450!"));
   assert.ok(!(await log.textContent()).includes("Resume"));
@@ -145,6 +161,51 @@ try {
   await page.mouse.wheel(0,60);
   await pause(200);
   assert.ok(await tail.isVisible());
+  // Middle click works over both parts of the log.
+  await log.click({button:"middle",position:{x:600,y:60}});
+  await tail.waitFor({state:"hidden"});
+  assert.ok((await view()).below<=5);
+  await log.hover();
+  await page.mouse.wheel(0,-600);
+  await tail.waitFor();
+  await tail.click({button:"middle"});
+  await tail.waitFor({state:"hidden"});
+  assert.ok((await view()).below<=5);
+  // The click is chosen with the shortcuts. A dialog scrolls too, and its text fields keep the button.
+  const pick=async run=>{
+    await page.evaluate(()=>document.querySelector("#display-open").click());
+    await page.locator("#display").waitFor();
+    await page.locator("#pref-shortcuts").click();
+    await run(page.locator("#display [name=scrollClick]"));
+    await page.evaluate(()=>document.querySelector("#display-form").requestSubmit());
+    await page.locator("#display").waitFor({state:"hidden"});
+  };
+  await pick(async choice=>{
+    assert.equal(await choice.inputValue(),"middle");
+    await choice.selectOption("ctrlMiddle");
+    await page.locator("#settings-shortcuts h2").click({button:"middle"});
+    assert.ok(await page.evaluate(()=>{
+      for (let n=document.querySelector("#settings-shortcuts h2"); n; n=n.parentElement) if (n.scrollTop>50) return true;
+      return false;
+    }),"the settings page stayed at its top");
+  });
+  await log.hover();
+  await page.mouse.wheel(0,-600);
+  await tail.waitFor();
+  await log.click({button:"middle",position:{x:600,y:60}});
+  await pause(200);
+  assert.ok(await tail.isVisible());
+  await log.click({button:"middle",position:{x:600,y:60},modifiers:["Control"]});
+  await tail.waitFor({state:"hidden"});
+  assert.ok((await page.locator("#shortcut-list").textContent()).includes("Ctrl+Middle click"));
+  await pick(async choice=>{
+    assert.equal(await choice.inputValue(),"ctrlMiddle");
+    await page.locator("#reset-menu-keys").click();
+    assert.equal(await choice.inputValue(),"middle");
+  });
+  await log.hover();
+  await page.mouse.wheel(0,-600);
+  await tail.waitFor();
   // The wheel works over the pane too.
   const from=(await view()).top;
   await tail.hover();
@@ -274,6 +335,16 @@ try {
   await page.waitForFunction(()=>document.querySelector("#log").textContent.includes("Cover"));
   await page.locator("[data-name=cover]").waitFor();
   await page.locator("#embedded-map").waitFor();
+  // A label that scripts can click keeps the button for them.
+  await log.evaluate(node=>node.scrollTop=0);
+  await page.locator("#latest").waitFor();
+  // The pane with the newest output lies over it here, so send the event itself.
+  const press=selector=>page.locator(selector).dispatchEvent("mousedown",{button:1,bubbles:true,cancelable:true});
+  await press("[data-name=cover]");
+  await pause(200);
+  assert.ok(await page.locator("#latest").isVisible());
+  await press("#log");
+  await page.locator("#latest").waitFor({state:"hidden"});
   await log.evaluate(node=>node.scrollTop=0);
   await page.locator("#latest").waitFor();
   await page.locator("#latest").click();

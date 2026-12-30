@@ -141,6 +141,7 @@ pub struct Automation {
     package_sources: HashMap<String, String>,
     temporary_owners: [HashMap<ItemId, String>; 6],
     pub(crate) remove_handlers: Option<RegistryKey>,
+    pub(crate) list_events: Option<RegistryKey>,
     held_modifiers: i32,
     pub timers: Timers,
     running_timers: Vec<ItemId>,
@@ -315,6 +316,7 @@ impl Automation {
             package_sources: HashMap::new(),
             temporary_owners: Default::default(),
             remove_handlers: None,
+            list_events: None,
             held_modifiers: 0,
             handlers: HashMap::new(),
             outbox: Vec::new(),
@@ -2447,6 +2449,28 @@ pub fn own_event(name: &str) -> bool {
         .iter()
         .any(|prefix| name.starts_with(prefix))
         || ["*", "mapOpenEvent", "channel102Message", "onConnect"].contains(&name)
+}
+
+/// The events that scripts handle now, by any of the ways to register for one.
+pub fn handled_events(lua: &Lua, shared: &SharedAutomation) -> Vec<String> {
+    let state = shared.borrow();
+    let mut events: Vec<String> = state.handlers.keys().cloned().collect();
+    let live = |ids: &Vec<ItemId>| ids.iter().any(|&id| state.named_scripts.is_live(id));
+    events.extend(
+        state
+            .script_events
+            .iter()
+            .filter(|(_, ids)| live(ids))
+            .map(|(event, _)| event.clone()),
+    );
+    let list = state
+        .list_events
+        .as_ref()
+        .and_then(|key| lua.registry_value::<Function>(key).ok());
+    drop(state);
+    let anonymous = list.and_then(|list| list.call::<Vec<mlua::LuaString>>(()).ok());
+    events.extend(anonymous.into_iter().flatten().map(|name| name.to_string_lossy()));
+    events
 }
 
 /// Mudlet: `Host::raiseEvent()`: calls the handlers of the event, then those

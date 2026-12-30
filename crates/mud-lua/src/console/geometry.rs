@@ -8,6 +8,23 @@ pub struct Device {
     pub coarse: bool,
     pub hover: bool,
     pub ratio: f64,
+    /// Width of a character of the default console font at 1, 2, … points, in
+    /// pixels. Zero when the page did not say.
+    #[serde(default)]
+    pub advance: [f32; 24],
+}
+
+impl Device {
+    /// Each width must be possible for its size, or wrapping would go wrong.
+    pub fn valid(&self) -> bool {
+        let sizes = (1_u8..).map(|points| f32::from(points) * 96.0 / 72.0);
+        (0.05..=64.0).contains(&self.ratio)
+            && self
+                .advance
+                .iter()
+                .zip(sizes)
+                .all(|(&width, em)| width == 0.0 || (0.25 * em..=2.0 * em + 1.0).contains(&width))
+    }
 }
 
 impl Default for Device {
@@ -16,6 +33,7 @@ impl Default for Device {
             coarse: false,
             hover: true,
             ratio: 1.0,
+            advance: [0.0; 24],
         }
     }
 }
@@ -39,11 +57,28 @@ fn classes((width, height): (i32, i32)) -> [&'static str; 3] {
 impl Windows {
     /// Returns whether the host should emit sysMainWindowClassChanged after resize.
     pub fn update_viewport(&mut self, size: (i32, i32), device: Device) -> bool {
-        let changed = self.main_window_size.map(classes) != Some(classes(size)) || device != self.device;
+        // Scripts ask for a character's width when they need it, so a new one is no event.
+        let before = Device {
+            advance: device.advance,
+            ..self.device
+        };
+        let changed = self.main_window_size.map(classes) != Some(classes(size)) || device != before;
         self.main_window_size = Some(size);
         self.layout_frames();
         self.device = device;
         changed
+    }
+
+    pub fn device(&self) -> &Device {
+        &self.device
+    }
+
+    /// The width of a character in a console, as the page measured it.
+    pub(super) fn measured_advance(&self, name: &str) -> Option<f64> {
+        let console = self.console(name).filter(|_| !is_main(name))?;
+        let at = usize::try_from(console.font_size).ok()?.checked_sub(1)?;
+        let width = f64::from(*self.device.advance.get(at)?);
+        (width > 0.0 && console.font_family == mud_core::console::DEFAULT_FONT).then_some(width)
     }
 
     pub fn adaptive_layout(&self) -> bool {

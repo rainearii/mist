@@ -13,6 +13,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         Mutex,
     },
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
 
@@ -118,6 +119,28 @@ pub fn start(app: AppHandle, cmd: Command, name: String, asks: bool) -> Result<(
     tabs.count.fetch_add(1, Ordering::SeqCst);
     desk.processes.insert(id, child);
     Ok(())
+}
+
+/// Closes every tab as its own close button does, so that scripts end and profiles are saved.
+/// Waits until the clients are gone. False if one is still there after `limit`.
+pub(super) fn close_all(app: &AppHandle, limit: Duration) -> bool {
+    let tabs = app.state::<Tabs>();
+    let end = Instant::now() + limit;
+    loop {
+        {
+            let mut desk = tabs.inner.lock().unwrap();
+            for id in desk.processes.keys().cloned().collect::<Vec<_>>() {
+                desk.close(app, &id);
+            }
+        }
+        if tabs.count.load(Ordering::SeqCst) == 0 {
+            return true;
+        }
+        if Instant::now() > end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// A console page is ready to hear about its window.

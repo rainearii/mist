@@ -1,13 +1,18 @@
 //! Launcher-only portable maintenance. The running program's path anchors
 //! discovery. Never look up a program on PATH or accept a path from the page.
-use super::{Launcher, Result};
+use super::{tabs::Tabs, Launcher, Result};
 use serde::{Deserialize, Serialize};
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     io::Read,
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Command, Stdio},
+    sync::{atomic::Ordering, Mutex},
+    time::Duration,
 };
+use tauri::{AppHandle, Manager};
 
 pub(super) const INVALID: &str = "Could not verify the portable folder. Start the launcher using mist.";
 const FAILED: &str = "Maintenance failed. Check the update configuration and connection, then try again.";
@@ -176,6 +181,89 @@ impl Folder {
     }
 }
 
+/// How long open games may take to end before a restart. A client that does not answer is stopped sooner.
+const CLOSE_TIME: Duration = Duration::from_secs(20);
+
+/// The starter to run once this process has let go of its files.
+#[derive(Default)]
+pub(super) struct Restart(Mutex<Option<Folder>>);
+
+impl Restart {
+    /// Starts the selected release. Call it last: the new launcher must find `launcher.lock` free.
+    pub(super) fn run(&self) -> std::io::Result<()> {
+        let Some(folder) = self.0.lock().unwrap().take() else {
+            return Ok(());
+        };
+        let mut cmd = crate::background_command(&folder.tool);
+        cmd.current_dir(&folder.root)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // The new starter decides about its own debug console.
+        cmd.env_remove("MUD_DEBUG_CONSOLE_ACTIVE");
+        #[cfg(windows)]
+        keep_streams();
+        restore(&mut cmd, |name| env::var_os(name));
+        cmd.spawn().map(drop)
+    }
+}
+
+/// Windows passes inheritable handles on even when the child gets other streams. The old starter would then wait
+/// for the new launcher, and its debug console would stay open.
+#[cfg(windows)]
+fn keep_streams() {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+    for stream in [
+        std::io::stdin().as_raw_handle(),
+        std::io::stdout().as_raw_handle(),
+        std::io::stderr().as_raw_handle(),
+    ] {
+        // SAFETY: The handles belong to this process. Windows refuses a missing one.
+        unsafe { SetHandleInformation(stream, HANDLE_FLAG_INHERIT, 0) };
+    }
+}
+
+/// The starter kept the player's own folders under other names. It has to find them in their place again, or
+/// the next launcher would take the portable folder for the player's home.
+fn restore(cmd: &mut Command, var: impl Fn(&str) -> Option<OsString>) {
+    if cfg!(windows) {
+        return;
+    }
+    for (name, kept) in [
+        ("HOME", "MIST_USER_HOME"),
+        ("XDG_DATA_HOME", "MIST_USER_DATA"),
+        ("XDG_CONFIG_HOME", "MIST_USER_CONFIG"),
+    ] {
+        match var(kept) {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+}
+
+/// Closes M*st and starts the selected release. With games open in tabs it does nothing and returns their
+/// number, unless `close` says that they may end. Games in their own windows stay open.
+#[tauri::command]
+pub async fn restart(app: AppHandle, close: bool) -> Result<usize> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let folder = folder(&app.state::<Launcher>()).ok_or(INVALID)?;
+        folder.selection().ok_or(INVALID)?;
+        let open = app.state::<Tabs>().count.load(Ordering::SeqCst);
+        if open > 0 && !close {
+            return Ok(open);
+        }
+        if !super::tabs::close_all(&app, CLOSE_TIME) {
+            return Err("A game did not close. Close it and try again.".into());
+        }
+        *app.state::<Restart>().0.lock().unwrap() = Some(folder);
+        app.exit(0);
+        Ok(0)
+    })
+    .await
+    .map_err(|_| FAILED)?
+}
+
 /// The portable folder of the running program, or None outside portable mode.
 pub fn root(state: &Launcher) -> Option<PathBuf> {
     folder(state).map(|folder| folder.root)
@@ -247,6 +335,29 @@ mod tests {
             std::os::unix::fs::symlink(&exe, tool).unwrap();
             assert!(Folder::locate(&exe, &data).is_none());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_restart_gives_the_starter_the_players_own_folders() {
+        let mut cmd = Command::new("mist");
+        restore(&mut cmd, |name| match name {
+            "MIST_USER_HOME" => Some("/home/robin".into()),
+            "MIST_USER_DATA" => Some("/data".into()),
+            _ => None,
+        });
+        let set: Vec<_> = cmd
+            .get_envs()
+            .map(|(k, v)| (k.to_str().unwrap(), v.map(|v| v.to_str().unwrap())))
+            .collect();
+        assert_eq!(
+            set,
+            [
+                ("HOME", Some("/home/robin")),
+                ("XDG_CONFIG_HOME", None),
+                ("XDG_DATA_HOME", Some("/data"))
+            ]
+        );
     }
 
     #[test]

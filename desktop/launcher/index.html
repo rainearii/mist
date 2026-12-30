@@ -36,8 +36,9 @@
 <summary>Updates <span id="release"></span></summary>
 <p id="selection"></p>
 <p id="feed"></p>
-<p id="restart" hidden>Restart with mist to use the selected release. Open games stay on their running versions.</p>
+<p id="restart" hidden>Restart M*st to use the selected release. Games in their own windows stay open on their running versions.</p>
 <div id="update-actions">
+<button id="restart-now" hidden></button>
 <button id="check-update" disabled>Check for updates</button>
 <button id="install-update" disabled>Apply update</button>
 <button id="rollback" hidden>Roll back</button>
@@ -46,6 +47,10 @@
 <div id="confirm-rollback" hidden>
 <p>Restore the previous release? M*st then skips the one you leave and waits for a newer update. Profiles stay unchanged.</p>
 <div><button id="cancel-rollback">Cancel</button><button id="restore">Restore</button></div>
+</div>
+<div id="confirm-restart" hidden>
+<p id="restart-games"></p>
+<div><button id="cancel-restart">Cancel</button><button id="close-restart">Close and restart</button></div>
 </div>
 <div id="old-versions" hidden>
 <p id="old-size"></p>

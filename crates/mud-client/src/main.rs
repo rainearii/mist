@@ -14,6 +14,7 @@ mod browser;
 mod capture;
 #[cfg(not(target_os = "emscripten"))]
 mod certificates;
+mod chat_panel;
 mod damaged;
 mod destinations;
 mod discord;
@@ -934,7 +935,6 @@ async fn drive(
     ),
 ) -> Result<End> {
     let mut deadline: Option<Instant> = None;
-    let mut typed: Option<Instant> = None;
     // A burst takes few rounds of this loop, each of about two milliseconds.
     let mut buffer = vec![0u8; 64 * 1024];
     // A new connection always starts idle, even if the map survived reconnect.
@@ -1092,6 +1092,7 @@ async fn drive(
             }
             wait = wait.min(remaining);
         }
+        session.at_rest();
         tokio::select! {
             Some(job) = mcp.recv() => mcp.handle(session, job),
             Some(completion) = scripts.recv() => scripts.deliver(session,completion)?,
@@ -1182,6 +1183,8 @@ async fn drive(
                         if let Some(item) = windows.widgets.dockable_mut(&name) {
                             item.visible = true;
                         }
+                        drop(windows);
+                        chat_panel::moved(session, &name);
                     }
                 }
                 Some(Command::OwnWindow { profile, name, view, place, keep }) => {
@@ -1207,6 +1210,7 @@ async fn drive(
                         if let Err(error)=mud_lua::geyser::adjust_user_window(&session.lua,&session.profile.windows,&name,&dock,position,size) {
                             eprintln!("Lua user window: {}",error.to_string().escape_default());
                         }
+                        chat_panel::moved(session,&name);
                     }
                 }
                 Some(Command::ViewCamera{profile,generation,view,action}) => {
@@ -1301,12 +1305,7 @@ async fn drive(
                     if let Input::Web(ui) = &*input { request.answer(ui,session,reply); }
                 }
                 Some(Command::Page{revision,to})=>screen::page(session,revision,to),
-                Some(Command::Latest{revision})=>{
-                    let mut windows=session.profile.windows.borrow_mut();
-                    if revision==windows.main.scroll_revision && windows.main.scroll_row.is_some(){
-                        windows.main.scroll_to(None);
-                    }
-                }
+                Some(Command::Latest{revision,name})=>screen::latest(session,revision,name.as_deref()),
                 Some(Command::Send{text,..}) if !matches!(input,Input::Web(_)) && offers::typed(session,&text) => {}
                 Some(Command::Send{text,secret,entry}) => {
                     walk.cancel();
@@ -1315,7 +1314,6 @@ async fn drive(
                     if matches!(input,Input::Terminal(_)) || secret==session.remote_echo {
                         if entry && !secret && !session.remote_echo && !mud_client::auth::credential_command(&text) { screen::submitted(session,"main"); preferences::record(session,&text); }
                         session.input(&text)?;
-                        typed = Some(Instant::now());
                         if !secret { session.profile.windows.borrow_mut().main.buffer.link_hint_input(); }
                     } else {
                         eprintln!("Input mode changed. Discarded stale command.");
@@ -1346,6 +1344,7 @@ async fn drive(
                         if let Err(error) = action.run(session) {
                             eprintln!("Lua link: {}",error.to_string().escape_default());
                         }
+                        session.player_sent();
                     }
                 }
                 Some(Command::ShareText{revision,text})=>crate::sharing::import(session,revision,text),
@@ -1360,11 +1359,13 @@ async fn drive(
                         Ok(false)=>{},
                         Err(e)=>session.profile.automation.borrow_mut().errors.push(e.to_string()),
                     }
+                    session.player_sent();
                 }
                 Some(Command::Button{..})=>{},
                 Some(Command::Activate{id}) => {
                     let active = !session.remote_echo && session.profile.automation.borrow().connected && !session.profile.automation.borrow().paused;
                     if active && mud_lua::automation::commands::activate(&session.lua,&session.profile.automation,id) { walk.cancel(); }
+                    session.player_sent();
                 }
                 Some(Command::Key{id,code,modifiers,reply}) => {
                     if !session.remote_echo && session.profile.automation.borrow().connected {
@@ -1376,14 +1377,17 @@ async fn drive(
                             Ok((false, _)) => {}
                             Err(error) => eprintln!("Lua key: {}",error.to_string().escape_default()),
                         }
+                        session.player_sent();
                     }
                 }
                 Some(Command::Click{name,x,y,event}) => {
-                    if event.kind.activates() { walk.cancel(); }
+                    let activates = event.kind.activates();
+                    if activates { walk.cancel(); }
                     if !session.remote_echo {
                         if let Err(error)=screen::pointer(session,&mut drag,&name,x,y,event) {
                             eprintln!("Lua click: {}",error.to_string().escape_default());
                         }
+                        if activates { session.player_sent(); }
                     }
                 }
                 Some(Command::MousePosition{x,y}) => screen::mouse_position(session,x,y),
@@ -1408,7 +1412,7 @@ async fn drive(
     }
     Ok(if deadline.is_some() {
         End::Input
-    } else if typed.is_some_and(|at| at.elapsed() < LEAVING) {
+    } else if session.leaving() {
         End::Left
     } else {
         End::Closed
@@ -1475,13 +1479,10 @@ enum End {
     Reconnect,
     Input,
     Closed,
-    /// Closed right after a line from the player, such as `quit`.
+    /// Closed after a command of the player to leave, such as `quit`.
     Left,
     Dropped(io::Error),
 }
-
-/// How soon a game that closes after a line from the player was told to.
-const LEAVING: Duration = Duration::from_secs(2);
 
 /// Any trouble on an open connection ends that connection, never the client.
 fn lost(error: io::Error) -> End {
@@ -1646,6 +1647,8 @@ fn prepare_session(
     }
     if options.web {
         protocols::register(&session, &options.home)?;
+        // Before the display preferences, which switch it.
+        chat_panel::register(&session, &options.home)?;
         if let Err(e) = palette::register(&session, &options.home) {
             eprintln!("Ignoring unavailable action palette settings: {e}");
         }
@@ -2098,7 +2101,7 @@ async fn run_live(
         input: None,
         art: Some(art),
         used: 0,
-        delays: [1, 2, 4],
+        delays: attempts::first_waits(options.reconnect),
         later: attempts::LATER,
     };
     if cancelled {

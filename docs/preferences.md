@@ -160,6 +160,8 @@ the same.
   Timestamps and the scrollbar follow the main console's Lua settings.
 - **Appearance** changes the default text and background colors, including scrollback.
   Game and script colors take priority. Reset both to restore the original defaults.
+- **Appearance → Chat panel** says when the [chat panel](chat-panel.md) shows, and sets its
+  colors. Until you choose some it uses those of the console.
 - **Appearance → ANSI colors** replaces the sixteen standard colors in the main console,
   for text and backgrounds. Each swatch shows text on the selected background. Exact
   matches of the original RGB color from scripts or truecolor sequences change too. Other
@@ -783,7 +785,8 @@ For each action you can choose:
   browser, screen reader, search and menus.
 - **Unassigned** to remove its key.
 
-Resolve duplicate choices before saving. **Restore default bindings** resets the draft.
+Resolve duplicate choices before saving. **Restore default bindings** resets the draft,
+including the click for **Scroll to the newest line**.
 Apply changes for this session or save them for the profile.
 
 **Find an action** keeps Ctrl+K and **Emergency stop** keeps Ctrl+Alt+S, which works even

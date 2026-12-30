@@ -61,6 +61,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Maps](docs/map-tools.md) and [exploring areas](docs/atlas.md)
 - [Aliases, triggers, timers and keys](docs/automation-editor.md)
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
+- [The chat panel](docs/chat-panel.md)
 - [Recordings and replay](docs/replay.md)
 - [Connection manager: SSH keys, tabs and saved passwords](desktop/README.md)
 - [The portable folder and updates](docs/portable.md)

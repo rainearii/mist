@@ -435,10 +435,14 @@ pub fn snapshot_with_links(
                 item["rowStart"] = json!(end.saturating_sub(rows.len()));
                 item["rows"] = json!(rows);
                 item["scrollRevision"] = json!(console.scroll_revision);
+                item["pinned"] = json!(console.scroll_row.is_some());
                 item["scrollBar"] = json!(console.scroll_bar);
                 item["scrolling"] = json!(console.scrolling_enabled);
                 item["font"] = json!(console.font_size);
                 item["family"] = json!(console.font_family);
+            }
+            if name == mud_client::chat::WINDOW {
+                item["chat"] = crate::chat_panel::snapshot(session);
             }
         }
         items.push(item);
@@ -455,7 +459,13 @@ pub fn snapshot_with_links(
     let mut hidden = Vec::new();
     if active {
         for (name, item) in &windows.widgets.items {
-            if item.kind == "userwindow" && !item.visible && name.len() <= 512 && item.size.0 > 0 && item.size.1 > 0 {
+            if item.kind == "userwindow"
+                && !item.visible
+                && name.len() <= 512
+                && item.size.0 > 0
+                && item.size.1 > 0
+                && !crate::chat_panel::unlisted(session, name)
+            {
                 hidden.push((name.as_str(), clip(&item.title, 256)));
                 if hidden.len() == MAX_WIDGETS {
                     break;

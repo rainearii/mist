@@ -136,9 +136,14 @@ impl Interrupt {
 
     /// The session's loop is running again. True if a stop was asked for.
     pub fn take(&self) -> bool {
+        self.rest();
+        self.0.raised.swap(false, Ordering::AcqRel)
+    }
+
+    /// The session has nothing to do and waits. Scripts do not keep it busy.
+    pub fn rest(&self) {
         self.0.busy.store(0, Ordering::Relaxed);
         self.publish(None);
-        self.0.raised.swap(false, Ordering::AcqRel)
     }
 
     pub(crate) fn millis(&self) -> u64 {
@@ -391,5 +396,17 @@ mod tests {
         assert!(interrupt.busy_for() >= GRACE);
         interrupt.leave();
         assert_eq!(interrupt.busy_for(), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_session_that_waits_is_not_busy_and_keeps_a_stop() {
+        let interrupt = Interrupt::default();
+        interrupt.0.busy.store(1, Ordering::Relaxed);
+        interrupt.publish(Some(Running::default()));
+        interrupt.raise();
+        interrupt.rest();
+        assert_eq!(interrupt.busy_for(), Duration::ZERO);
+        assert!(interrupt.running().is_none());
+        assert!(interrupt.take(), "the stop was not handled yet");
     }
 }

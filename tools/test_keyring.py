@@ -16,7 +16,7 @@ import time
 
 PASSWORD = "m4de-up-w\u00f6rd"
 LOCKED = "The system keyring is locked."
-MODES = ("open", "granted", "refused", "silent", "absent")
+MODES = ("open", "granted", "refused", "silent", "absent", "keeps")
 
 
 def keyring(mode, *seeds):
@@ -33,7 +33,7 @@ def keyring(mode, *seeds):
     login, asking, session = f"{root}/collection/login", f"{root}/prompt/1", f"{root}/session/1"
     none = dbus.ObjectPath("/")
     bus = dbus.SessionBus()
-    items, state = {}, {"locked": mode != "open", "made": 0}
+    items, state = {}, {"locked": mode not in ("open", "keeps"), "made": 0}
 
     class Known(dbus.service.Object):
         @dbus.service.method(properties, in_signature="s", out_signature="a{sv}")
@@ -52,12 +52,15 @@ def keyring(mode, *seeds):
         def __init__(self, path, attributes, label, value):
             super().__init__(bus, path)
             self.path, self.attributes, self.label, self.value = path, attributes, label, value
+            self.modified = state["made"]
 
         def known(self):
-            return {**common(self.label), "Attributes": dbus.Dictionary(self.attributes, signature="ss")}
+            return {**common(self.label), "Modified": dbus.UInt64(self.modified), "Attributes": dbus.Dictionary(self.attributes, signature="ss")}
 
         @dbus.service.method(secret + "Item", out_signature="o")
         def Delete(self):
+            if mode == "keeps":
+                raise dbus.DBusException("no", name="org.freedesktop.DBus.Error.Failed")
             self.remove_from_connection()
             del items[self.path]
             return none
@@ -272,6 +275,7 @@ def inside(client, unit, launcher, mode):
         "silent": [(unit, "saved_login::store::tests::a_silent_keyring_is_given_up")],
         "absent": [(unit, "saved_login::store::tests::no_keyring_is_said"),
                    (launcher, "launcher::sign_in::tests::a_computer_without_a_keyring_still_changes_profiles")],
+        "keeps": [(unit, "saved_login::store::tests::a_login_the_keyring_keeps_is_not_used")],
         "granted": [],
     }[mode]
     service = None

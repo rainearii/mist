@@ -640,6 +640,13 @@
 The tide is coming in.
 HP 100/100   SP 80/100</pre>
               </fieldset>
+              <fieldset data-keywords="chat channel channels tell tells window panel colour colors"><legend>Chat panel</legend>
+                <label>Show the chat panel<select name="chatPanel"><option value="auto">Unless a script handles chat</option><option value="always">Always</option><option value="off">Off</option></select></label>
+                <p>It opens with the first chat line of games that send chat separately. The lines also stay in the console.</p>
+                <label>Text<input type="color" name="chatForeground"></label>
+                <label>Background<input type="color" name="chatBackground"></label>
+                <button type="button" id="reset-chat-colors">Reset colors</button>
+              </fieldset>
               <fieldset data-keywords="ansi palette contrast colour colors swatches"><legend>ANSI colors</legend>
                 <p>Change matching text and background colors in the main console. This includes exact RGB matches from scripts. The preview uses your default background.</p>
                 <div id="ansi-colors"></div>
@@ -756,10 +763,12 @@ HP 100/100   SP 80/100</pre>
             </section>
             <section id="settings-shortcuts" hidden>
               <h2>Shortcuts</h2>
-              <fieldset data-keywords="hotkeys keyboard bindings"><legend>Menu shortcuts</legend>
+              <fieldset data-keywords="hotkeys keyboard bindings mouse wheel button bottom"><legend>Menu shortcuts</legend>
                 <label><input type="checkbox" name="shortcuts"> Enable menu shortcuts</label>
                 <label><input type="checkbox" name="f3Search"> F3 and Shift+F3 find next and previous console matches</label>
                 <p>Find an action and Emergency stop have fixed keys. Emergency stop stays available when shortcuts are off. Bindings in Toolbox → Keys take priority.</p>
+                <label>Scroll to the newest line<select name="scrollClick"><option value="middle">Middle click</option><option value="ctrlMiddle">Ctrl+Middle click</option><option value="shiftMiddle">Shift+Middle click</option><option value="altMiddle">Alt+Middle click</option><option value="off">Off</option></select></label>
+                <p>The click works on the panel under the pointer. Maps and script labels that use the button keep it.</p>
                 <button type="button" id="reset-menu-keys">Restore default bindings</button>
                 <p id="key-conflicts" role="status"></p>
                 <dl id="pref-keys"></dl>

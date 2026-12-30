@@ -14,6 +14,7 @@ Guards broken on purpose, one at a time, and the check that failed.
   removes the version it runs from, or cleans up before the new one has opened: an_update_that_has_not_opened_yet_removes_nothing_by_itself
   removes newer numbers, names like 01, or folders with other files: newer_and_unknown_folders_stay
   takes another lock than the starter: nothing_is_removed_while_the_starter_selects_a_release
+  leaves the lock to a program started meanwhile: a_copy_of_the_lock_does_not_keep_it
   ignores the setting: the_setting_stops_the_start_but_not_the_button
   offers an incomplete version, or none, after a rollback: after_a_rollback_the_next_earlier_release_is_offered
 - launcher.js clears an update's answer, never asks at the start, does not read the state again after it, loses
@@ -40,3 +41,11 @@ A login that could not follow its profile, 29-DEC-2026.
 ui/launcher-signin-test.mjs: the list not reloaded after that error (launcher.js, change)
 Not covered: a game login that fails while the proxy login still has to follow (launcher.rs, update_profile, .and);
     a temporary Android key store fault that must keep the login (Logins.java)
+
+Restart into an update, and the middle click, 29-DEC-2026
+- launcher.js closes open games without asking, or installs again before a restart: ui/launcher-updates-test.mjs
+- updates.rs leaves the portable folder as HOME for the new starter: update_smoke.py, "the portable folder became the home"
+- ui/app.ts ignores Ctrl, Shift and Alt, or forgets the pane with the newest output; ui/widgets.ts does not ask for
+  rows that a script scrolled away from: ui/scroll-test.mjs
+Restart on Windows: tools-wincheck/restart.sh (kept outside this repository) updates 171 to 172 to 173, with a game in a tab and without.
+Not covered by a test: a restart while the file monitor console is open.
