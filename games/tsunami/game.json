@@ -1,0 +1,9 @@
+{
+  "name": "Tsunami",
+  "host": "tsunami.thebigwave.net",
+  "port": 8023,
+  "tls": true,
+  "website": "https://thebigwave.net",
+  "about": "A long-running fantasy MUD: pick a class and subclass, explore islands and realms, and adventure with a friendly community. You STILL can't keep a good wave down!",
+  "language": "English"
+}
