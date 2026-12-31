@@ -31,6 +31,12 @@ tempExactMatchTrigger("Check package",function() send("package-working",false) e
     for i in range(109):
         z.writestr("scripts/%d.lua"%i,b"-- sample")
 `,archive,process.env.MIST_LARGE_PACKAGE==="compact"?"9700":"121300"]);
+// Mudlet's list as another game saved it today, so that this test asks nobody.
+const today = Math.floor(Date.now()/1000);
+fs.writeFileSync(path.join(home,"explore-packages.json"),JSON.stringify({next:today+80000,etag:"",packages:[
+  {file:"AchaeaBeckon.mpackage",version:"0.2.3",author:"Someone",title:"Beckon helper"},
+  ...Array.from({length:101},(_,i)=>({file:`Filler ${i}.mpackage`,version:"1",author:"",title:""})),
+  {file:"Brand New.zip",version:"3",author:"<b>Anna</b>",title:"Shiny <i>things</i>"}]}));
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
 const server = net.createServer();
 let socket, child, connections = 0;
@@ -60,6 +66,8 @@ try {
     page.setDefaultTimeout(large?180000:7000);
     const errors = [];
     page.on("pageerror",error=>errors.push(error));
+    const lists = [];
+    page.on("request",r=>{ const url = new URL(r.url()); if (url.pathname==="/package-catalogue") lists.push(url.search); });
     await page.goto(diagnostic.match(/Console: (\S+)/)[1]);
     const line = page.locator("#line:enabled");
     const panel = page.locator("#package-manager[open]");
@@ -97,10 +105,22 @@ try {
     if (first) {
       await line.press("Alt+o");
       await panel.waitFor();
+      // Only opening Explore may ask Mudlet's list. Opening the manager reads the one that was saved.
+      assert.deepEqual(lists,[""]);
       await page.click("#pm-explore");
       await page.waitForFunction(()=>document.querySelectorAll("#pm-results button").length>100);
+      await until(()=>lists.length===2,"Explore did not ask for the list");
+      assert.deepEqual(lists,["","?check=true"]);
+      // A package that is not in M*st's own list says so before it is downloaded. Its words are only text.
+      await page.fill("#pm-search","shiny");
+      assert.equal(await page.locator("#pm-results button").innerText(),"Brand New\nNot tested with M*st · Shiny <i>things</i>");
+      assert.equal(await page.textContent("#pm-author"),"<b>Anna</b>");
+      assert.match(await page.textContent("#pm-info"),/Not tested with M\*st\..*no checksum/);
+      assert.equal(await page.locator("#pm-info code").count(),0);
+      await readable("untested");
       await page.fill("#pm-search","AchaeaBeckon");
       assert.equal(await page.locator("#pm-results button").count(),1);
+      assert.match(await page.textContent("#pm-info"),/verify its checksum/);
       if (process.env.MIST_CHECK_CATALOGUE === "1") {
         const review = page.waitForResponse(r=>r.url().endsWith("/packages"),{timeout:100000});
         await page.click("#pm-preview");

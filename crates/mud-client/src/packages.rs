@@ -223,10 +223,38 @@ fn mount(lua: &Lua) -> mlua::Result<Table> {
         })?,
     )?;
     // Packages use source and line metadata to locate bundled files and
-    // format errors. Never return function handles, locals or upvalues.
+    // format errors. Never return the functions of a call level, locals or upvalues.
     debug.set(
         "getinfo",
-        lua.create_function(|lua, (level, options): (i32, Option<String>)| {
+        lua.create_function(|lua, (subject, options): (mlua::Value, Option<String>)| {
+            // A function describes itself. Its caller has it already, so "f" may return it.
+            if let mlua::Value::Function(function) = subject {
+                let (info, about) = (lua.create_table()?, function.info());
+                let flags = options.as_deref().unwrap_or("flnSu");
+                if flags.contains('S') {
+                    info.set("what", about.what)?;
+                    info.set("source", about.source.as_deref().unwrap_or("?"))?;
+                    info.set("short_src", about.short_src.as_deref().unwrap_or("?"))?;
+                    info.set("linedefined", about.line_defined.map_or(-1, |v| v as i64))?;
+                    info.set("lastlinedefined", about.last_line_defined.map_or(-1, |v| v as i64))?;
+                }
+                if flags.contains('l') {
+                    info.set("currentline", -1)?;
+                }
+                if flags.contains('n') {
+                    info.set("namewhat", "")?;
+                }
+                if flags.contains('u') {
+                    info.set("nups", about.num_upvalues)?;
+                }
+                if flags.contains('f') {
+                    info.set("func", function)?;
+                }
+                return Ok(Some(info));
+            }
+            let level = lua
+                .coerce_integer(subject)?
+                .ok_or_else(|| mlua::Error::runtime("bad argument #1 to 'getinfo' (function or level expected)"))?;
             if level < 0 {
                 return Ok(None);
             }
@@ -1215,6 +1243,24 @@ mod tests {
             assert(not debug.getregistry and not debug.getlocal and not debug.getupvalue)
             assert(debug.getinfo(1, "Sf").func == nil and not debug.getinfo(9999))
             assert(debug.getinfo(1, "l").currentline > 0 and debug.getinfo(1, "l").source == nil)
+            local two = 2
+            local function given()
+                return two
+            end
+            local about = debug.getinfo(given)
+            assert(about.func == given and about.nups == 1 and about.currentline == -1)
+            assert(about.what == "Lua" and about.lastlinedefined == about.linedefined + 2)
+            assert(about.source == debug.getinfo(1, "S").source and about.short_src == debug.getinfo(1, "S").short_src)
+            assert(about.name == nil and about.namewhat == "")
+            assert(debug.getinfo(given, "S").func == nil and debug.getinfo(given, "l").source == nil)
+            local native = debug.getinfo(print, "S")
+            assert(native.what == "C" and native.linedefined == -1)
+            assert(debug.getinfo("1", "l").currentline > 0)
+            for _, wrong in ipairs({{}, "x", true}) do
+                local fine, why = pcall(debug.getinfo, wrong)
+                assert(not fine and tostring(why):find("function or level expected"))
+            end
+            assert(not pcall(debug.getinfo))
             local ok, err = pcall(require, 'private')
             assert(not ok and err:find("not found"))
             package.loaded["Charts.other"] = 123

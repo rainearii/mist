@@ -63,7 +63,7 @@ import org.json.JSONException;
  */
 public final class MainActivity extends Activity {
     private static final int CHOOSE_KEY = 1, CHOOSE_WORLD = 2, KEY_LIMIT = 64 * 1024;
-    private static final long FRESH = 10 * 60 * 1000;
+    private static final long FRESH = MuIndex.FRESH;
     private static final String[] TRANSPORTS = {Game.TLS, Game.TELNET, Game.SSH};
     private static final String[] TRANSPORT_NAMES = {"Encrypted (TLS)", "Telnet, not encrypted", "SSH"};
     private static final String EVERY = "All languages";

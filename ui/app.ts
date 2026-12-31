@@ -177,6 +177,7 @@ interface State {
   windowSize?:[number,number] | null;
   gameLink?: [number, {host: string; port: number; tls: boolean}] | null;
   packageOffer?: PackageOffer.Offer | null;
+  texts?: Notepad.Text[];
   mapOffer?: MapOffer.Offer | null; mapDownload?: string | null;
   transcript: {revision:number; active:boolean; path:string|null; html:boolean; timestamps:boolean; error:string|null};
   recording?: {revision:number; active:boolean; path:string|null; bytes:number; error:string|null} | null;
@@ -1181,6 +1182,7 @@ linkMenu.setAttribute("role", "menu");
 linkMenu.hidden = true;
 document.body.append(linkMenu);
 let menuOwner: HTMLElement | undefined;
+let menuRoom = {width: 0, height: 0};
 let menuOffline = false; // Only copies text, so it needs no connection.
 
 function closeLinkMenu(restoreFocus = false) {
@@ -1229,6 +1231,7 @@ function openActionMenu(owner: HTMLElement, title: string, actions: string[], ch
   if (linkMenu.parentElement !== host) host.append(linkMenu);
   linkMenu.hidden = false;
   linkMenu.scrollTop = 0;
+  menuRoom = {width: innerWidth, height: innerHeight};
   const box = at ? new DOMRect(at.clientX, at.clientY) : owner.getBoundingClientRect();
   const below = box.bottom + 4;
   const above = box.top - linkMenu.offsetHeight - 4;
@@ -1444,7 +1447,12 @@ for (const event of ["pointerdown", "focusin"] as const) {
 OwnWindow.onWindow("blur", () => setTimeout(() => {
   if (!linkMenu.ownerDocument.hasFocus()) closeLinkMenu();
 }));
-OwnWindow.onWindow("resize", () => closeLinkMenu());
+// A phone's keyboard folds away when the menu takes the focus. The window only gets
+// taller then, so the menu is still in its place.
+OwnWindow.onWindow("resize", () => {
+  const {innerWidth, innerHeight} = OwnWindow.home(linkMenu);
+  if (innerWidth !== menuRoom.width || innerHeight < menuRoom.height) closeLinkMenu();
+});
 // Its window may be closing, so take the menu home first.
 OwnWindow.onChange(() => {
   if (linkMenu.ownerDocument === document && !(menuOwner && menuOwner.ownerDocument !== document)) return;
@@ -3424,6 +3432,22 @@ function drawPlayer(ctx: CanvasRenderingContext2D, x: number, y: number, unit: n
   ctx.stroke();
 }
 // Drag something by a handle, or by any part of it that is not a button.
+interface Window { MistAndroid?: {saveFile(name: string, type: string, base64: string): void} }
+/** Gives the player a file. The Android app has no downloads of its own, so it asks where the file goes. */
+function saveFile(name: string, data: Blob) {
+  const android = window.MistAndroid;
+  if (android) {
+    const reader = new FileReader();
+    reader.onload = () => android.saveFile(name, data.type, String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(data);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(data);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
 function dragBy(handle: HTMLElement, begin: () => (dx: number, dy: number) => void) {
   handle.addEventListener("pointerdown", event => {
     const button = (event.target as Element).closest("button");
@@ -4791,6 +4815,7 @@ function update(s: State) {
   renderSharing(s);
   offerGame(s);
   PackageOffer.update(s.packageOffer);
+  Notepad.update(s.texts);
   MapOffer.update(s.mapOffer,s.mapDownload);
   SafeStart.update(!!s.safeStart);
   renderAttention(s);
@@ -5964,4 +5989,17 @@ function renderButtons(enabled:boolean) {
   }
   if (enabled) for (const id of expanded) expand.get(id)?.();
   focus?.focus({preventScroll:true});
+}
+
+// A blinking text cursor makes the browser draw all the time. As in the text fields of the system,
+// it stands still after a while without a key or a click.
+{
+  let still: number | undefined;
+  const blink = () => {
+    clearTimeout(still);
+    document.documentElement.classList.remove("caret-still");
+    still = window.setTimeout(() => document.documentElement.classList.add("caret-still"),10000);
+  };
+  for (const kind of ["keydown","pointerdown","focusin","input"]) addEventListener(kind,blink,{capture:true,passive:true});
+  blink();
 }

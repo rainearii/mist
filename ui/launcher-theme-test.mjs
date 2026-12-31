@@ -7,9 +7,12 @@ try {
   context.setDefaultTimeout(8000);
   // Stands for the file that the launcher and the games share.
   let shared, broken = false, late;
+  // The host calls when the file changed.
+  const changed = () => Promise.all(context.pages().map(page=>
+    page.evaluate(()=>window.dispatchEvent(new Event("mist-theme"))).catch(()=>{})));
   await context.exposeFunction("sharedTheme",(name,args)=>{
     if (broken) throw Error("no file");
-    if (name==="set_theme") shared=args.theme;
+    if (name==="set_theme") { shared=args.theme; void changed(); }
     shared ??= args.last;
     const answer=shared;
     if (name==="theme" && late) return late.then(()=>answer);
@@ -56,6 +59,7 @@ try {
   await check(strip,"light");
   // A game changes it.
   shared="dark";
+  await changed();
   await check(launch,"dark");
   await check(strip,"dark");
   assert.equal(await picker.inputValue(),"dark");
@@ -67,6 +71,7 @@ try {
   await picker.selectOption("light");
   await check(launch,"light");
   broken=false;
+  await changed();
   await check(launch,"dark");
   assert.equal(await picker.inputValue(),"dark");
   // An answer from before a choice does not undo it.
@@ -89,6 +94,7 @@ try {
   await strip.reload();
   await check(strip,"dark");
   broken=false;
+  await changed();
   await launch.setViewportSize({width:360,height:540});
   assert.ok(await picker.isVisible());
   assert.ok(await launch.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

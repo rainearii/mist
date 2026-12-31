@@ -78,6 +78,21 @@ the files offline without running scripts, use
 
 ## Community packages
 
+**Explore** in the Package Manager lists the packages in
+[Mudlet's public repository](https://github.com/Mudlet/mudlet-package-repository). M\*st asks GitHub for
+the current list when you open Explore, once a day at most. GitHub then sees your network address.
+Games opened from the connection manager share one saved list, `explore-packages.json`. Without a
+connection manager each profile has its own. If GitHub cannot be reached, you see the last saved list or the one that
+came with M\*st, and M\*st asks again after an hour at the earliest.
+
+M\*st knows the checksum of the packages it was tested with and refuses a download that differs.
+A package that is new or has changed since is marked "Not tested with M\*st". Mudlet's list has no
+checksums, so M\*st cannot tell whether such a download is what its author published. **Review**
+shows what is in a package before you install it. Sixteen packages that [did not start by themselves](catalogue-results.md)
+are left out until they have a new version.
+
+The browser version shows the list that came with it and cannot download packages from it yet.
+
 See the [catalogue test results](catalogue-results.md) for individual
 package and module startup checks and the [offline test procedure](catalogue.md)
 for their scope and limitations. The [optional copy tool](catalogue.md#optional-corrected-copies)

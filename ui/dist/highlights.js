@@ -352,11 +352,7 @@ var Highlights;
                 const text = JSON.stringify({ format: "mist-highlights-1", groups: draft.groups, rules: draft.rules });
                 readBundle(text);
                 if (download) {
-                    const link = document.createElement("a");
-                    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-                    link.download = "mist-highlights.json";
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                    saveFile("mist-highlights.json", new Blob([text], { type: "application/json" }));
                 }
                 else {
                     serial++;

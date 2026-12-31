@@ -357,6 +357,7 @@ pub fn publish_with_startup(
     snapshot["switchedOff"] = json!(state.held_items().iter().map(crate::stuck::json).collect::<Vec<_>>());
     snapshot["luaErrors"] = lua_errors(session);
     snapshot["luaSources"] = lua_sources(session);
+    snapshot["texts"] = crate::texts::snapshot(session);
     snapshot["encoding"] = json!(state.wire.encoding);
     snapshot["encodings"] = json!(mud_core::encoding::SERVER_ENCODINGS);
     let snapshot = snapshot.to_string();

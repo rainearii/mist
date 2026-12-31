@@ -5,7 +5,7 @@ use std::{fs, io, path::PathBuf, process::Command, time::SystemTime};
 use tauri::State;
 
 impl Launcher {
-    fn theme_file(&self) -> PathBuf {
+    pub(super) fn theme_file(&self) -> PathBuf {
         self.directory.join("theme")
     }
 

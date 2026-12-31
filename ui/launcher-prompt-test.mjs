@@ -7,6 +7,12 @@ try {
   page.setDefaultTimeout(12000);
   await page.addInitScript(() => {
     window.answers = [];
+    // The host calls while a question waits, and once more after its end.
+    let asked = false;
+    setInterval(() => {
+      if (window.pending || asked) window.dispatchEvent(new Event("mist-sessions"));
+      asked = !!window.pending;
+    },200);
     window.__TAURI_INTERNALS__ = {invoke: async (name,args) => {
       if (name === "profiles" || name === "encodings") return [];
       if (name === "sessions") return {Test:null};

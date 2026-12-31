@@ -273,6 +273,17 @@ try {
     assert.deepEqual(await page.locator("#find-language option").allTextContents(),["English","All languages","German"]);
     await page.selectOption("#find-language","English");
     await loaded();
+    // Nothing was asked twice, neither by a new window nor for a language seen before: each list, with its
+    // other pages, and one search by name for each of the three games listed with M*st.
+    const questions=asked.filter(text=>!text.startsWith("/api/games/"));
+    assert.deepEqual([...new Set(questions)].sort().map(text=>[text,questions.filter(other=>other===text).length]),
+      [["/api/games",4+3],["/api/gamesEnglish",2],["/api/gamesEnglish, German",1],["/api/gamesGerman",1],["/api/games~unknown",1]]);
+    // An hour later the lists are asked for again. MUIndex is out of reach then.
+    await page.evaluate(()=>{
+      const all=JSON.parse(localStorage.getItem("mist.muindex-answers"));
+      for(const answer of Object.values(all)) answer.at-=3600*1000;
+      localStorage.setItem("mist.muindex-answers",JSON.stringify(all));
+    });
     down=true;
     await open();
     await page.click("#find-games");
@@ -529,6 +540,7 @@ try {
     const stopped=page.waitForEvent("requestfailed",{predicate:request=>/language=German/.test(request.url())});
     await Promise.all([page.waitForRequest(/language=German/),page.selectOption("#find-language","German")]);
     refuse=2;
+    await page.evaluate(()=>localStorage.removeItem("mist.muindex-answers"));
     await page.selectOption("#find-language","English");
     await stopped;
     release();

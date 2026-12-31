@@ -45,6 +45,11 @@ final class Check {
             nested = "WRONG: " + error;
         }
         System.out.println("nested answer: " + nested);
+        MuIndex.keep("?language=English", "list", 1000);
+        MuIndex.keep("/game", "page", 1000);
+        boolean kept = "list".equals(MuIndex.kept("?language=English", 1000 + MuIndex.FRESH - 1)) && MuIndex.kept("?language=German", 1000) == null
+                && MuIndex.kept("/game", 1000) == null && MuIndex.kept("?language=English", 1000 + MuIndex.FRESH) == null;
+        System.out.println("lists kept for an hour: " + (kept ? "ok" : "WRONG"));
         System.out.println("done");
     }
 }

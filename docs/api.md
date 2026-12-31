@@ -25,6 +25,7 @@ differently, see [differences for scripts](script-conversion.md).
 | `mistChatAdd(line)` | [Adds a line to the chat panel](chat-panel.md#for-scripts) |
 | `mistVisionColors()` | [Colors for players who mix some up](color-vision.md#for-packages) |
 | `mistInsertText(text)` | [Puts text in the command line](automation-editor.md) from a key script |
+| `mistOpenText(title, text, save)`, `mistTextSaved(title, saved, words)` | [Opens a text for the player to edit](notepad.md#for-scripts) in the notepad |
 | `utf8.nfc(text)` | [Joins letters and accents](#text) |
 
 A package that should also run in Mudlet can check first:

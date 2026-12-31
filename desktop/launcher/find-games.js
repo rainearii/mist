@@ -210,8 +210,28 @@
       text += decoder.decode(value, {stream:true});
     }
   }
+  // Complete answers are kept for an hour, for every window, so that MUIndex is not asked again for the same.
+  const answersKey = "mist.muindex-answers", hour = 3600 * 1000;
+  function savedAnswers() {
+    try {
+      const now = Date.now();
+      return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(answersKey)) ?? {})
+        .filter(([, answer]) => answer.at <= now && now - answer.at < hour && Array.isArray(answer.games)));
+    } catch { return {}; }
+  }
+  function saveAnswer(question, games, facets) {
+    const facet = Array.isArray(facets) ? facets.filter(facet => facet?.key === "language") : [];
+    try { localStorage.setItem(answersKey, JSON.stringify({...savedAnswers(), [question]:{at:Date.now(), games, facets:facet}})); }
+    catch { /* Storage is optional. */ }
+  }
   // Adds the games to `all` page by page, so that those stay if a later question fails.
   async function askAll(wanted, all, cancel, {more = "", keep = () => true} = {}) {
+    const question = (wanted ?? "") + more, before = savedAnswers()[question], complete = [];
+    if (before) {
+      if (!more) addLanguages(before.facets);
+      all.push(...before.games.filter(proper).filter(keep));
+      return all;
+    }
     const lastWeek = Date.now() - 7 * 24 * 3600 * 1000;
     let offset = 0;
     // At most 10 pages: their list has 3 today.
@@ -219,10 +239,15 @@
       const answer = await ask("?limit=500&offset=" + offset + (wanted ? "&language=" + encodeURIComponent(wanted) : "") + more, cancel);
       if (!more) addLanguages(answer.facets);
       offset += answer.games.length;
-      all.push(...answer.games.slice(0, 500).filter(game => proper(game) && Date.parse(game.lastReachableAt) > lastWeek)
+      const games = answer.games.slice(0, 500).filter(game => proper(game) && Date.parse(game.lastReachableAt) > lastWeek)
         .map(game => ({id:game.id, slug:game.slug, name:game.name, players:Number.isInteger(game.playersNow) ? game.playersNow : null,
-          said:game.playersNowState === "declared", language:wanted === "~unknown" ? "" : wanted, codebase:game.codebase})).filter(keep));
-      if (!answer.games.length || offset >= answer.total) break;
+          said:game.playersNowState === "declared", language:wanted === "~unknown" ? "" : wanted, codebase:game.codebase}));
+      complete.push(...games);
+      all.push(...games.filter(keep));
+      if (!answer.games.length || offset >= answer.total) {
+        saveAnswer(question, complete, answer.facets);
+        break;
+      }
     }
     return all;
   }

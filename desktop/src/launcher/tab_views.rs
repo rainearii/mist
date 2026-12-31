@@ -297,7 +297,7 @@ fn in_front(window: &Window) -> bool {
     window.is_focused().unwrap_or(false)
 }
 
-/// Has the strip read the tabs now. While hidden it seldom does by itself.
+/// Has the strip read the tabs now.
 pub fn refresh_strip(app: &AppHandle, group: &str) {
     if let Some(strip) = app.get_webview(&format!("strip-{group}")) {
         let _ = strip.eval("window.dispatchEvent(new Event('mist-refresh'))");
@@ -604,8 +604,20 @@ pub fn activate(app: &AppHandle, group: &str, id: &str, together: &[String]) -> 
     // A view that was just shown may lie above the strip.
     arrange(&window).map_err(error)?;
     window.unminimize().map_err(error)?;
-    window.set_focus().map_err(error)?;
+    crate::raise(&window).map_err(error)?;
     selected.set_focus().map_err(error)
+}
+
+/// Brings the window forward even if the player is in another program.
+pub fn force(app: &AppHandle, group: &str) {
+    if let Ok(window) = host(app, group) {
+        let _ = window.set_focus();
+    }
+}
+
+/// Whether the player is in the window `group`.
+pub fn in_front_of(app: &AppHandle, group: &str) -> bool {
+    host(app, group).is_ok_and(|window| in_front(&window))
 }
 
 /// Tells the pages on screen how their window stands. `others` is whether there are more windows with tabs.

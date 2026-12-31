@@ -40,7 +40,7 @@ lack these guides.
 ## Packages
 
 After connecting, open Toolbox → Package Manager or press Alt+O.
-Choose Explore to browse the catalogue, or Install from file to select
+Choose Explore to browse Mudlet's packages, or Install from file to select
 a local .mpackage, .zip or Mudlet .xml file. Review it before confirming.
 Packages can run Lua with access to your files. Installing or removing
 a package reloads profile Lua while keeping the game connection open.

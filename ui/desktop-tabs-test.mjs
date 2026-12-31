@@ -10,6 +10,8 @@ try {
   await page.addInitScript(() => {
     window.calls = [];
     window.polls = 0;
+    // The host calls when it has news.
+    setInterval(() => window.dispatchEvent(new Event("mist-refresh")),200);
     window.model = {
       active:"a", tabs:[{id:"a",name:"Alpha",connected:true}, {id:"b",name:"<b>Beta</b>",connected:true}],
       windows:[{id:"dst",name:"Other"}]
@@ -137,6 +139,8 @@ try {
   assert.ok(done.length <= 5,JSON.stringify(done));
   assert.ok(Math.abs(Number(done.at(-3)[2]) - .4) < .001,done.at(-3)[2]);
   await upright.dblclick();
+  // A slow request from before can still be on the way.
+  await page.waitForFunction(()=>calls.some(c => c.action === "keepSizes"));
   assert.deepEqual((await sizes()).filter(([action]) => action !== "focusGame"),[["size","1.0","even"],["keepSizes","",""]]);
   await upright.focus();
   for (const [key,at] of [["ArrowLeft",.48],["ArrowRight",.52],["Home",.24],["End",.76],["Enter","even"]]) {

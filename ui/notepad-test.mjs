@@ -7,6 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
+import { status, words } from "./notepad-kit.mjs";
 
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
 // Shared, because closing the only page of a context also drops its last request.
@@ -30,11 +31,10 @@ try {
     await page.waitForSelector("#line:enabled");
     return page;
   };
-  const status = (page,text) => page.waitForFunction(text => document.getElementById("notepad-status").textContent.includes(text),text);
   const page = await visit();
   await page.click("#tools-menu summary");
   await page.click("#notepad-open");
-  await page.waitForSelector("#notepad-text:focus:not([readonly])");
+  await page.waitForSelector("#notepad-note:focus:not([aria-readonly=true])");
   assert.ok(!fs.existsSync(notes),"opening the notepad must not create a file");
   await page.keyboard.type("Key is under the mat");
   await status(page,"Saved");
@@ -49,15 +49,15 @@ try {
   assert.doesNotMatch(received,/mat/);
 
   const before = await page.locator("#notepad").boundingBox();
-  await page.mouse.move(before.x+60,before.y+15);
+  await page.mouse.move(before.x+260,before.y+15);
   await page.mouse.down();
-  await page.mouse.move(before.x-140,before.y+115,{steps:4});
+  await page.mouse.move(before.x+60,before.y+115,{steps:4});
   await page.mouse.up();
   const after = await page.locator("#notepad").boundingBox();
   assert.ok(Math.abs(after.x-before.x+200)<2 && Math.abs(after.y-before.y-100)<2,"drag the notepad by its heading");
 
   // Escape saves the last words without waiting for the pause.
-  await page.focus("#notepad-text");
+  await page.focus("#notepad-note");
   await page.keyboard.press("Control+End");
   await page.keyboard.type("\nTurn left");
   await page.keyboard.press("Escape");
@@ -65,18 +65,18 @@ try {
   assert.equal(fs.readFileSync(notes,"utf8"),"Key is under the mat\nTurn left");
   await page.waitForSelector("#line:focus");
   await page.keyboard.press("Alt+n");
-  await page.waitForSelector("#notepad-text:focus:not([readonly])");
-  assert.equal(await page.inputValue("#notepad-text"),"Key is under the mat\nTurn left");
+  await page.waitForSelector("#notepad-note:focus:not([aria-readonly=true])");
+  assert.equal(await words(page),"Key is under the mat\nTurn left");
 
   // A second window saves first. The first keeps its own text and says why.
   const other = await visit();
   await other.keyboard.press("Alt+n");
-  await other.waitForSelector("#notepad-text:focus:not([readonly])");
-  await other.fill("#notepad-text","Second window");
+  await other.waitForSelector("#notepad-note:focus:not([aria-readonly=true])");
+  await other.fill("#notepad-note","Second window");
   await status(other,"Saved");
-  await page.fill("#notepad-text","First window");
+  await page.fill("#notepad-note","First window");
   await status(page,"another window");
-  assert.equal(await page.inputValue("#notepad-text"),"First window");
+  assert.equal(await words(page),"First window");
   assert.equal(fs.readFileSync(notes,"utf8"),"Second window");
   page.once("dialog",dialog => dialog.dismiss());
   await page.click("#notepad-close");
@@ -84,10 +84,10 @@ try {
   assert.ok(await page.isVisible("#notepad"),"keep unsaved notes open");
 
   // Leaving sends the last words at once, in a request that outlives the page.
+  await other.fill("#notepad-note","Unsent words");
   const leaving = await other.evaluate(() => {
     const send = window.fetch, sent = [];
     window.fetch = (url,options) => { sent.push({url,keepalive:options.keepalive,text:JSON.parse(options.body).text}); return new Promise(() => {}); };
-    document.getElementById("notepad-text").value = "Unsent words";
     window.dispatchEvent(new Event("pagehide"));
     window.fetch = send;
     return sent;
@@ -95,7 +95,7 @@ try {
   assert.deepEqual(leaving,[{url:"/notepad",keepalive:true,text:"Unsent words"}]);
 
   // Closing the page right after typing still saves.
-  await other.fill("#notepad-text","Written at the last moment");
+  await other.fill("#notepad-note","Written at the last moment");
   await other.close({runBeforeUnload:true});
   for (let i=0; i<100 && fs.readFileSync(notes,"utf8")!=="Written at the last moment"; i++) await pause(30);
   assert.equal(fs.readFileSync(notes,"utf8"),"Written at the last moment");

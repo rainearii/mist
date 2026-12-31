@@ -1,5 +1,21 @@
 # Changes
 
+## 0.7.1 (December 2026)
+
+- [Notepad](docs/notepad.md) with tabs: keep several notes for a game, name, sort and search them,
+  and save or open them as Markdown files. Your note from before is the first tab. A deleted note can be brought back.
+- Notes are formatted while you write: headings, lists with boxes to tick, tables, bold, links and code. The Markdown
+  signs show only where your cursor is, and **Formatting** lists them.
+- Android: saving a file works, for notes, highlights and packages you make.
+- Packages can open a text in the notepad for you to edit, and get it back when you save.
+- M\*st uses much less of the processor while nothing happens in a game: about a third of 0.7.0 with the connection
+  manager open, about half in a single window.
+- A game that opens or ends while you work in another program no longer takes the keyboard away from it.
+- [Explore](docs/packages.md#community-packages) in the Package Manager shows Mudlet's current list of packages. M\*st
+  asks for it once a day at most, and only when you open Explore. New and changed packages are marked "Not tested with M\*st".
+- **Find games** keeps the lists from MUIndex for an hour, so player counts can be up to an hour old there.
+- Scripts have more access to debugging tools: `debug.getinfo` now works on functions, as in Mudlet.
+
 ## 0.7.0 (December 2026)
 
 - **Find games**, a tab beside **My games**: games whose owners [asked to be listed](games/README.md), with their

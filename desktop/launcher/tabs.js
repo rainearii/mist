@@ -1,8 +1,8 @@
 // The bar of game tabs at the top of a desktop window.
 //
 // The host owns the tabs: every action goes to its profile_tabs command, which
-// answers with the current state, and render() shows that. A poll every 0.4
-// seconds picks up changes made elsewhere. Only the list of recent
+// answers with the current state, and render() shows that. The host sends
+// mist-refresh when something else changed them. Only the list of recent
 // tabs lives here, so it is lost when a tab leaves this window.
 //
 // Order below: requests and prompts, shortcuts, unread and recent tabs, the tab
@@ -59,7 +59,7 @@ window.addEventListener("mist-focus-strip",() => {
   focusRequested = true;
   invoke();
 });
-// The host calls when the tabs changed: while the strip is hidden, its poll can be slow.
+// The host calls when the tabs changed.
 window.addEventListener("mist-refresh",() => invoke());
 let previousFocus;
 function showPrompt(message, action, id) {
@@ -633,4 +633,5 @@ window.addEventListener("resize", () => {
 });
 
 invoke();
-setInterval(() => invoke(), 400);
+// Only in case a call of the host got lost.
+setInterval(() => invoke(), 30000);

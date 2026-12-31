@@ -96,3 +96,5 @@ Review of these fixes, 30-DEC-2026, same test:
 Not covered by a test: the Android app opens the form of a game that is open (tried in the emulator).
 desktop/safe_start_smoke.py, 30-DEC-2026: five tabs reach Screen reader mode since it moved above Safe start; the normal start is refused and the check times out
 desktop/web_links_smoke.py, 30-DEC-2026: build 193 without the fix (the browser got the home folder of the portable pack). Windows: only the environment is tested, the browser itself was not opened by a test
+Focus on Windows, 31-DEC-2026, by hand with a script on a visible desktop: 0.7.0 comes in front of the player's program when a game opens at start, 2 of 2; with the fix 0 of 2. Not in the test suite: it needs the real desktop, left alone.
+The same script, 31-DEC-2026, build with the fix only: a game opens in front of a player who stayed in Mist, typing goes to its line, closing it returns to the start window (1 of 1, clicked by hand); it stays behind when they clicked another program just before it opened (1 of 1, by hand); nothing comes in front when a game ends while they are elsewhere (2 of 2). These three were not seen failing on 0.7.0.

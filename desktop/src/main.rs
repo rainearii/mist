@@ -332,6 +332,41 @@ fn starts_quietly(info: &windows_sys::Win32::System::Threading::STARTUPINFOW) ->
         .contains(&i32::from(info.wShowWindow))
 }
 
+/// Started with the wish to leave the keyboard alone, and the player has not come here since.
+#[cfg(windows)]
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
+fn still_quiet() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    if QUIET.load(Ordering::Acquire) {
+        let mut owner = 0;
+        // SAFETY: Plain queries. `owner` stays 0 without such a window.
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut owner) };
+        if owner == std::process::id() {
+            QUIET.store(false, Ordering::Release);
+        }
+    }
+    QUIET.load(Ordering::Acquire)
+}
+
+/// Gives a window the keyboard, but on Windows not while the player is in another program:
+/// `set_focus` of tao presses Alt to take it even then.
+fn raise(window: &tauri::Window) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        let window = window.clone();
+        window.clone().run_on_main_thread(move || {
+            if let (false, Ok(hwnd)) = (still_quiet(), window.hwnd()) {
+                // SAFETY: The window is alive, and this is its own thread.
+                unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(hwnd.0) };
+            }
+        })
+    }
+    #[cfg(not(windows))]
+    window.set_focus()
+}
+
 /// Shows a new window. On Windows it only gets the keyboard if the player has not gone on in another
 /// program: `set_focus` of tao presses Alt to take it even then.
 fn show_new(window: tauri::Window) -> tauri::Result<()> {
@@ -346,7 +381,11 @@ fn show_new(window: tauri::Window) -> tauri::Result<()> {
             let mut info = STARTUPINFOW::default();
             // SAFETY: Windows fills in a structure of its own.
             unsafe { GetStartupInfoW(&mut info) };
-            let quiet = FIRST.swap(false, Ordering::AcqRel) && starts_quietly(&info);
+            let quiet = starts_quietly(&info);
+            if FIRST.swap(false, Ordering::AcqRel) {
+                QUIET.store(quiet, Ordering::Release);
+            }
+            let quiet = quiet && still_quiet();
             let Ok(hwnd) = window.hwnd() else { return };
             if quiet {
                 // SAFETY: The window is alive, and this is its own thread.

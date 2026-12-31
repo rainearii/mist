@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -35,6 +36,32 @@ final class MuIndex {
     static final String SITE = "https://mu-index.com/", LICENCE = "https://creativecommons.org/licenses/by/4.0/";
     private static final String GAMES = SITE + "api/games", UNKNOWN = "~unknown";
     private static final int LONGEST = 5_000_000;
+    /** Lists are kept this long, in milliseconds, so that MUIndex is not asked again for the same. */
+    static final long FRESH = 60 * 60 * 1000;
+    private static final Map<String, Answer> ANSWERS = new ConcurrentHashMap<>();
+
+    private static final class Answer {
+        final String text;
+        final long at;
+
+        Answer(String text, long at) {
+            this.text = text;
+            this.at = at;
+        }
+    }
+
+    /** The answer to this question from the last hour, or null. */
+    static String kept(String path, long now) {
+        ANSWERS.values().removeIf(answer -> now - answer.at >= FRESH);
+        Answer answer = ANSWERS.get(path);
+        return answer == null ? null : answer.text;
+    }
+
+    /** Keeps lists only: a game's own page is asked for each time the player chooses it. */
+    static void keep(String path, String text, long now) {
+        if (path.startsWith("?"))
+            ANSWERS.put(path, new Answer(text, now));
+    }
     private static final Pattern OTHER_LETTERS = Pattern.compile("[^\\p{IsLatin}\\P{L}]");
 
     /** What a search for one language found. {@code failed} means that some or all are missing. */
@@ -260,6 +287,9 @@ final class MuIndex {
     }
 
     private JSONObject ask(String path) throws IOException, JSONException {
+        String kept = kept(path, SystemClock.elapsedRealtime());
+        if (kept != null)
+            return parsed(kept);
         for (boolean again = true;; again = false) {
             if (!wanted.getAsBoolean())
                 throw new IOException("The player went on");
@@ -270,8 +300,12 @@ final class MuIndex {
                 // Android's own text names the model of the phone.
                 connection.setRequestProperty("User-Agent", "Mist");
                 int status = connection.getResponseCode();
-                if (status == 200)
-                    return parsed(textOf(connection));
+                if (status == 200) {
+                    String text = textOf(connection);
+                    JSONObject answer = parsed(text);
+                    keep(path, text, SystemClock.elapsedRealtime());
+                    return answer;
+                }
                 if (status != 429 || !again)
                     throw new JSONException("MUIndex answered with error " + status);
             } catch (IOException error) {

@@ -230,6 +230,7 @@ beside the search; M\*st remembers it. Games that did not answer MUIndex for a w
 If a game says it has a TLS port, **Use TLS port** fills that in; nobody has tested that port.
 
 M\*st contacts mu-index.com when you open the tab, change the language, choose one of its games or select **Try again**.
+It keeps each list for an hour and does not ask for the same one again until then, so player counts can be up to an hour old.
 It may ask for up to three games listed with M\*st by name, for their player counts.
 MUIndex then sees your network address, the language of the list (at first that of your system) and which game you chose. M\*st sends no names, logins or saved games.
 

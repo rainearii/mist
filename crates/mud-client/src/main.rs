@@ -85,6 +85,7 @@ mod startup_idle;
 mod startup_script;
 mod storage;
 mod stuck;
+mod texts;
 mod theme;
 mod tour;
 mod user_environment;
@@ -1667,6 +1668,7 @@ fn prepare_session(
         if let Err(e) = notepad::register(&session, &options.home) {
             eprintln!("Ignoring unavailable notes: {e}");
         }
+        texts::register(&session)?;
         session
             .lua
             .set_app_data(map_copy::Directory(std::path::absolute(&options.home)?.join("map")));

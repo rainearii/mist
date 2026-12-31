@@ -43,8 +43,8 @@ The menus:
   [screen reader mode](screen-reader.md).
 
 To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
-**Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while you play and
-saves by itself to `notes.txt` in the profile folder.
+**Toolbox → Notepad** (Alt+N) keeps [notes](notepad.md) for this game, in tabs. It stays open
+while you play and saves by itself.
 
 ![A made-up game with the chat panel and the map open](desktop.png)
 

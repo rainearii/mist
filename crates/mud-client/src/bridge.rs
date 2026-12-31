@@ -1,5 +1,6 @@
 //! Serve the bundled console on a fresh loopback port for one session.
 //! The URL fragment never travels to the server. JS uses it as a bearer token.
+mod explore;
 mod fonts;
 mod packages;
 use crate::art::Art;
@@ -405,7 +406,7 @@ pub enum Command {
     #[serde(skip)]
     Notepad {
         request: crate::notepad::Request,
-        reply: tokio::sync::oneshot::Sender<Result<crate::notepad::Reply, &'static str>>,
+        reply: tokio::sync::oneshot::Sender<Result<serde_json::Value, String>>,
     },
     #[serde(skip)]
     MapCopy {
@@ -478,6 +479,7 @@ struct Console {
     font_home: std::path::PathBuf,
     font_slot: tokio::sync::Semaphore,
     package_slot: tokio::sync::Semaphore,
+    explore: tokio::sync::Mutex<explore::Saved>,
     host: String,
     origin: String,
     authorization: String,
@@ -1412,6 +1414,7 @@ pub(crate) async fn bind(
         font_home,
         font_slot: tokio::sync::Semaphore::new(1),
         package_slot: tokio::sync::Semaphore::new(1),
+        explore: Default::default(),
         host,
         origin,
         authorization: format!("Bearer {token}"),
@@ -1439,6 +1442,11 @@ pub(crate) async fn bind(
             "/speak.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/speak.js"),
+        ),
+        (
+            "/note-editor.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/note-editor.js"),
         ),
         (
             "/notepad.js",

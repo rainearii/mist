@@ -31,8 +31,20 @@ struct Desk {
     processes: HashMap<String, Handle>,
     confirming: HashSet<String>,
     preferred: Option<String>,
+    /// What the strip of each window was told last.
+    told: HashMap<String, Value>,
     /// Windows the player keeps above other programs.
     on_top: HashSet<String>,
+}
+
+impl Tabs {
+    /// The windows whose strip shows something else than it should.
+    pub(super) fn stale(&self, app: &AppHandle) -> Vec<String> {
+        let desk = self.inner.lock().unwrap();
+        let mut groups = desk.model.groups();
+        groups.retain(|g| desk.view(app, g).is_ok_and(|now| desk.told.get(g) != Some(&now)));
+        groups
+    }
 }
 
 fn unique() -> Result<String> {
@@ -42,10 +54,19 @@ fn unique() -> Result<String> {
 }
 
 fn launcher(app: &AppHandle) {
+    show_launcher(app, true);
+}
+
+/// `asked` is false when the games ended by themselves: the player can be in another program by then.
+fn show_launcher(app: &AppHandle, asked: bool) {
     if let Some(w) = app.get_webview_window("launcher") {
         let _ = w.show();
         let _ = w.unminimize();
-        let _ = w.set_focus();
+        let _ = if asked {
+            w.set_focus()
+        } else {
+            crate::raise(&w.as_ref().window())
+        };
     }
 }
 
@@ -85,12 +106,9 @@ pub fn start(app: AppHandle, cmd: Command, name: String, asks: bool) -> Result<(
                 drop(desk);
                 handle
                     .state::<Launcher>()
-                    .sessions
-                    .lock()
-                    .unwrap()
-                    .insert(profile.clone(), Some(!failed && (ok || !open)));
+                    .session(profile.clone(), Some(!failed && (ok || !open)));
                 if tabs.count.fetch_sub(1, Ordering::SeqCst) == 1 {
-                    launcher(&handle);
+                    show_launcher(&handle, false);
                 }
             }
             Event::Ready(url) => {
@@ -103,7 +121,12 @@ pub fn start(app: AppHandle, cmd: Command, name: String, asks: bool) -> Result<(
             }
             Event::Status(flags) => desk.model.status(&key, flags),
             Event::Focus => {
-                let _ = desk.select(&handle, &key);
+                // The player chose a notice of this game, so the window comes forward.
+                if desk.select(&handle, &key).is_ok() {
+                    if let Some(g) = desk.model.group(&key) {
+                        views::force(&handle, &g);
+                    }
+                }
             }
             Event::Resize(delta) => {
                 if let Some(g) = desk.model.group(&key) {
@@ -323,6 +346,11 @@ impl Desk {
         } else {
             self.confirming.remove(g);
             self.on_top.remove(g);
+            self.told.remove(g);
+            // Before Windows picks another program to get the keyboard of the last window.
+            if self.model.groups().is_empty() && views::in_front_of(app, g) {
+                launcher(app);
+            }
             let _ = views::destroy(app, g);
             self.tell_all(app);
         }
@@ -427,6 +455,13 @@ impl Desk {
             }
             _ => return Err("Invalid tab action".into()),
         }
+        let state = self.view(app, g)?;
+        self.told.insert(g.into(), state.clone());
+        Ok(state)
+    }
+
+    /// What the strip of window `g` shows.
+    fn view(&self, app: &AppHandle, g: &str) -> Result<Value> {
         let mut state = self.model.view(g);
         state["confirmClose"] = self.confirming.contains(g).into();
         state["dividers"] = serde_json::to_value(views::dividers(app, g)).map_err(|e| e.to_string())?;

@@ -126,6 +126,12 @@ pub(super) fn request(available: bool) -> Requests {
     }
 }
 
+/// Whether a running client asks something of the launcher.
+pub(super) fn waiting() -> bool {
+    let peers = hub().lock().unwrap();
+    peers.1.is_some() || peers.0.values().any(|peer| peer.prompt.is_some())
+}
+
 /// Starts a client with a private message pipe. Output lines count as messages only when they start with the
 /// random key returned here, so game text cannot pose as one.
 pub fn spawn(mut cmd: Command, name: String, asks: bool) -> io::Result<(Child, String)> {

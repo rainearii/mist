@@ -26,16 +26,24 @@
   apply(saved);
   system.addEventListener("change", render);
   // A reply that was on its way while the player chose here is out of date.
-  let choices = 0, saving = 0;
+  let choices = 0, saving = 0, checking = false, again = false;
   async function check() {
+    // One at a time, so that an older answer never comes last.
+    if (checking) { again = true; return; }
+    checking = true;
+    again = false;
     const before = choices, busy = saving;
     try {
       const choice = await invoke("theme", {last: mode});
       if (before === choices && !busy) follow(choice);
     } catch { /* The next check may succeed. */ }
-    setTimeout(check, 400);
+    checking = false;
+    if (again) check();
   }
   check();
+  // The host calls when the shared file changed. The slow timer is only in case a call got lost.
+  addEventListener("mist-theme", check);
+  setInterval(check, 30000);
   // The browser's own menu offers to reload or print the page. Keep it for text only.
   addEventListener("contextmenu", event => {
     if (!event.target.closest?.("input,textarea") && getSelection().isCollapsed) event.preventDefault();
@@ -48,9 +56,10 @@
       choices++;
       saving++;
       follow(picker.value);
-      // After a failed save the next check brings the saved choice back.
+      // A failed save brings the saved choice back.
       try { await invoke("set_theme", {theme: mode}); } catch { /* See above. */ }
       saving--;
+      check();
     });
   });
 })();

@@ -183,3 +183,17 @@ display.rs choices_older_versions_lack_are_saved_only_when_changed: the reader s
 user_environment.rs the_real_home_*, 30-DEC-2026: the player's own HOME not given back
 main.rs mod user_environment, 30-DEC-2026: left out of browser builds while bridge.rs calls it; the wasm32-unknown-emscripten build fails (E0433), no other check does
 browser.rs a_page_must_be_a_web_address, 30-DEC-2026: file: and ms-settings: addresses let through
+notepad.rs notes_survive_a_restart_and_refuse_stale_saves, 31-DEC-2026: a save of older words accepted
+notepad.rs files_beside_the_list_become_tabs_and_a_bad_list_leads_nowhere_else, 31-DEC-2026: any file name allowed; files beside the list left out
+notepad.rs a_deleted_note_comes_back_until_the_game_closes, 31-DEC-2026: a deleted note forgotten
+texts.rs a_script_can_refuse_fail_or_answer_later, 31-DEC-2026: refused text kept as saved; false counted as saved; saves while scripts are stopped
+texts.rs the_same_title_replaces_its_text_and_bad_calls_are_refused, 31-DEC-2026: no limit on open texts
+
+debug.getinfo about a function, 31-DEC-2026. A package did not start: Mist took only a call level.
+packages.rs, require_mounted_lua_and_evict_only_its_imports_on_removal: the function branch never taken.
+The same checks pass in real Lua 5.1.
+
+Explore's list, 31-DEC-2026. bridge/explore.rs
+mudlet_is_asked_once_a_day_and_after_a_failure_once_an_hour: always due; a clock set back; a failure tried again at once;
+    the list that another game saved not read
+only_what_was_tested_has_a_checksum: the version not compared; versions known not to start offered; names with a path, % or hidden characters let through

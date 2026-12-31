@@ -47,3 +47,37 @@ tour-test.mjs: the Map step without the toolbar's button;  find-test.mjs: closin
 
 Find stays in the menu bar and neither search is on the toolbar, 30-DEC-2026. Seen to fail with the client from before the change:
 icon-toolbar-test.mjs: Find hidden, a longer toolbar;  find-test.mjs: closing Find after the client ended goes to its button
+
+Notes in tabs, 31-DEC-2026.
+notepad-tabs-test.mjs: HTML instead of nodes; links to any address; underscores inside a word, before and after;
+    a tick not saved; Find as a pattern, only with the same capitals, or not going round;
+    Escape in Find closing the notepad; Escape keeping a new name; tabs replaced on every change (no double click);
+    the keyboard in the note while its new name is written; arrow keys stopping at the last tab; dragging; a file that
+    is not text; line ends of a file counted as an edit; nothing sent when the window closes
+notepad-texts-test.mjs: a text saved without Save; a refusal counted as saved; a late answer not looked at; a new text
+    taking over while the player types in the notepad, or taking the keyboard from a command; changed words lost when the
+    script opens the text again, or with a reload; closing without a question; the notepad opened by old texts
+notepad-live-test.mjs: signs always shown, of the whole line, or without the keyboard; no tables; the line under a table's
+    head never shown; an escaped bar cutting a cell; an empty cell without its space; a line joined by more than one
+    character; half characters; undo letter by letter; no redo; copying without the signs;
+    line ends of a paste kept; composed words not read; no tick; a link opened while it is written; no Ctrl+Enter; Find
+    moving the cursor while the player writes; saves between two words; a note emptied, or still formatted, as it grows too long
+    The one bar: no icons in a narrow window; buttons on a second row or not on the right; the corner no longer sizing it
+    Tabs pushing the buttons out (notepad-tabs-test.mjs); the open tab out of sight in a narrower window, a problem not on
+    its own line, good news shown as a problem (notepad-texts-test.mjs)
+    Escape closing the notepad with its explanation; the button for it beside code (notepad-texts-test.mjs)
+Not tested: a real phone keyboard, Firefox, Safari and a screen reader in the formatted note.
+Not tested: more than one text of 1 MiB, and drafts too long for the browser's storage.
+
+Rest, 31-DEC-2026.
+caret-test.mjs: the cursor's rule missing from the style; its class not taken off again
+launcher-rest-test.mjs: each of the three old timers put back
+desktop-tabs-test.mjs: read before a slow save had arrived. Forced, the old test failed three of three.
+notepad-tabs-test.mjs: the Android app not asked to save the file; the tab's menu closed as a phone's keyboard folds away; a menu left open in a narrower window
+
+Lists that are not asked for again, 31-DEC-2026.
+launcher-find-test.mjs: saved MUIndex lists not used; kept longer than an hour; saved without the games that another
+    language would show; the languages left out of them
+package-manager-test.mjs: Mudlet's list asked for when the manager opens; an untested package without its mark
+
+Android, mobile/android/test_device.py, 31-DEC-2026: a MUIndex list kept for ever; pages of single games kept too

@@ -2,13 +2,13 @@
 
 ## Latest results
 
-Measured on 30 December 2026, on 0.7.0, with all 140 spec files
-from Mudlet `e78d575`: 7,245 passes, 514 failures and 696 skips.
+Measured on 31 December 2026, after 0.7.0, with all 140 spec files
+from Mudlet `e78d575`: 7,249 passes, 515 failures and 696 skips.
 
 | Failures | Count |
 | --- | ---: |
-| Deliberate differences | 387 |
-| Limits of the test setup | 75 |
+| Deliberate differences | 389 |
+| Limits of the test setup | 74 |
 | Need a real window or sound | 48 |
 | Real gaps, all about the built-in game list | 4 |
 

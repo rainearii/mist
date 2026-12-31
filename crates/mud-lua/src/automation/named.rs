@@ -140,6 +140,12 @@ impl Automation {
         self.package_sources.get(&source).cloned()
     }
 
+    /// The package of the script that called the native function which is running.
+    pub fn package_calling(&self, lua: &Lua) -> Option<String> {
+        let source = lua.inspect_stack(1, |f| f.source().source.map(|s| s.into_owned()))??;
+        self.package_sources.get(&source).cloned()
+    }
+
     pub fn remove_package_scripts(&mut self, lua: &Lua, package: &str) {
         if let Ok(clear) = lua.named_registry_value::<Function>("mist.named.clear") {
             if let Err(e) = clear.call::<()>(package) {

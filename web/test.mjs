@@ -178,7 +178,12 @@ try {
     // A new player is offered the tour once. The notepad is checked again after a reload.
     await frame.click("#tour-end");
     await frame.press("#line", "Alt+n");
-    await frame.fill("#notepad-text:not([readonly])", "The key is under the mat");
+    await frame.fill("#notepad-note:not([aria-readonly=true])", "The key is under the mat");
+    await frame.locator("#notepad-status:text('Saved')").waitFor();
+    await frame.click("#notepad-new");
+    await frame.fill("#notepad-tabs input", "Shops");
+    await frame.press("#notepad-tabs input", "Enter");
+    await frame.fill("#notepad-note:not([aria-readonly=true])", "Herbs in the harbor");
     await frame.locator("#notepad-status:text('Saved')").waitFor();
     await frame.click("#notepad-close");
     await say(frame, "look", "You typed look.");
@@ -238,8 +243,11 @@ try {
     frame = await play(page);
     await form(page).waitFor();
     await frame.press("#line", "Alt+n");
-    await frame.locator("#notepad-text:not([readonly])").waitFor();
-    assert.equal(await frame.inputValue("#notepad-text"), "The key is under the mat");
+    await frame.locator("#notepad-note:not([aria-readonly=true])").waitFor();
+    assert.equal(await frame.innerText("#notepad-note"), "The key is under the mat");
+    await frame.click("#notepad-tabs [role=tab]:text-is('Shops')");
+    await frame.locator("#notepad-status:text('Saved')").waitFor();
+    assert.equal(await frame.innerText("#notepad-note"), "Herbs in the harbor");
     await frame.click("#notepad-close");
     assert.equal(await frame.locator("#tour").isVisible(), false, "the tour is offered once");
     let before = commands.length;
@@ -418,7 +426,7 @@ try {
     games = [own, listed, { ...listed, port: 1, name: "Broken badge", badge: "missing.png" }];
     asked.length = 0;
     await page.goto(address + "play.html");
-    await page.locator("#listed img").waitFor();
+    await page.locator("#listed img").first().waitFor();
     for (const name of ["Mist", "Listed with Mist"])
         assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1, name);
     assert.equal(await page.getByRole("link", { name: /Curated by Mist$/ }).count(), 2);

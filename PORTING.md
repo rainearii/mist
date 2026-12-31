@@ -592,7 +592,8 @@ list, including the nested mapper. It checks registration separately from
 the behavior tests. Separate CLI tests check package startup.
 See [catalogue checks](docs/catalogue.md) for pinned community fixtures.
 Mounted packages support Lua `require` of profile-relative files and directory
-initializers. Packages can query source and line metadata via `debug.getinfo`
+initializers. Packages can query source and line metadata via `debug.getinfo`,
+for a call level or a function,
 and the working directory with `lfs.currentdir()`. Standalone scripts
 also have the same LuaFileSystem subset. The global `lfs` and
 `require("lfs")` share currentdir, chdir, mkdir, rmdir, attributes,

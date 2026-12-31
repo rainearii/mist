@@ -46,6 +46,7 @@
     <script defer src="/speak.js"></script>
     <script defer src="/emoji.js"></script>
     <script defer src="/app.js"></script>
+    <script defer src="/note-editor.js"></script>
     <script defer src="/notepad.js"></script>
     <script defer src="/tour.js"></script>
   </head>
@@ -55,8 +56,33 @@
       <div id="urgent-announcements" aria-live="assertive"></div>
     </div>
     <section id="notepad" role="dialog" aria-labelledby="notepad-title" hidden>
-      <div id="notepad-head"><h2 id="notepad-title">Notepad</h2><span id="notepad-status" role="status"></span><button id="notepad-close" type="button" aria-label="Close notepad">×</button></div>
-      <textarea id="notepad-text" aria-label="Notes for this game" placeholder="Notes for this game" readonly></textarea>
+      <h2 id="notepad-title" class="screen-reader-only">Notepad</h2>
+      <div id="notepad-head"><div id="notepad-tabs" role="tablist" aria-label="Notes"></div><button id="notepad-new" type="button" aria-label="New note" title="New note">+</button><span id="notepad-status" role="status"></span><div id="notepad-acts"><button id="notepad-back" type="button" aria-label="Bring back" hidden><span class="wide">Bring back</span><span class="thin" aria-hidden="true">↶</span></button><button id="notepad-help" type="button" aria-label="Formatting" aria-expanded="false" aria-controls="notepad-guide" title="How to format a note"><span class="wide">Formatting</span><span class="thin" aria-hidden="true">Aa</span></button><button id="notepad-find-open" type="button" aria-label="Find" aria-pressed="false" title="Find"><span class="wide">Find</span><svg class="thin" aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 15 15"/></svg></button><button id="notepad-save" type="button" hidden>Save</button><button id="notepad-shut" type="button" aria-label="Close tab" hidden><span class="wide">Close tab</span><span class="thin" aria-hidden="true">Close</span></button></div><button id="notepad-close" type="button" aria-label="Close notepad" title="Close notepad">×</button></div>
+      <div id="notepad-message" role="status"></div>
+      <div id="notepad-find" role="search" hidden><input id="notepad-find-text" type="text" aria-label="Find in this tab" autocomplete="off" spellcheck="false"><span id="notepad-found" role="status"></span><button id="notepad-previous" type="button" aria-label="Previous match" title="Previous match">↑</button><button id="notepad-next" type="button" aria-label="Next match" title="Next match">↓</button></div>
+      <div id="notepad-guide" role="region" aria-label="Formatting" tabindex="0" hidden>
+        <p>Notes use Markdown, like Obsidian and GitHub. The signs hide when the cursor leaves them.</p>
+        <p>A table needs the line of dashes under its first row, with one group of dashes for each column.</p>
+        <table><thead><tr><th>You type</th><th>You see</th></tr></thead><tbody>
+          <tr><td><code># Title</code></td><td><b class="h1">Title</b></td></tr>
+          <tr><td><code>## Part</code></td><td><b class="h2">Part</b></td></tr>
+          <tr><td><code>**bold**</code></td><td><b>bold</b></td></tr>
+          <tr><td><code>*italic*</code></td><td><em>italic</em></td></tr>
+          <tr><td><code>`code`</code></td><td><code>code</code></td></tr>
+          <tr><td><code>- milk</code></td><td><span>• milk</span></td></tr>
+          <tr><td><code>1. milk</code></td><td><span>1. milk</span></td></tr>
+          <tr><td><code>- [ ] milk</code></td><td><span>A box to tick</span></td></tr>
+          <tr><td><code>[map](https://example.com)</code></td><td><span>A link</span></td></tr>
+          <tr><td><code>---</code></td><td><span>A line across the note</span></td></tr>
+          <tr><td><code>```<br>look<br>```</code></td><td><span>Lines of code, shown as typed</span></td></tr>
+          <tr><td><code>| Shop | Price |<br>| --- | --- |<br>| Herbs | 12 |</code></td><td><table class="sample"><tbody><tr><th>Shop</th><th>Price</th></tr><tr><td>Herbs</td><td>12</td></tr></tbody></table></td></tr>
+        </tbody></table>
+      </div>
+      <div id="notepad-body" role="tabpanel" aria-label="Note">
+        <div id="notepad-paper"><div class="gutter"><div id="notepad-lines" aria-hidden="true" hidden></div></div><div class="sheet"><div id="notepad-marks" aria-hidden="true"></div><textarea id="notepad-text" aria-label="Notes" placeholder="Notes for this game" readonly></textarea></div></div>
+        <div id="notepad-note" role="textbox" aria-multiline="true" aria-label="Notes" aria-readonly="true" data-placeholder="Notes for this game" hidden></div>
+      </div>
+      <input id="notepad-file" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
     </section>
     <div id="notifications" role="status" aria-label="Game notifications"></div>
     <header id="menubar" aria-label="Game controls">

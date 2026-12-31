@@ -706,6 +706,7 @@ byId("play-replay").onclick = () => run(async () => {
   states[profile.name]=null;
   render();
   status("Opening the replay in a separate window…");
+  poll();
 });
 byId("pick-browser-row").hidden = !onWindows;
 async function connectLive(profile, record, snapshot, safe) {
@@ -720,6 +721,8 @@ async function connectLive(profile, record, snapshot, safe) {
   states[profile.name] = null;
   render();
   status(browser ? "Complete sign-in at " + siteHost(profile) + " in your browser." : "Opening " + profile.name + "…");
+  // The game can have ended already, before this page knew that it had started.
+  poll();
 }
 byId("editor").onsubmit = event => {
   event.preventDefault();
@@ -1013,7 +1016,14 @@ async function profileRequest() {
   });
   box.hidden = false;
 }
+// The host calls when a game started, ended or asks something. The slow timer is only in case
+// a call got lost.
+let polling = false, pollAgain = false;
 async function poll() {
+  // One at a time, so that an older answer never comes last.
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  pollAgain = false;
   try {
     const next = await invoke("sessions");
     await profileRequest();
@@ -1027,7 +1037,8 @@ async function poll() {
       render();
     }
   } catch (error) { status(String(error), true); }
-  setTimeout(poll, 1200);
+  polling = false;
+  if (pollAgain) poll();
 }
 function enablePickers() {
   for (const field of ["identity", "newkey", "history", "map", "automation", "record", "replay", "snapshot", "script"]) {
@@ -1085,7 +1096,11 @@ Promise.all([invoke("encodings"), invoke("portable_data")]).then(([names, direct
   }
   for (const name of names) byId("encoding").add(new Option(name, name));
   return reload();
-}).then(appStart).then(poll).catch(error => status(String(error), true));
+}).then(appStart).then(() => {
+  addEventListener("mist-sessions", poll);
+  setInterval(poll, 30000);
+  return poll();
+}).catch(error => status(String(error), true));
 
 // The answer is on or off, or nothing where the system has no such setting.
 async function systemSwitch(command, panel, box, change = null) {

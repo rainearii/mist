@@ -107,7 +107,6 @@ for an empty fuzz file. Skip counts measure reported entries.
 | KeyBinds | 4 | Setup waits for installPackage("") to indicate profile-save completion. The default installer returns false for every path, including empty, in mud-client/src/packages.rs 469–478. More waiting cannot change this. Package consent still applies. |
 | GeyserButton | 2 | Two spy-on-pcall tests count the runner's protected call as well as the button's callback. Use a captured local pcall for harness work. |
 | DebugTools | 2 | Spies see a missing call and an extra call. Check stack and spy isolation with independent runner controls before attributing both to Mist. |
-| GMCP | 1 | Spec line 335 inspects a decoder function using debug.getinfo, while Mist expects a numeric frame. Registration stops, so this is one failed registration rather than a count of blocked descendants. |
 | Alias | 1 | The echo probe sees no command. Check console delivery and echo policy instead of manufacturing a log line. |
 
 ## Headless failures

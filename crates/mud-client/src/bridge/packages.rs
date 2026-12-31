@@ -1,10 +1,9 @@
-//! Authenticated package operations. Only the pinned catalogue can initiate
-//! network requests. An uploaded filename never grants access to a local path.
+//! Authenticated package operations. Only packages that Explore lists can be
+//! downloaded. An uploaded filename never grants access to a local path.
 use super::*;
 use crate::package_manager::Request as Action;
 #[cfg(target_os = "emscripten")]
 use crate::web::reqwest;
-use serde::Serialize;
 
 pub(crate) type Reply = tokio::sync::oneshot::Sender<Result<serde_json::Value, String>>;
 
@@ -66,55 +65,76 @@ pub(super) enum Operation {
     },
 }
 
+/// The packages that were tested with M*st.
 #[derive(Deserialize)]
-struct Catalogue {
+pub(super) struct Catalogue {
     revision: String,
-    items: Vec<Item>,
+    pub(super) items: Vec<Item>,
+    /// These versions do not start by themselves, so Explore leaves them out.
+    #[serde(skip)]
+    pub(super) unusable: Vec<Item>,
 }
 
-#[derive(Deserialize, Serialize)]
-struct Item {
-    file: String,
-    version: String,
-    sha256: String,
-    #[serde(skip_serializing)]
+#[derive(Deserialize)]
+pub(super) struct Item {
+    pub(super) file: String,
+    pub(super) version: String,
+    pub(super) sha256: String,
     required: Vec<String>,
-    #[serde(skip_serializing)]
     url: Option<String>,
 }
 
-fn pinned() -> &'static Catalogue {
+pub(super) fn pinned() -> &'static Catalogue {
     static DATA: std::sync::OnceLock<Catalogue> = std::sync::OnceLock::new();
     DATA.get_or_init(|| {
         let mut catalogue: Catalogue =
             serde_json::from_str(include_str!("../../../../tools/catalogue.json")).expect("invalid bundled catalogue");
-        catalogue
-            .items
-            .retain(|item| item.url.is_none() && item.required.iter().any(|s| s == "package"));
+        catalogue.items.retain(|item| item.url.is_none());
+        (catalogue.items, catalogue.unusable) = std::mem::take(&mut catalogue.items)
+            .into_iter()
+            .partition(|item| item.required.iter().any(|s| s == "package"));
         catalogue
     })
 }
 
-pub(super) async fn catalogue() -> Response {
-    Json(&pinned().items).into_response()
+#[derive(Deserialize)]
+pub(super) struct Check {
+    #[serde(default)]
+    check: bool,
 }
 
-async fn download(file: String) -> Result<Action, String> {
-    let catalogue = pinned();
-    let item = catalogue
-        .items
+pub(super) async fn catalogue(State(console): State<Arc<Console>>, Query(query): Query<Check>) -> Response {
+    Json(console.explore(query.check).await).into_response()
+}
+
+impl Console {
+    async fn explore(&self, check: bool) -> Vec<explore::Entry> {
+        // Games that the connection manager started share one list, as they do the theme.
+        let shared = self.theme.path.as_deref().and_then(std::path::Path::parent);
+        let path = shared.unwrap_or(&self.font_home).join("explore-packages.json");
+        explore::list(&self.explore, &path, check).await
+    }
+}
+
+async fn download(file: String, listed: &[explore::Entry]) -> Result<Action, String> {
+    let item = listed
         .iter()
         .find(|item| item.file == file)
         .ok_or("Unknown catalogue entry.")?;
+    // What was not tested comes as it is today.
+    let revision = item.sha256.map_or("main", |_| &pinned().revision);
     let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/Mudlet/mudlet-package-repository/").unwrap();
     url.path_segments_mut()
         .unwrap()
         .pop_if_empty()
-        .extend([&catalogue.revision, "packages", &item.file]);
+        .extend([revision, "packages", &item.file]);
     let bytes = crate::fetch::package(url)
         .await
         .map_err(|e| format!("Package download failed. {e}"))?;
-    if crate::assets::digest(&bytes) != item.sha256 {
+    if item
+        .sha256
+        .is_some_and(|sha256| crate::assets::digest(&bytes) != sha256)
+    {
         return Err("Downloaded file did not match the catalogue checksum.".into());
     }
     Ok(Action::Review { filename: file, bytes })
@@ -177,7 +197,7 @@ pub(super) async fn operation(State(console): State<Arc<Console>>, Json(op): Jso
             choice,
         } => (generation, Action::Choose { game, name, choice }),
         Operation::OfferProxy { generation, allow } => (generation, Action::OfferProxy { allow }),
-        Operation::Catalogue { generation, file } => match download(file).await {
+        Operation::Catalogue { generation, file } => match download(file, &console.explore(false).await).await {
             Ok(request) => (generation, request),
             Err(error) => return (StatusCode::CONFLICT, error).into_response(),
         },
@@ -360,6 +380,11 @@ mod tests {
 
     #[tokio::test]
     async fn arbitrary_addresses_cannot_be_downloaded() {
-        assert!(download("https://example.org/package".into()).await.is_err());
+        assert!(download(
+            "https://example.org/package".into(),
+            &explore::Saved::default().entries()
+        )
+        .await
+        .is_err());
     }
 }

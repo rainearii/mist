@@ -9,9 +9,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Message;
 import android.text.InputType;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -22,17 +24,20 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Objects;
 
 /**
  * Shows the page of the open game. Going back leaves the game open.
  *
  * <p>The page comes from the client that {@link Session} runs. This screen adds what the page cannot
- * do itself: the SSH questions, choosing a file and opening links in the browser. Back first closes
+ * do itself: the SSH questions, choosing and saving a file and opening links in the browser. Back first closes
  * an open dialog of the page.
  */
 public final class ConsoleActivity extends Activity {
     private static final int CHOOSE_FILE = 1;
+    private static final int SAVE_FILE = 2;
     private static final String CLOSE_DIALOG =
             "(() => { const open = [...document.querySelectorAll('dialog[open]')].pop(); open?.close(); return !!open; })()";
 
@@ -44,6 +49,7 @@ public final class ConsoleActivity extends Activity {
     private Session.Prompt asked;
     private AlertDialog question;
     private ValueCallback<Uri[]> chosen;
+    private byte[] saving;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -149,10 +155,39 @@ public final class ConsoleActivity extends Activity {
                 return true;
             }
         });
+        web.addJavascriptInterface(new Files(), "MistAndroid");
         frame.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         notice.setVisibility(View.GONE);
         web.loadUrl(console);
         web.requestFocus();
+    }
+
+    /** What the page can ask of the app. The player picks the place, so a page can write nothing by itself. */
+    private final class Files {
+        @JavascriptInterface
+        public void saveFile(String name, String type, String base64) {
+            byte[] data = Base64.decode(base64, Base64.DEFAULT);
+            runOnUiThread(() -> {
+                saving = data;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name), SAVE_FILE);
+                } catch (ActivityNotFoundException error) {
+                    Toast.makeText(ConsoleActivity.this, "No app can save files here", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+
+    private void write(Uri place, byte[] data) {
+        String said = "Saved";
+        // "wt" also shortens a longer file that is written over.
+        try (OutputStream file = getContentResolver().openOutputStream(place, "wt")) {
+            file.write(data);
+        } catch (IOException | RuntimeException error) {
+            said = "The file was not saved";
+        }
+        Toast.makeText(this, said, Toast.LENGTH_LONG).show();
     }
 
     private void browse(Uri link) {
@@ -171,6 +206,15 @@ public final class ConsoleActivity extends Activity {
             chosen.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[] {data.getData()} : null);
             chosen = null;
         }
+        if (request == SAVE_FILE && result == RESULT_OK && data != null && data.getData() != null) {
+            // Android may have ended this screen meanwhile, and the file with it.
+            if (saving != null)
+                write(data.getData(), saving);
+            else
+                Toast.makeText(this, "The file was not saved. Try again", Toast.LENGTH_LONG).show();
+        }
+        if (request == SAVE_FILE)
+            saving = null;
     }
 
     private void ask(Session.Prompt prompt) {

@@ -246,11 +246,7 @@ namespace PackageMaker {
   button("download").onclick = () => {
     if (!made) return;
     const bytes = Uint8Array.from(atob(made.archive),c=>c.charCodeAt(0));
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
-    link.download = made.file;
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    saveFile(made.file,new Blob([bytes],{type:"application/zip"}));
   };
   button("close").onclick = () => dialog.close();
   dialog.onclose = () => {

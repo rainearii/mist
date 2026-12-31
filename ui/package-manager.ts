@@ -11,7 +11,7 @@ namespace PackageManager {
     scripts?:number; triggers?:number; aliases?:number; timers?:number; keys?:number; files?:number; buttons?:number;
     skipped?:string[]; file?:string;
     // The name to read, with hidden characters written out. Requests use `name`.
-    label?:string; replaces?:string|null;
+    label?:string; replaces?:string|null; title?:string;
   };
   type View = {
     packages:Entry[]; available:Entry[]; revision:string; candidate?:Entry; message?:string;
@@ -25,14 +25,17 @@ namespace PackageManager {
   const trust = get("trust") as HTMLInputElement;
   const tabs:Tab[] = ["explore","installed","updates","choices"];
   let tab:Tab = "installed", generation:number, request = 0, busy = false;
-  let view:View, selected:Entry|undefined, catalogue:Entry[] = [];
-  let reviewing = false, removing = false;
+  let view:View, selected:Entry|undefined, catalogue:Entry[] = [], listed = "";
+  let reviewing = false, removing = false, untested = false;
   let remembered:Remembered[] = [], choice:Remembered|undefined;
   let reopen = window.mistBoot?.packages === true;
   const key = (item:Entry) => item.name.trim().toLowerCase();
   // A package that is switched off: the profile keeps its file but does not load it.
   const disabled = (item:Entry) => view.available.some(other=>key(other)===key(item) && other.sha256===item.sha256);
   const installed = (item:Entry) => view.packages.find(other=>key(other) === key(item));
+
+  // Only a version that was tested with M*st comes with a checksum.
+  const unknown = (item:Entry) => !!item.file && !item.sha256;
 
   // Guess only exact filename stems and unambiguous numeric version pairs.
   function newer(candidate:Entry) {
@@ -76,9 +79,9 @@ namespace PackageManager {
   }
   function description(item:Entry) {
     if (view.available.includes(item)) return "Disabled";
-    return item.description?.trim().split("\n")[0] ||
-      [item.file ? "Community catalogue" : item.author,
-        item.version && "Version "+item.version].filter(Boolean).join(" · ") || "Profile package";
+    return item.description?.trim().split("\n")[0] || [unknown(item) && "Not tested with M*st", item.title || (item.file ? "Community catalogue" : item.author),
+      !item.title && item.version && "Version "+item.version]
+      .filter(Boolean).join(" · ") || "Profile package";
   }
   function detail() {
     actions();
@@ -102,7 +105,7 @@ namespace PackageManager {
     if (!item) {
       line("h4",search.value ? "Try a different search" : tab==="installed" ? "No packages installed" :
         tab==="updates" ? "No matching updates" : "No packages available");
-      line("p", tab==="updates" ? "Updates compares matching names and numeric versions against a bundled catalogue snapshot. Other packages may have updates elsewhere." :
+      line("p", tab==="updates" ? "Updates compares matching names and numeric versions against the list that Explore last loaded. Other packages may have updates elsewhere." :
         "Choose Explore to browse community packages or Install from file to review a local .mpackage, .zip or .xml file.");
       return;
     }
@@ -113,6 +116,7 @@ namespace PackageManager {
       const renamed = old && old!==title(item) ? [" with ",isolate(title(item))] : [];
       get("warning").replaceChildren(action,isolate(old ?? title(item)),...renamed,(current?.safeStart ? "? This reloads your profile. Nothing in it runs until you open the game without safe start." :
         "? This reloads your profile and runs its startup scripts. The game stays connected.") +
+        (untested ? " This version was not tested with M*st, and there was no checksum to compare it with." : "") +
         (removing ? " Its file stays in this profile, so you can enable it again here." : ""));
     }
     line("h4",title(item));
@@ -121,7 +125,8 @@ namespace PackageManager {
     if (item.file) {
       line("p",item.file);
       if (prior) line("p","Installed version "+(prior.version || "unknown"));
-      line("p","Choose Review to download this community package and verify its checksum against the bundled catalogue. A matching checksum does not guarantee safe code.");
+      line("p",unknown(item) ? "Not tested with M*st. This package is new or has changed since M*st's own list was made, so there is no checksum to compare the download with. Choose Review to download it and see what it contains before you install it." :
+        "Choose Review to download this community package and verify its checksum against the list that comes with M*st. A matching checksum does not guarantee safe code.");
     } else {
       const counts = (["scripts","triggers","aliases","timers","keys","buttons","files"] as const)
         .filter(k=>item[k]!=null).map(k=>item[k]+" "+k);
@@ -223,7 +228,7 @@ namespace PackageManager {
     list.replaceChildren();
     const items = tab==="installed" ? [...view.packages,...view.available] : tab==="updates" ? available : catalogue;
     const match = search.value.trim().toLowerCase();
-    const visible = items.filter(item=>[item.name,item.author,item.description,item.version]
+    const visible = items.filter(item=>[item.name,item.author,item.title,item.description,item.version]
       .some(text=>text?.toLowerCase().includes(match)));
     selected = reviewing ? view.candidate : preferred && visible.includes(preferred) ? preferred : visible[0];
     for (const item of visible) {
@@ -256,7 +261,7 @@ namespace PackageManager {
   }
   function resetReview(release=true) {
     if (reviewing && release) discard(view.revision,generation);
-    reviewing = removing = trust.checked = false;
+    reviewing = removing = untested = trust.checked = false;
     say("");
   }
   function switchTab(next:Tab) {
@@ -265,6 +270,8 @@ namespace PackageManager {
     search.value = "";
     render();
     if (tab==="choices") void choices();
+    // Only this asks Mudlet's list, and M*st does that once a day at most.
+    if (tab==="explore") void loadCatalogue(true);
   }
   button("make").onclick = () => {
     if (!current || open.disabled || busy) return;
@@ -315,6 +322,7 @@ namespace PackageManager {
     const id = ++request;
     busy = true;
     get("content").inert = true;
+    const unverified = !!selected && unknown(selected);
     const changing = action==="install" || action==="remove";
     button("close").disabled = changing;
     say(action==="list" ? "Loading packages…" : action==="catalogue" ? "Downloading for review…" :
@@ -346,6 +354,7 @@ namespace PackageManager {
       } else {
         if (!next.candidate) throw Error("Review did not return a package.");
         reviewing = true;
+        untested = action==="catalogue" && unverified;
         render();
       }
       say(next.message || (changing ? "Profile reloaded." : ""));
@@ -363,15 +372,23 @@ namespace PackageManager {
       }
     }
   }
-  async function loadCatalogue() {
+  async function loadCatalogue(check=false) {
     try {
-      const response = await fetch("/package-catalogue",{headers:auth,signal:AbortSignal.timeout(10000)});
+      const response = await fetch("/package-catalogue"+(check ? "?check=true" : ""),{headers:auth,signal:AbortSignal.timeout(30000)});
       if (!response.ok) throw Error();
-      const entries:{file:string;version:string;sha256:string}[] = await response.json();
-      catalogue = entries.map(item=>({...item,name:item.file.replace(/\.(mpackage|zip|xml)$/i,"")}));
-      if (dialog.open) render(selected);
+      const text = await response.text();
+      if (text===listed) return;
+      const entries:{file:string;version:string;author:string;title:string;sha256?:string}[] = JSON.parse(text);
+      listed = text;
+      catalogue = entries.map(item=>({...item,sha256:item.sha256 ?? "",name:item.file.replace(/\.(mpackage|zip|xml)$/i,"")}));
+      // The player may be reading or reviewing a package from the list before.
+      if (!dialog.open || reviewing || removing) return;
+      const list = get("results"), top = list.scrollTop, inside = list.contains(document.activeElement);
+      render(selected?.file ? catalogue.find(item=>item.file===selected!.file) : selected);
+      list.scrollTop = top;
+      if (inside) list.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     } catch {
-      if (dialog.open) say("Community catalogue unavailable. Local files are still supported.",true);
+      if (dialog.open && !catalogue.length) say("Community catalogue unavailable. Local files are still supported.",true);
     }
   }
   function reset() {
@@ -388,7 +405,7 @@ namespace PackageManager {
     reset();
     dialog.showModal();
     void run("list");
-    if (!catalogue.length) void loadCatalogue();
+    void loadCatalogue();
   };
   button("close").onclick = () => dialog.close();
   dialog.oncancel = e => { if (button("close").disabled) e.preventDefault(); };

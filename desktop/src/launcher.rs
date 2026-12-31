@@ -17,6 +17,7 @@ mod packages;
 mod picker;
 mod presets;
 mod proxy;
+mod pulse;
 mod reader;
 mod relay;
 #[path = "../../crates/mud-client/src/shared_reader.rs"]
@@ -121,7 +122,10 @@ use std::{
     io::{Read, Write},
     path::{Component, Path, PathBuf},
     process::Stdio,
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    },
 };
 use tauri::{webview::NewWindowResponse, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
@@ -441,6 +445,9 @@ struct Launcher {
     directory: PathBuf,
     portable: bool,
     sessions: Mutex<BTreeMap<String, Option<bool>>>,
+    /// Counts the changes of `sessions`, and how many of them the page has read.
+    changes: AtomicUsize,
+    told: AtomicUsize,
     start: Mutex<Option<start::Start>>,
 }
 
@@ -477,6 +484,8 @@ impl Launcher {
             directory,
             portable,
             sessions: Mutex::default(),
+            changes: AtomicUsize::default(),
+            told: AtomicUsize::default(),
             start: Mutex::default(),
         })
     }
@@ -615,6 +624,13 @@ impl Launcher {
             }
         }
         Ok(profiles)
+    }
+
+    /// Notes what became of a started profile.
+    fn session(&self, name: String, state: Option<bool>) {
+        let mut sessions = self.sessions.lock().unwrap();
+        sessions.insert(name, state);
+        self.changes.fetch_add(1, Ordering::SeqCst);
     }
 
     fn settings(&self, filename: &str) -> Result<BTreeMap<String, Profile>> {
@@ -912,7 +928,9 @@ fn requested_profile(available: bool) -> relay::Requests {
 /// The state of each started profile: None while it runs, then whether it ended well.
 #[tauri::command]
 fn sessions(state: State<Launcher>) -> BTreeMap<String, Option<bool>> {
-    state.sessions.lock().unwrap().clone()
+    let sessions = state.sessions.lock().unwrap();
+    state.told.store(state.changes.load(Ordering::SeqCst), Ordering::SeqCst);
+    sessions.clone()
 }
 
 const MAX_DISPLAY_BYTES: u64 = 1024 * 1024;
@@ -1008,9 +1026,10 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
     if grouped {
         cmd.arg("--web");
         active.insert(name.clone(), None);
+        state.changes.fetch_add(1, Ordering::SeqCst);
         drop(active);
         if let Err(e) = tabs::start(app, cmd, name.clone(), asks) {
-            state.sessions.lock().unwrap().insert(name, Some(false));
+            state.session(name, Some(false));
             return Err(e);
         }
         return Ok(());
@@ -1029,6 +1048,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
     };
     crate::debug("Session process started");
     active.insert(name.clone(), None);
+    state.changes.fetch_add(1, Ordering::SeqCst);
     std::thread::spawn(move || {
         let ok = child.wait().is_ok_and(|s| s.success());
         crate::debug(if ok {
@@ -1039,7 +1059,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
         if let Some(key) = key {
             relay::detach(&name, &key);
         }
-        app.state::<Launcher>().sessions.lock().unwrap().insert(name, Some(ok));
+        app.state::<Launcher>().session(name, Some(ok));
     });
     Ok(())
 }
@@ -1174,17 +1194,13 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
             let manager = window.clone();
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    if manager
-                        .state::<tabs::Tabs>()
-                        .count
-                        .load(std::sync::atomic::Ordering::SeqCst)
-                        > 0
-                    {
+                    if manager.state::<tabs::Tabs>().count.load(Ordering::SeqCst) > 0 {
                         api.prevent_close();
                         let _ = manager.hide();
                     }
                 }
             });
+            pulse::start(app.handle().clone());
             crate::debug("Connection manager ready");
             Ok(())
         })
@@ -1758,6 +1774,8 @@ mod tests {
             directory: tmp.path().to_owned(),
             portable: false,
             sessions: Mutex::default(),
+            changes: AtomicUsize::default(),
+            told: AtomicUsize::default(),
             start: Mutex::default(),
         };
         let old = example();

@@ -59,7 +59,8 @@ answers on a device or emulator: set `ANDROID_SERIAL` to its name in `adb device
 [games whose owners asked to be listed](../../games/README.md) and, below them, games from
 [MUIndex](https://mu-index.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
 as on the desktop: see [Adding a game](../../desktop/README.md#adding-a-game) for the languages
-and for what MUIndex sees. The app contacts it only after the player opens **Find games**.
+and for what MUIndex sees. The app contacts it only after the player opens **Find games**,
+and keeps each list for an hour, or until Android ends the app.
 
 Choosing a game opens its page. **Play** also adds it to **My games**. Saving a login is
 optional: it is under **Sign in by itself**.
