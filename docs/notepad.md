@@ -18,6 +18,7 @@ A game can have 100 notes of up to 1 MiB each.
 
 M\*st formats a note while you write it. The Markdown signs, such as `**`, show only in the part
 where your cursor is. **Formatting** above the note lists them.
+In a narrow window this button is called **Aa**, and **Find** is a magnifying glass.
 
 | You type | You see |
 | --- | --- |

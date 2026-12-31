@@ -61,6 +61,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Aliases, triggers, timers and keys](docs/automation-editor.md)
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
 - [The chat panel](docs/chat-panel.md)
+- [Notes for each game](docs/notepad.md)
 - [Colors for color-blind players](docs/color-vision.md)
 - [Playing with a screen reader](docs/screen-reader.md)
 - [Recordings and replay](docs/replay.md)

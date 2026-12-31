@@ -36,6 +36,21 @@ if addMapMarker then
 end
 ```
 
+### Debugging
+
+As in Mudlet, `debug.getinfo` tells a script where a function or a call comes from, and `debug.traceback`
+lists the calls that led to a line:
+
+```lua
+local function greet() end
+local about = debug.getinfo(greet, "S")
+echo(about.short_src .. ", line " .. about.linedefined .. "\n")
+echo("Now at line " .. debug.getinfo(1, "l").currentline .. "\n")
+```
+
+`getinfo` takes a function or a call level. For a call level it leaves out the function itself. The rest of
+Lua's `debug` library, such as `debug.sethook` and `debug.getlocal`, is not there.
+
 ### Connection
 
 `getConnectionTransport()` returns three values: the kind of connection, whether it is
