@@ -17,7 +17,8 @@
   prompts are left out. Choose what is read under **Preferences → Accessibility**.
 - For screen readers without that mode too: questions such as "Name?" are read before you answer, a password field
   is called one, lost connections are announced, and quick text no longer replaces what was not read yet.
-- While the icon toolbar shows, the menu bar no longer repeats its **Map**, **Find** and **Console only** buttons.
+- While the icon toolbar shows, the menu bar no longer repeats its **Map** and **Console only** buttons.
+- The icon toolbar is shorter. **Packages** and **Find an action** (Ctrl+K) are in the Toolbox menu, **Errors** is in the Log menu, and **Record log** is there and beside the command line.
 - After a click in Preferences or another dialog you can type a command again without clicking the command line first.
 - With NVDA, the arrow keys work in the menus after F10, and letters are read again after a password instead of "star".
 - The portable version opens web pages in your own browser with your bookmarks and logins, not in a new empty profile.

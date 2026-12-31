@@ -56,23 +56,29 @@ try {
   assert.ok(await button("quit").isEnabled());
   assert.equal(await button("show-map").getAttribute("title"), "Map (Alt+M)");
 
-  // The toolbar's Map does the same as the menu bar's, so only one shows. Find waits in the Window menu.
-  const doubles = async () => [await shown("#toggle"), await shown("#find-open"), await shown('#toolbar [data-for="show-map"]')];
-  assert.deepEqual(await doubles(), [false, false, true]);
+  // The toolbar's Map does the same as the menu bar's, so only one shows. Find is in the menu bar only.
+  const doubles = async () => [await shown("#toggle"), await shown("#find-open"), await shown('#toolbar [data-for="show-map"]'), await page.locator('#toolbar [data-for*="find"]').count() > 0];
+  assert.deepEqual(await doubles(), [false, true, true, false]);
   await button("show-map").click();
   assert.ok(await shown("#side"));
   await button("show-map").click();
   assert.ok(!await shown("#side"));
-  await page.click("#window-menu summary");
-  await page.click("#menu-find");
-  assert.equal(await page.evaluate(() => document.activeElement.id), "find-input");
-  await page.keyboard.press("Escape");
+  for (const open of [() => page.click("#find-open"), async () => {
+    await page.click("#window-menu summary");
+    await page.click("#menu-find");
+  }]) {
+    await open();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "find-input");
+    assert.ok(await shown("#find-panel"));
+    await page.keyboard.press("Escape");
+    assert.ok(!await shown("#find-panel"));
+  }
   for (const [width, height] of [[700, 760], [1280, 480]]) {
     await page.setViewportSize({ width, height });
-    assert.deepEqual(await doubles(), [true, true, false], `${width} x ${height}`);
+    assert.deepEqual(await doubles(), [true, true, false, false], `${width} x ${height}`);
   }
   await page.setViewportSize({ width: 701, height: 481 });
-  assert.deepEqual(await doubles(), [false, false, true]);
+  assert.deepEqual(await doubles(), [false, true, true, false]);
   await page.setViewportSize({ width: 1280, height: 760 });
 
   // The address stays on one line. One too long for the window breaks before the port.
@@ -105,6 +111,10 @@ try {
   await page.waitForSelector('#toolbar button[data-for="mute"][aria-pressed="true"]');
   assert.equal(await page.evaluate(() => document.activeElement.id), "line");
 
+  assert.deepEqual(await page.locator("#toolbar button").evaluateAll(all => all.map(b => b.dataset.for)), [
+    "reconnect", "quit", "automation-triggers", "automation-aliases", "automation-timers", "automation-scripts",
+    "automation-keys", "show-map", "notepad-open", "mute", "display-open"]);
+
   // One Tab stop. The arrow keys skip a button that is off.
   assert.equal(await page.locator("#toolbar button").evaluateAll(all => all.filter(b => b.tabIndex === 0).length), 1);
   await button("display-open").focus();
@@ -115,7 +125,7 @@ try {
 
   // Names go when they do not fit. Every button stays on screen.
   assert.ok(await button("mute").locator("span").isVisible());
-  await page.setViewportSize({ width: 800, height: 760 });
+  await page.setViewportSize({ width: 720, height: 760 });
   await page.waitForSelector("#toolbar.tight");
   assert.ok(await page.locator("#toolbar").evaluate(bar => bar.scrollWidth <= bar.clientWidth));
   await page.setViewportSize({ width: 600, height: 760 });
@@ -145,7 +155,7 @@ try {
     assert.deepEqual([icon.count, icon.first, icon.hidden], [1, "svg", "true"], icon.id);
     if (icon.toolbar) assert.equal(icon.drawing, icon.toolbar, icon.id);
   }
-  assert.ok(icons.filter(icon => icon.toolbar).length >= 12);
+  assert.equal(icons.filter(icon => icon.toolbar).length, 11);
   assert.equal(new Set(icons.map(icon => icon.drawing)).size, icons.length);
   // A tooltip on the bar or a menu would show for every item inside it.
   assert.equal(await page.locator("#menubar[title], #menubar details[title], #menubar div[title]").count(), 0);
@@ -228,7 +238,7 @@ try {
   await page.waitForSelector("#toolbar:not(.tight)");
 
   // The command list leaves IRC out too.
-  await button("palette-open").click();
+  await page.keyboard.press("Control+k");
   await page.fill("#palette-query", "engine");
   assert.match(await page.locator("#palette-results").innerText(), /Search engine/);
   await page.fill("#palette-query", "nickname");
@@ -275,7 +285,7 @@ try {
   await page.locator("#display").waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.querySelector("#menubar").checkVisibility());
   assert.ok(!await shown("#toolbar"));
-  assert.deepEqual(await doubles(), [true, true, false], "the toolbar is off");
+  assert.deepEqual(await doubles(), [true, true, false, false], "the toolbar is off");
 
   // Little height left on a touch screen: the menu bar makes room for the game, and comes back with the height.
   const menus = () => page.locator("#menubar").isVisible();

@@ -59,8 +59,8 @@ A single line larger than the view limit shows its tail.
 
 ## Find text in the main console
 
-Choose **Window → Find in console** or press Ctrl+F (Command+F on macOS) from the command line
-or log. In the command line, a game binding for that shortcut wins. Enter a phrase to find
+Choose **Find** in the menu bar or press Ctrl+F (Command+F on macOS) from the command line
+or log. **Window → Find in console** does the same. In the command line, a game binding for that shortcut wins. Enter a phrase to find
 it literally, in upper or lower case. A match can span a colour change or link within one
 row. The search starts at the newest match. **Enter** and **Shift+Enter** move forward and
 backward, and wrap at either end.

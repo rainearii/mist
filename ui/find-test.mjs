@@ -258,7 +258,7 @@ try {
   await page.waitForSelector("#line:disabled",{timeout:15000});
   await input.press("Escape");
   await page.locator("#find-panel").waitFor({state:"hidden"});
-  assert.equal(await page.evaluate(()=>document.activeElement.parentElement.id),"window-menu");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"find-open");
   assert.deepEqual(errors,[]);
   console.log("Snapshot find, styled matches, navigation, live resume and hidden input passed");
 } finally {

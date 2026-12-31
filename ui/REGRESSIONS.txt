@@ -40,8 +40,10 @@ launcher-find-test.mjs, colours of the flag: "st" in the blue of the M (.flag sp
   without the span the check cannot read it.
 launcher-find-test.mjs, the MUIndex flag: the plain grey one of before has no star and cannot be read.
 
-Map, Find and Console only leave the menu bar while the toolbar shows, 30-DEC-2026. Each break seen by its test:
+Map and Console only leave the menu bar while the toolbar shows, 30-DEC-2026. Each break seen by its test:
 icon-toolbar-test.mjs: the style rule gone; the rule also with the toolbar switched off in Preferences
 embedded-test.mjs: Console only stays hidden while it is on; the cursor lost when it is switched off from its own button
 tour-test.mjs: the Map step without the toolbar's button;  find-test.mjs: closing Find after the client ended, back to a hidden button
 
+Find stays in the menu bar and neither search is on the toolbar, 30-DEC-2026. Seen to fail with the client from before the change:
+icon-toolbar-test.mjs: Find hidden, a longer toolbar;  find-test.mjs: closing Find after the client ended goes to its button

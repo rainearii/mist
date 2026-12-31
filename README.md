@@ -9,7 +9,7 @@ It started from [Mudlet](https://github.com/Mudlet/Mudlet) and owes a lot to the
 made it. If you already play with Mudlet, many of your scripts, packages and maps will work
 here too. The [porting notes](PORTING.md) list what doesn't yet.
 
-![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
+![A made-up game with the chat panel and the map open](docs/desktop.png)
 
 ## Download
 
@@ -44,7 +44,7 @@ signature and uses it at the next start.
 Run `mist` and pick a game under **Find games**, or enter a game's address and port and choose
 TLS, SSH or Telnet. Then choose **Connect**. [Playing in the desktop window](docs/getting-started.md) shows the rest.
 
-![Connection manager with a new game filled in](docs/launcher.png)
+![The list under Find games, with a game selected](docs/find-games.png)
 
 ## Getting help
 

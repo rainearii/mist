@@ -201,11 +201,10 @@ the same.
 ## Toolbar and menu bar
 
 A row of buttons under the menu bar opens the things you use most: connection, triggers,
-aliases, timers, scripts, keys, map, notepad, packages, errors, recording, mute, commands
-and preferences. Each button does the same as the menu item with that picture. When the
-names do not fit, only the pictures show; point at one to read its name. Narrow and very
-short windows leave the row out. The menu bar then has its own **Map**, **Find** and
-**Console only** buttons.
+aliases, timers, scripts, keys, map, notepad, mute and preferences. Each button does the
+same as the menu item with that picture. When the names do not fit, only the pictures show;
+point at one to read its name. Narrow and very short windows leave the row out. The menu bar
+then has its own **Map** and **Console only** buttons.
 
 **Options → Preferences → Appearance → Menus and buttons** turns the toolbar or menu bar
 off and sets the icon size. The menu bar can only be hidden while the toolbar is shown.

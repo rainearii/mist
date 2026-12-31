@@ -31,37 +31,46 @@ const xml = `<map><areas><area id="1" name="Harbour"/></areas><rooms>${rooms.map
   `<room id="${id}" area="1" title="${title}"><coord x="${x}" y="${y}" z="0"/>${exits(id).map(([way, to]) =>
     `<exit direction="${way}" target="${to}"/>`).join("")}</room>`).join("")}</rooms></map>`;
 
-const lua = `
-registerAnonymousEventHandler("sysConnectionEvent", function() centerview(1) end)
-setBorderTop(104)
-setBorderBottom(44)
-setBorderRight(330)
-Geyser.Mapper:new({name="map", x=-326, y=104, width=326, height=-44})
-local chat = Geyser.MiniConsole:new({name="chat", x=0, y=0, width="100%", height=100, fontSize=11, color="#0d1a24"})
-chat:cecho("<gold>Chat\\n")
-chat:cecho("<cyan>Mira tells you: <white>Meet me at the ferry landing.\\n")
-chat:cecho("<green>[Newbie] Tam: <white>How do I open the bell tower?\\n")
-chat:cecho("<green>[Newbie] Orla: <white>Ask the chandler for the key.\\n")
-local function gauge(name, x, colour, now, max)
-  local g = Geyser.Gauge:new({name=name, x=x, y=-38, width="31%", height=30})
-  g:setColor(colour)
-  g:setValue(now, max, "<center><b>"..name.." "..now.." / "..max.."</b></center>")
-end
-registerAnonymousEventHandler("gmcp.Char.Vitals", function()
-  local v = gmcp.Char.Vitals
-  gauge("Health", "1%", "#a8323e", v.hp, v.maxhp)
-  gauge("Mana", "34%", "#2f5fb3", v.mp, v.maxmp)
-  gauge("Stamina", "67%", "#2f8a5b", v.st, v.maxst)
-end)`;
-
+const prompt = (hp, mana) => `\x1b[1;32m${hp}hp\x1b[0m \x1b[1;34m${mana}m\x1b[0m >`;
 const story = [
-  "\x1b[1;36mHarbour Gate\x1b[0m",
-  "Salt wind blows through the open gate. Carts stand in line along the wall,",
-  "and a lamplighter is working his way down the street to the east.",
-  "\x1b[32mExits: north, east, south, west.\x1b[0m",
-  "\x1b[33mA gull watches you from the railing.\x1b[0m",
+  prompt(350, 120) + " look",
+  "\x1b[1;36mPier\x1b[0m",
+  "Nets hang from every post and drip on the planks. A grey cat",
+  "watches you from a barrel and does not blink.",
+  "\x1b[32mExits: north, south.\x1b[0m",
+  "\x1b[33mAn old netmaker is here, mending a net.\x1b[0m",
   "",
-  "The lamplighter nods to you.",
+  prompt(350, 120) + " ask netmaker about rats",
+  "\x1b[36mThe netmaker says, 'Big ones, up on the quay. Mind your ankles.'\x1b[0m",
+  "",
+  prompt(350, 120) + " north",
+  "\x1b[1;36mWest Quay\x1b[0m",
+  "Crates of salted cod are stacked higher than your head, and",
+  "something is moving behind them.",
+  "\x1b[32mExits: east, south.\x1b[0m",
+  "\x1b[33mA wharf rat the size of a dog is here, chewing on a rope.\x1b[0m",
+  "",
+  prompt(350, 120) + " kill rat",
+  "You swing your cutlass and \x1b[1;31mcut\x1b[0m a wharf rat.",
+  "A wharf rat \x1b[1;31mbites\x1b[0m your leg. Ouch!",
+  "You mutter a word and \x1b[1;35mblue sparks\x1b[0m jump from your hand.",
+  "A wharf rat is \x1b[1;31mbadly burned\x1b[0m.",
+  "A wharf rat \x1b[1;31mclaws\x1b[0m you.",
+  "You \x1b[1;31mskewer\x1b[0m a wharf rat. It squeals and lies still.",
+  "\x1b[1;33mYou gain 145 experience.\x1b[0m",
+  "",
+  prompt(286, 85) + " get all from corpse",
+  "You take 12 copper coins and a chewed brass key.",
+  "",
+  prompt(286, 85) + " east",
+  "\x1b[1;36mHarbour Gate\x1b[0m",
+  "Salt wind blows through the open gate. Carts stand in line",
+  "along the wall, and a lamplighter works his way east.",
+  "\x1b[32mExits: north, east, south, west.\x1b[0m",
+  "\x1b[33mA gate guard leans on his spear.\x1b[0m",
+  "\x1b[33mOrla the Tidewalker is here.\x1b[0m",
+  "",
+  "Orla waves at you.",
   "\x1b[35mA bell rings twice from the tower.\x1b[0m",
   "",
 ];
@@ -81,6 +90,37 @@ const pier = [
   "",
 ];
 const gmcp = (text) => Buffer.concat([Buffer.from([255, 250, 201]), Buffer.from(text), Buffer.from([255, 240])]);
+const newbie = (who, words) => ["newbie", who, `\x1b[1;32m[Newbie] ${who}:\x1b[0m ${words}`];
+const gossip = (who, words) => ["gossip", who, `\x1b[1;33m[Gossip] ${who}:\x1b[0m ${words}`];
+const tell = (who, words) => ["tell", who, `\x1b[1;36m${who} tells you:\x1b[0m ${words}`];
+const chat = [
+  gossip("Wick", "evening all"),
+  gossip("Sable", "hey wick"),
+  tell("Mira", "you around later?"),
+  gossip("Wick", "did they move the smith? cant find him"),
+  gossip("Sable", "he drinks at the Gull after dark"),
+  gossip("Wick", "of course he does"),
+  gossip("Bram", "anyone selling a lantern? mine fell in the harbour"),
+  gossip("Sable", "how"),
+  gossip("Bram", "dont ask"),
+  gossip("Wick", "lol"),
+  newbie("Tam", "hi, how do i get into the bell tower? door is locked"),
+  newbie("Orla", "chandler has the key. or kill rats on the quay, sometimes they drop one"),
+  newbie("Tam", "the RATS have the key??"),
+  newbie("Orla", "we dont question it"),
+  tell("Mira", "you still on for the lighthouse?"),
+  gossip("Sable", "ferry is back up btw"),
+  gossip("Bram", "finally"),
+  tell("Mira", "meet at the ferry landing, ill bring potions"),
+  newbie("Tam", "got it! ty Orla"),
+  newbie("Orla", "np :)"),
+  gossip("Wick", "grats Tam"),
+  gossip("Bram", "still need a lantern"),
+  gossip("Sable", "theres one behind the bar at the Gull"),
+  gossip("Bram", "how much"),
+  gossip("Sable", "ask nicely"),
+  tell("Mira", "ok im at the landing, no rush"),
+];
 const vitals = { hp: 286, maxhp: 350, mp: 85, maxmp: 120, st: 140, maxst: 160 };
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "mist-pictures-"));
@@ -93,14 +133,15 @@ const server = net.createServer((socket) => {
   socket.write(Buffer.from([255, 251, 201]));
   setTimeout(() => {
     socket.write(gmcp("Char.Vitals " + JSON.stringify(vitals)));
-    socket.write(story.join("\r\n") + "\r\n> ");
+    socket.write(story.join("\r\n") + "\r\n" + prompt(286, 85) + " ");
+    for (const [channel, talker, text] of chat)
+      socket.write(gmcp((channel === "tell" ? "Comm.Tell " : "Comm.Channel.Text ") + JSON.stringify({ channel, talker, text })));
   }, 1500);
 });
 try {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   fs.writeFileSync(path.join(home, "harbour.xml"), xml);
-  fs.writeFileSync(path.join(home, "harbour.lua"), lua);
 
   async function picture(name, args, act, seen = "A bell rings twice", viewport = { width: 1152, height: 800 }) {
     const child = spawn(
@@ -121,24 +162,30 @@ try {
     await page.screenshot({ path: path.join(output, name + ".png") });
   }
   const map = ["--map", path.join(home, "harbour.xml"), "--room", "1"];
-  await picture("desktop", [...map, "--script", path.join(home, "harbour.lua")]);
+  await picture("desktop", map, async (page) => {
+    await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
+  }, "A bell rings twice", { width: 1400, height: 1000 });
   await picture("walk", map, async (page) => {
     await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
     await page.fill("#room-query", "Orchard");
     await page.press("#room-query", "Enter");
     await page.locator("#search-results button").first().click();
     await page.locator("#walk").waitFor();
-  });
+  }, "A bell rings twice", { width: 1400, height: 1000 });
   plain = true;
   await picture("console", [], null, "The deckhand says", { width: 1000, height: 500 });
 
+  // The games in games/.
+  const listed = fs.readdirSync(new URL("../games/", import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    .map(({ name: id }) => ({ id, badge: true, ...JSON.parse(fs.readFileSync(new URL(`../games/${id}/game.json`, import.meta.url))) }));
+  const badges = Object.fromEntries(listed.map(({ id }) => [id, [...fs.readFileSync(new URL(`../games/${id}/badge.png`, import.meta.url))]]));
   const page = await browser.newPage({ viewport: { width: 880, height: 710 }, colorScheme: "dark" });
-  await page.addInitScript(() => {
+  await page.addInitScript(({ listed, badges }) => {
     Object.defineProperty(navigator, "userAgent", { value: "Windows NT 10.0" });
-    window.__TAURI_INTERNALS__ = { invoke: async (name) => ({
-      profiles: [], encodings: [], sessions: {}, listed_games: [{ id: "harbour", name: "Harbour", language: "English" }], saved_login: { supported: true, name: null }, profile_opened: false,
+    window.__TAURI_INTERNALS__ = { invoke: async (name, args) => name === "listed_badge" ? new Uint8Array(badges[args.id]).buffer : ({
+      profiles: [], encodings: [], sessions: {}, listed_games: listed, saved_login: { supported: true, name: null }, profile_opened: false,
     })[name] ?? null };
-  });
+  }, { listed, badges });
   await page.goto(new URL("../desktop/launcher/index.html", import.meta.url).href);
   await page.waitForSelector("#name:focus");
   await page.fill("#name", "My game");
@@ -146,6 +193,11 @@ try {
   await page.fill("#port", "4000");
   await pause(500);
   await page.screenshot({ path: path.join(output, "launcher.png") });
+  await page.getByRole("tab", { name: "Find games" }).click();
+  await page.getByText("Procedural Realms").first().click();
+  await page.getByText("Loading more games").waitFor({ state: "hidden" });
+  await pause(1000);
+  await page.screenshot({ path: path.join(output, "find-games.png") });
 } finally {
   for (const child of children) child.kill();
   server.close();

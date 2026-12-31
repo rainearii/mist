@@ -1681,9 +1681,9 @@ body.menu-keys-off #menubar details button[data-shortcut]:not(#emergency)::after
 #panel-choices small {color:#aaa;margin-left:auto;padding-left:3px}
 #panels .userwindow:focus {outline:2px solid var(--sea);outline-offset:-2px}
 
-/* The toolbar has Map, and the Window menu has the other two. The way out of Console only stays in sight. */
+/* The toolbar has Map, and the Window menu has Console only. The way out of Console only stays in sight. */
 @media (min-width:701px) and (min-height:481px) {
-  #menubar:has(+ #toolbar:not([hidden])) > :is(#toggle,#find-open,#focus-log:not([aria-pressed=true])) {display:none}
+  #menubar:has(+ #toolbar:not([hidden])) > :is(#toggle,#focus-log:not([aria-pressed=true])) {display:none}
 }
 /* The same controls are available in Window on small screens. */
 @media (max-width:560px) {

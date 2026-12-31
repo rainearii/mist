@@ -1721,7 +1721,6 @@ function closeFind(restore = true, returnFocus = restore) {
   splitConsole();
   if (paused) logView.scrollTop = findTop;
   else if (current) renderLog(current.lines);
-  // With the toolbar on, Find is only in the Window menu.
   if (returnFocus) (!field.disabled ? field : findOpen.checkVisibility() ? findOpen : document.querySelector<HTMLElement>("#window-menu summary")!).focus({preventScroll:true});
 }
 findOpen.onclick = openFind;

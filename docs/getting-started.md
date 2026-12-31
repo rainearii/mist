@@ -46,7 +46,7 @@ To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
 **Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while you play and
 saves by itself to `notes.txt` in the profile folder.
 
-![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](desktop.png)
+![A made-up game with the chat panel and the map open](desktop.png)
 
 ### Reading
 
