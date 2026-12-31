@@ -131,6 +131,11 @@ public final class Session extends Service {
             startForeground(1, notification);
     }
 
+    /** Holds "on" or "off" for all games. A game writes it too. */
+    static File readerFile(Context context) {
+        return new File(context.getFilesDir(), "screen-reader");
+    }
+
     private void launch(String name) {
         Game game = Game.find(this, name);
         if (game == null) {
@@ -152,6 +157,7 @@ public final class Session extends Service {
         builder.environment().put("HOME", getFilesDir().getPath());
         builder.environment().put("TMPDIR", getCacheDir().getPath());
         builder.environment().put("MUD_PROFILE_PIPE", key.toString());
+        builder.environment().put("MIST_SCREEN_READER_FILE", readerFile(this).getPath());
         try {
             process = builder.start();
         } catch (IOException error) {

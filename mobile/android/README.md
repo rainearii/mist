@@ -50,13 +50,29 @@ release key, whose password `build.py` reads from standard input. Players can on
 update to an app signed with the same key, so keep that key safe.
 
 Check the build script itself with `python3 mobile/android/test_build.py`.
+`python3 mobile/android/test_device.py` runs the checks of imported files, addresses and MUIndex
+answers on a device or emulator: set `ANDROID_SERIAL` to its name in `adb devices`, or it skips them.
 
 ## Games
 
-The first screen lists the games the player has added, under **Your games**. The
-app comes with none: **Add a game** asks for an address and port.
+**My games** lists the games the player has added. **Find games** shows the
+[games whose owners asked to be listed](../../games/README.md) and, below them, games from
+[MUIndex](https://mu-index.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
+as on the desktop: see [Adding a game](../../desktop/README.md#adding-a-game) for the languages
+and for what MUIndex sees. The app contacts it only after the player opens **Find games**.
 
-For SSH it also asks for a user, a private key file and, if the game has one, an
+Choosing a game opens its page. **Play** also adds it to **My games**. Saving a login is
+optional: it is under **Sign in by itself**.
+
+**Screen reader mode** under **My games** is one choice for all games. A game takes it over when you
+open it. See [Playing with a screen reader](../../docs/screen-reader.md).
+
+For another game, **Add a game** asks for a name, an address and a port. **Import from
+MUSHclient** takes these three from a world file (`.mcl`) and nothing else.
+
+**Licences** under **My games** credits the code and fonts in the app, with their full texts.
+
+For SSH the form also asks for a user, a private key file and, if the game has one, an
 **SSH subsystem**. For Tsunami enter `telnet@thebigwave.net`; without it vitals, the
 map and the window width do not work over SSH.
 

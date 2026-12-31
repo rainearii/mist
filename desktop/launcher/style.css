@@ -76,11 +76,11 @@ main {flex:1}
 .tabs {background:#3d3e43;padding:9px 8px 0;border:1px solid var(--line);border-bottom:0}
 .tabs button {padding:6px 2px;flex:1 1 auto;font-size:12px}
 .library,.info-body,#library-help {border:1px solid #525358;background:#191a1e}
-#my-games {margin:0 0 7px;font-size:14px;font-weight:600}
+#game-tabs button {font-size:14px}
 .library {flex:1;min-height:105px;overflow:auto;padding:6px}
 #list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(108px,100%),1fr));gap:5px}
 #list button {position:relative;display:flex;align-items:center;gap:6px;min-height:44px;padding:5px;line-height:1.18;overflow-wrap:anywhere;text-align:left;background:#283d47;border-color:#375766}
-#list button::before {content:attr(data-mark);flex:none;display:grid;place-items:center;width:23px;height:23px;background:#15171c66;border-radius:50%;font:600 15px Georgia,serif;color:#afeee4}
+#list button::before {content:attr(data-mark);content:attr(data-mark) / "";flex:none;display:grid;place-items:center;width:23px;height:23px;background:#15171c66;border-radius:50%;font:600 15px Georgia,serif;color:#afeee4}
 #list button:nth-child(4n+2) {background:#493850;border-color:#684b73}
 #list button:nth-child(4n+3) {background:#2d493c;border-color:#406c59}
 #list button:nth-child(4n) {background:#58422e;border-color:#755434}
@@ -123,7 +123,8 @@ main {flex:1}
 #status:empty {display:none}
 footer {margin-top:10px}
 footer .actions {gap:6px}
-footer .check {gap:8px}
+footer .switches {display:grid;gap:6px;margin-right:auto}
+footer .check {gap:8px;margin:0}
 footer .check input {flex:none}
 @media(max-width:850px) {
   main {grid-template-columns:minmax(250px,44fr) minmax(376px,56fr);padding:10px;gap:10px}
@@ -143,7 +144,7 @@ footer .check input {flex:none}
 
 #more-games {position:relative;border:0;margin:0;padding:0;flex:auto}
 #more-games summary {list-style:none;padding:6px 9px;border:1px solid var(--line);border-radius:4px;background:#3e4045;color:inherit;font-size:12px;text-align:center}
-#more-games summary::after {content:" ▴";color:var(--muted)}
+#more-games summary::after {content:" ▴";content:" ▴" / "";color:var(--muted)}
 #more-games > div {display:grid;position:absolute;bottom:calc(100% + 4px);left:0;padding:4px;background:#33353a;border:1px solid var(--line);z-index:1;border-radius:5px;box-shadow:0 4px 12px #0006;min-width:138px}
 #more-games button {text-align:left;background:transparent;border-color:transparent}
 #more-games button:hover,#more-games summary:hover {background:#51535a}
@@ -188,7 +189,7 @@ footer .check input {flex:none}
 #list button[data-colour]:not([data-colour=""])[aria-current=true] {border-color:var(--sea)}
 
 .setup-row {display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
-.theme-picker {display:flex;align-items:center;margin:0 0 3px auto;gap:6px;flex:none;color:var(--muted);font-size:12px}
+.theme-picker {margin-left:auto;display:flex;align-items:center;margin:0 0 3px;gap:6px;flex:none;color:var(--muted);font-size:12px}
 .theme-picker select {width:auto;padding:4px 6px}
 @media (max-width:345px) {.theme-picker span {display:none}}
 

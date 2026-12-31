@@ -140,10 +140,11 @@ terminal parser uses up are not affected.
 
 ### Make room for game text
 
-If package panels crowd the main log, select **Console only** in the menu bar. Game output
-then fills the console area and hides package widgets and docked windows. Select it again
-to bring them back. It affects only this view and resets on reload. Packages keep running,
-including triggers that redirect or hide text. The sidebar has its own toggle.
+If package panels crowd the main log, choose **Window → Console only**. Game output then
+fills the console area and hides package widgets and docked windows. To bring them back,
+choose it again or select **Console only** in the menu bar. It affects only this view
+and resets on reload. Packages keep running, including triggers that redirect or hide
+text. The sidebar has its own toggle.
 
 To place one [script window](user-windows.md#set-a-precise-position-and-size) without
 dragging, choose **Move…** from its docking menu. You can center it or enter an exact
@@ -162,6 +163,8 @@ the same.
   Game and script colors take priority. Reset both to restore the original defaults.
 - **Appearance → Chat panel** says when the [chat panel](chat-panel.md) shows, and sets its
   colors. Until you choose some it uses those of the console.
+- **Appearance → Color vision** shifts [colors you mix up](color-vision.md) in the console, the chat panel and
+  M\*st's own marks. It is off at first.
 - **Appearance → ANSI colors** replaces the sixteen standard colors in the main console,
   for text and backgrounds. Each swatch shows text on the selected background. Exact
   matches of the original RGB color from scripts or truecolor sequences change too. Other
@@ -201,7 +204,8 @@ A row of buttons under the menu bar opens the things you use most: connection, t
 aliases, timers, scripts, keys, map, notepad, packages, errors, recording, mute, commands
 and preferences. Each button does the same as the menu item with that picture. When the
 names do not fit, only the pictures show; point at one to read its name. Narrow and very
-short windows leave the row out.
+short windows leave the row out. The menu bar then has its own **Map**, **Find** and
+**Console only** buttons.
 
 **Options → Preferences → Appearance → Menus and buttons** turns the toolbar or menu bar
 off and sets the icon size. The menu bar can only be hidden while the toolbar is shown.
@@ -811,5 +815,5 @@ A similar control does not imply the Lua key is implemented.
 | Editor | Text size, wrapping, indentation, line numbers, editable syntax colors and [Lua completion](automation-editor.md#lua-completion) | Draft completion tracks active blocks but approximates incomplete code and multiline `until` conditions |
 | Mapper | Grid, IDs, borders, zoom, terrain outlines and saved perspective floor switches and camera angles with magnification | Terrain tiles use separate controls |
 | Connection and privacy | Protocol switches, encoding, password reveal control and [Discord status](discord.md) | Blanket TLS error bypass and permanent unmasking are deliberately excluded |
-| Accessibility | Incoming announcements, output review shortcuts, script speech captions, reduced motion, blinking text, button and icon size, focus outlines and optional screen reader advertising | Server response varies |
-| Chat and shortcuts | [IRC chat defaults](irc.md), separate sharing tools, 44 configurable menu shortcuts including function keys | Reserved browser and navigation keys |
+| Accessibility | Incoming announcements, [screen reader mode](screen-reader.md), output review shortcuts, script speech captions, reduced motion, blinking text, button and icon size, focus outlines and optional screen reader advertising | Server response varies |
+| Chat and shortcuts | [IRC chat defaults](irc.md), separate sharing tools, 48 configurable menu shortcuts including function keys | Reserved browser and navigation keys |

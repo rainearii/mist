@@ -49,7 +49,7 @@ try {
   page.on("pageerror", error => errors.push(error));
   page.setDefaultTimeout(5000);
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.locator("#toggle").click();
+  await page.locator(':is(#toggle,#toolbar [data-for="show-map"]):visible').click();
   await page.locator("#open-areas").click();
   await page.locator('#area-overview button[data-id="2"]').click();
   const rooms=page.locator("#area-rooms");

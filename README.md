@@ -1,16 +1,15 @@
+![Mist. Live your next adventure word by word. An open-source client for online text games.](docs/banner.png)
+
 # M\*st
 
-M\*st is a client for text games (MUDs). You play over Telnet, TLS or SSH, in a desktop
-window or a terminal. It loads Mudlet packages, scripts and map files, runs their triggers,
-aliases and timers, and draws their maps, gauges and chat panels in the desktop window.
+M\*st is a client for online text games. Pick a game from the list or type in an address,
+and start playing.
 
-This is a preview. The [porting notes](PORTING.md) list what is missing and what differs
-from Mudlet on purpose.
+It started from [Mudlet](https://github.com/Mudlet/Mudlet) and owes a lot to the people who
+made it. If you already play with Mudlet, many of your scripts, packages and maps will work
+here too. The [porting notes](PORTING.md) list what doesn't yet.
 
 ![A game window with a chat panel, a map and three gauges drawn by a script, using a made-up game](docs/desktop.png)
-
-M\*st is based on [Mudlet](https://github.com/Mudlet/Mudlet). The name is
-pronounced **Mist** and combines M\* with the last two letters of Rust.
 
 ## Download
 
@@ -32,8 +31,8 @@ Windows, Linux and Android.
 
 Before you open the file, compare its SHA-256 checksum with the one on the release page.
 
-The Android version is new and less tested. So is the version that runs
-[inside a web browser](docs/browser.md).
+There's also a [browser version](docs/browser.md) that a game can put on its website, so its
+players don't have to install anything.
 
 On Windows and Linux, your games and settings stay in the `data` folder beside the program.
 There, M\*st also looks for a newer version when the connection manager opens, checks its
@@ -42,8 +41,8 @@ signature and uses it at the next start.
 
 ## Start playing
 
-Run `mist`, enter the game's address and port, choose TLS, SSH or Telnet, and choose
-**Connect**. [Playing in the desktop window](docs/getting-started.md) shows the rest.
+Run `mist` and pick a game under **Find games**, or enter a game's address and port and choose
+TLS, SSH or Telnet. Then choose **Connect**. [Playing in the desktop window](docs/getting-started.md) shows the rest.
 
 ![Connection manager with a new game filled in](docs/launcher.png)
 
@@ -62,6 +61,8 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Aliases, triggers, timers and keys](docs/automation-editor.md)
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
 - [The chat panel](docs/chat-panel.md)
+- [Colors for color-blind players](docs/color-vision.md)
+- [Playing with a screen reader](docs/screen-reader.md)
 - [Recordings and replay](docs/replay.md)
 - [Connection manager: SSH keys, tabs and saved passwords](desktop/README.md)
 - [The portable folder and updates](docs/portable.md)
@@ -87,7 +88,8 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 You can [host M\*st for your players](server/README.md) and
 [allow only your game](server/README.md#allow-only-your-game).
 Your players can [sign in with a passkey](docs/passkey-gateway.md) if your website uses them.
-You can also [ask to have your game listed](games/README.md).
+You can also [ask to have your game listed](games/README.md) and put a
+[badge](games/README.md#badges-for-your-website) on your website.
 
 ## For developers
 
@@ -97,8 +99,6 @@ You can also [ask to have your game listed](games/README.md).
 - [Porting notes](PORTING.md)
 - [Security review](docs/security-audit.md)
 - [Changes](CHANGELOG.md)
-
-Version 1.0 waits for a checked list of games to choose from.
 
 Two plans are not finished: [OpenID Connect sign-in](docs/oidc.md) and
 [Steam](docs/steam.md).
@@ -123,3 +123,10 @@ The archive includes the original [MIT and Bitstream Vera notices](https://githu
 Optional Google Fonts downloads retain their own SIL Open Font License
 and copyright notices. See the [font manifest](crates/mud-client/fonts/packs.json)
 for the exact source files and hashes.
+
+Most games under **Find games** on the desktop and on Android come from [MUIndex](https://mu-index.com)
+([source](https://github.com/SharpMUSH/MUIndex)), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). M\*st loads that list when you
+open the tab, and shows a selection of the games and their details. MUIndex connects to the games to see whether
+they answer. Descriptions, genres and many player counts are what the games say about themselves, or come from
+other lists. Neither MUIndex nor M\*st verifies those. MUIndex does not endorse M\*st.

@@ -8,8 +8,8 @@ To build it yourself, see the [desktop launcher](../desktop/README.md).
 
 ## Connect to a game
 
-1. Enter the game's address and port in **Connect to**. The game's website lists
-   both. M\*st comes without a list of games.
+1. Choose a game under **Find games**, which fills in its address and port. Or enter them
+   yourself in **Connect to**. The game's website lists both.
 2. Choose the transport. Use **TLS** or **SSH** if the game offers it. Telnet is
    not encrypted.
 3. Choose **Connect**. The game window opens.
@@ -19,6 +19,9 @@ To build it yourself, see the [desktop launcher](../desktop/README.md).
 **Save** remembers the settings without connecting. **My games** opens a saved game
 again. **Remove** takes a game off the list and keeps its files.
 **Options** has settings for scripts, logging and maps.
+
+If you use a screen reader, turn on **Screen reader mode** here first. See
+[Playing with a screen reader](screen-reader.md).
 
 If something does not work, see [troubleshooting](troubleshooting.md).
 
@@ -35,8 +38,9 @@ The menus:
   backups and the notepad.
 - **Log:** output review, script errors, recording and sharing.
 - **Map:** the map, vitals and movement controls.
-- **Options:** Preferences, timestamps, the compact input line, history, multiline input, and
-  switches to mute all media, script sounds or game sounds.
+- **Options:** Preferences, timestamps, the compact input line, history, multiline input,
+  switches to mute all media, script sounds or game sounds, and
+  [screen reader mode](screen-reader.md).
 
 To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
 **Toolbox → Notepad** (Alt+N) keeps notes for this game. It stays open while you play and
@@ -55,6 +59,8 @@ saves by itself to `notes.txt` in the profile folder.
 - When a game suggests a command (MXP), you can
   [review it](telnet.md#review-commands-suggested-by-the-game) before you put it in your
   command line to edit.
+
+- If you mix up some colors, M\*st can [shift them](color-vision.md).
 
 ### Maps
 

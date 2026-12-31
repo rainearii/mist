@@ -191,7 +191,7 @@ try {
   });
   page.setDefaultTimeout(15000); // software rendering is slow
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   await page.waitForFunction(() => current?.map?.rooms.some(room => room.id === 1));
   await page.click("#atlas-open");
   await page.getByText("3 rooms · 2 floors", { exact: true }).waitFor();

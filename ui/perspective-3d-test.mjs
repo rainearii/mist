@@ -103,7 +103,7 @@ with zipfile.ZipFile(sys.argv[1],"w") as z:
   page.on("request", request => { if (request.url().includes(".glb")) models.push(request.url()); });
   page.setDefaultTimeout(15000); // software rendering is slow
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
 
   const front = page.locator("#perspective canvas[role=img]");
   const solid = page.locator("#perspective canvas.map3d");

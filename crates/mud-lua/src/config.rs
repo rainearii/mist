@@ -122,7 +122,52 @@ fn switch_key(key: &str) -> (&str, bool) {
     }
 }
 
+/// The colors that the player mixes up, chosen under Preferences.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorVision {
+    #[default]
+    Off,
+    Protan,
+    Deutan,
+    Tritan,
+}
+
+impl ColorVision {
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Protan => "protan",
+            Self::Deutan => "deutan",
+            Self::Tritan => "tritan",
+        }
+    }
+
+    /// Colors for packages, bright enough for black. ui/color-vision-test.mjs
+    /// checks how far apart each kind of color vision sees them.
+    fn colors(self) -> [(&'static str, &'static str); 5] {
+        let [good, warning, bad, info, neutral] = match self {
+            Self::Off => ["#4cd07d", "#f0c040", "#f05050", "#6aa8ff", "#a0a0a0"],
+            Self::Protan => ["#66e6ff", "#ffbf00", "#ff0000", "#b366ff", "#8c8c8c"],
+            Self::Deutan => ["#66e6ff", "#ffdf80", "#df4020", "#994ce6", "#8c8c8c"],
+            Self::Tritan => ["#1aff40", "#ffbf00", "#ff002b", "#4c73e6", "#a0a0a0"],
+        };
+        [
+            ("good", good),
+            ("warning", warning),
+            ("bad", bad),
+            ("info", info),
+            ("neutral", neutral),
+        ]
+    }
+}
+
 pub struct Config {
+    color_vision: ColorVision,
     /// Distance, tilt from overhead, azimuth and roll in degrees.
     pub camera: [f64; 4],
     pub default_area_visible: Option<bool>,
@@ -163,6 +208,7 @@ pub type SharedConfig = Rc<RefCell<Config>>;
 impl Config {
     pub fn new(automation: SharedAutomation) -> Self {
         Self {
+            color_vision: ColorVision::Off,
             camera: default_camera(),
             default_area_visible: None,
             automation,
@@ -284,6 +330,9 @@ pub fn register(lua: &Lua, config: &SharedConfig) -> mlua::Result<()> {
         drop(c);
         crate::automation::media::report_msp_refusal(lua, &automation, false)?;
         ret(lua, true)
+    })?;
+    registrar.add("mistVisionColors", config, |lua, config, _| {
+        ret(lua, lua.create_table_from(config.color_vision.colors())?)
     })?;
     registrar.add("getConfig", config, get_config)?;
     registrar.add_shared("setConfig", config, set_config)
@@ -608,6 +657,7 @@ fn get_config(lua: &Lua, config: &mut Config, a: &Args) -> Ret {
         "mapInfoColor" => ret(lua, lua.create_sequence_from(config.info_color)?),
         "serverEncoding" => ret(lua, config.automation.borrow().wire.lua_encoding()),
         "mobileLayout" => ret(lua, false),
+        "colorVision" => ret(lua, config.color_vision.name()),
         "logDirectory"
         | "blankLinesBehaviour"
         | "foregroundColor"
@@ -740,6 +790,21 @@ pub fn apply_console_preferences(
     set_switch(lua, shared, "announceIncomingText", announce)?;
     set_switch(lua, shared, "alertOnNewData", activity)?;
     set_switch(lua, shared, "f3SearchEnabled", f3)
+}
+
+pub fn apply_color_vision(lua: &Lua, shared: &SharedConfig, kind: ColorVision) -> mlua::Result<()> {
+    let mut config = shared
+        .try_borrow_mut()
+        .map_err(|_| mlua::Error::runtime("settings are in use"))?;
+    if std::mem::replace(&mut config.color_vision, kind) == kind {
+        return Ok(());
+    }
+    let automation = config.automation.clone();
+    drop(config);
+    let args = ["colorVision", kind.name()].map(|text| lua.create_string(text).map(Value::String));
+    let args = args.into_iter().collect::<mlua::Result<_>>()?;
+    raise_event(lua, &automation, "sysSettingChanged", &args);
+    Ok(())
 }
 
 pub fn apply_media_mutes(lua: &Lua, shared: &SharedConfig, api: bool, game: bool) -> mlua::Result<()> {

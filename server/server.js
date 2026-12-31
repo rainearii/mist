@@ -85,9 +85,10 @@ if (require.main === module) {
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit());
   start(settings).on('listening', () => {
     const [{ name, host, port, tls }] = settings.games;
+    const extra = settings.games.filter(game => game.listed).length;
     console.log(settings.only
       ? `Players can only connect to ${name} (${tls ? 'tls' : 'telnet'}://${host}:${port}).`
-      : `Players can choose from ${settings.games.length} games. To allow only yours, set MIST_ONLY_GAME; see README.md.`);
+      : `Players can choose from ${settings.games.length} games${extra ? `, ${extra} of them listed with M*st` : ''}. To allow only yours, set MIST_ONLY_GAME; see README.md.`);
     console.log(`Listening on http://${settings.host}:${settings.port}/`);
   });
 }

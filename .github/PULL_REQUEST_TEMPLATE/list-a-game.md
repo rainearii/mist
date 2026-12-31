@@ -16,6 +16,12 @@
 - [ ] I added `badge.png`. The artist is:
 - [ ] I made it or may share it, and M\*st and copies of M\*st may include it unchanged
 
+## Player count (MSSP)
+
+<!-- Optional. Your game is listed either way. See "Player count" in games/README.md. -->
+
+- [ ] M\*st and copies of M\*st may ask my game for its MSSP status. The address is `mssp` in `game.json`:
+
 ## Check
 
 <!-- To remove a listing, only the first and the last two apply. -->

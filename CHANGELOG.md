@@ -1,5 +1,29 @@
 # Changes
 
+## 0.7.0 (December 2026)
+
+- **Find games**, a tab beside **My games**: games whose owners [asked to be listed](games/README.md), with their
+  badge, description and address. Mark favorites to keep them at the top. The first two are Procedural Realms and Tsunami.
+  Below them are hundreds more from [MUIndex](https://mu-index.com) (CC BY 4.0). Player counts come from there too.
+  Sites with the browser version show the first kind only, and only if the host [turns that on](server/README.md#games-listed-with-mst).
+- [Android](mobile/android/README.md#games): **Find games** has both kinds, with a search. Each game has its own page, where you play
+  it, add it, or save a login if you want one. **Import from MUSHclient** takes the name, address and port from a world file.
+- [Color vision](docs/color-vision.md): M*st can shift colors you mix up, red and green or blue and yellow, in the
+  console, the chat panel, the map and the bars. It is off until you choose it under **Preferences → Appearance →
+  Color vision**. Scripts, logs and copied text keep the colors of the game. Packages can ask for matching colors.
+- [Screen reader mode](docs/screen-reader.md): turn it on in the connection manager or the Android
+  app, or press **Alt+Shift+R** in a game. Keys then repeat the last ten lines
+  and read your room, health and gauges, F7 opens the game's text as a text field, and rows of signs and repeated
+  prompts are left out. Choose what is read under **Preferences → Accessibility**.
+- For screen readers without that mode too: questions such as "Name?" are read before you answer, a password field
+  is called one, lost connections are announced, and quick text no longer replaces what was not read yet.
+- While the icon toolbar shows, the menu bar no longer repeats its **Map**, **Find** and **Console only** buttons.
+- After a click in Preferences or another dialog you can type a command again without clicking the command line first.
+- With NVDA, the arrow keys work in the menus after F10, and letters are read again after a password instead of "star".
+- The portable version opens web pages in your own browser with your bookmarks and logins, not in a new empty profile.
+- Android: with the phone on its side, the menus make room for the text of the game while the keyboard is open.
+- Screen readers say the name of the program as "Mist" in window titles and on hosted pages, and read the tour for new players.
+
 ## 0.6.4 (December 2026)
 
 - [Chat panel](docs/chat-panel.md): games that send chat separately (GMCP) get a window with tabs for channels,

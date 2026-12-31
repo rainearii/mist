@@ -16,6 +16,7 @@ namespace Preferences {
     splitScroll?:boolean;
     chatPanel?:"auto"|"always"|"off";
     chatForeground?:string; chatBackground?:string;
+    colorVision?:ColorVision.Kind; colorVisionStrength?:number;
     scrollClick?:"middle"|"ctrlMiddle"|"shiftMiddle"|"altMiddle"|"off";
     webSearch?:"off"|"google"|"duckduckgo"|"bing";
     menuLanguage?:MenuLanguage.Code;
@@ -34,6 +35,7 @@ namespace Preferences {
     luaText:string; luaBackground:string; luaGutter:string; luaKeyword:string;
     luaString:string; luaNumber:string; luaCall:string; luaComment:string;
     editorWrap:boolean; announcements:boolean; speechCaptions:boolean; reviewKey:"off"|"f7"|"ctrlf7"; reduceMotion:boolean; blink:boolean; iconSize:number; discord:boolean; discordId:string; focusOutline:boolean; shortcuts:boolean; menuKeys:Record<string,string>;
+    reader?:Speak.Settings;
   }
   const form = byId("display-form") as HTMLFormElement;
   const control = (key:string) => form.elements.namedItem(key) as HTMLInputElement;
@@ -419,9 +421,38 @@ namespace Preferences {
     byId("log-name-preview").textContent = valid ?
       MenuLanguage.text("Example: ")+"session-"+(label ? label+"--" : "")+"123456-0"+extension : warning;
   }
+  // Text as a game sends it, with the basic 16 and some exact colors.
+  const visionSample:[string,string,string?][][] = [
+    [["Guard","#800000"],[" hits you. ",""],["You heal.","#008000"]],
+    [["HP 21","#ff0000"],["  ",""],["SP 80","#00ff00"],["  ",""],["XP 140","#ffff00"]],
+    [["[Tell]","#800080"],["  ",""],["[Party]","#000080"],["  ",""],["[Say]","#008080"]],
+    [["a rusty key","#d7875f"],["  ",""],["a healing herb","#87af5f"]],
+    [[" DANGER ","#ffffff","#af0000"],["  ",""],[" SAFE ","#ffffff","#005f00"]],
+  ];
+  function previewVision() {
+    const kind = control("colorVision").value as ColorVision.Kind | "off", strength = control("colorVisionStrength");
+    strength.disabled = kind === "off";
+    byId("vision-strength").textContent = strength.value+"%";
+    const view = {fg:control("foreground").value,bg:control("background").value,light:draftPalette("foreground")===lightDefaults,
+      ansi:swatches.map(({input}) => input.dataset.custom==="true" ? input.value : "")};
+    dialog.querySelectorAll("#vision-samples pre").forEach((box,after) => {
+      (box as HTMLElement).style.color = view.fg;
+      (box as HTMLElement).style.backgroundColor = view.bg;
+      box.replaceChildren(...visionSample.flatMap((line,i) => [...i ? ["\n"] : [],...line.map(([text,fg,bg]) => {
+        const span = document.createElement("span");
+        const run = {fg,bg:bg ?? "#000000",defaultFg:!fg,defaultBg:!bg};
+        const seen = after && kind !== "off" ? ColorVision.text(run,view,kind,strength.valueAsNumber/100) : {};
+        span.textContent = text;
+        span.style.color = seen.fg ?? ColorVision.normal(run,view);
+        span.style.backgroundColor = seen.bg ?? bg ?? "";
+        return span;
+      })]));
+    });
+  }
   const preview = () => {
     previewLogName();
     previewEditor();
+    previewVision();
     const sample = byId("pref-sample");
     sample.style.color = control("foreground").value;
     sample.style.backgroundColor = control("background").value;
@@ -461,7 +492,13 @@ namespace Preferences {
   };
   form.addEventListener("input",preview);
   const keyChoices = new Map<string,HTMLSelectElement>();
+  const savedKeys = new Map<string,string>();
+  const isHidden = (select:HTMLSelectElement) => select.parentElement!.hidden;
   function checkKeys() {
+    // A key of screen reader mode whose row does not show gives way: the player could not change it here.
+    const shown = [...keyChoices.values()].filter(select => !isHidden(select)).map(select => select.value);
+    for (const [id,select] of keyChoices)
+      if (isHidden(select)) select.value = shown.includes(savedKeys.get(id)!) ? "" : savedKeys.get(id)!;
     const conflicts = new Set<string>();
     const used = new Set<string>();
     for (const select of keyChoices.values()) {
@@ -520,6 +557,9 @@ namespace Preferences {
     }
     const titles = keys.querySelectorAll("dt");
     for (const [i,{button,original,label}] of menuBindings.entries()) {
+      // The keys of screen reader mode show with it.
+      titles[i].hidden = (titles[i].nextElementSibling as HTMLElement).hidden =
+        button.hidden && button.id.startsWith("reader-");
       titles[i].textContent = MenuLanguage.text(label);
       const select = keyChoices.get(button.id);
       if (select) {
@@ -527,6 +567,7 @@ namespace Preferences {
         select.options[0].text = MenuLanguage.text("Unassigned");
         select.querySelector("optgroup")!.label = MenuLanguage.text("Function keys");
         select.value = overrides[button.id] ?? original;
+        savedKeys.set(button.id,select.value);
       }
     }
     checkKeys();
@@ -571,6 +612,8 @@ namespace Preferences {
     loadAnsi(settings.ansi ?? []);
     for (const key of colors) setColor(key,settings[key] ?? "");
     control("chatPanel").value = settings.chatPanel ?? "auto";
+    control("colorVision").value = settings.colorVision ?? "off";
+    control("colorVisionStrength").value = String(settings.colorVisionStrength ?? 100);
     control("sentText").value = settings.sentText;
     control("editorAuto").checked = settings.editorAuto;
     control("editorApi").checked = settings.editorApi;
@@ -580,6 +623,13 @@ namespace Preferences {
     control("controlPictures").checked = settings.controlPictures;
     control("speechCaptions").checked = settings.speechCaptions;
     control("reviewKey").value = settings.reviewKey ?? "off";
+    const reader = settings.reader ?? Speak.defaults;
+    control("readerMode").checked = reader.mode === true;
+    control("readerSpeak").value = reader.speak;
+    control("readerPrompts").value = reader.prompts;
+    control("readerDecoration").checked = reader.decoration;
+    control("readerOwn").checked = reader.own;
+    control("readerFocused").checked = reader.focused;
     control("columns").value = settings.columns == null ? "" : String(settings.columns);
     portable.textContent = MenuLanguage.text("Profile font");
     if (settings.family==="portable") selectPortable(settings.localFont);
@@ -614,6 +664,9 @@ namespace Preferences {
     const panel = control("chatPanel").value as Settings["chatPanel"];
     settings.chatPanel = panel === "auto" ? undefined : panel;
     for (const key of chatColors) settings[key] ||= undefined;
+    const vision = control("colorVision").value, strength = control("colorVisionStrength").valueAsNumber;
+    settings.colorVision = vision === "off" ? undefined : vision as ColorVision.Kind;
+    settings.colorVisionStrength = strength === 100 ? undefined : strength;
     settings.sentText = control("sentText").value as Settings["sentText"];
     settings.editorAuto = control("editorAuto").checked;
     settings.editorApi = control("editorApi").checked;
@@ -623,6 +676,20 @@ namespace Preferences {
     settings.controlPictures = control("controlPictures").checked;
     settings.speechCaptions = control("speechCaptions").checked;
     settings.reviewKey = control("reviewKey").value as Settings["reviewKey"];
+    const spoken = before.reader ?? Speak.defaults, readerMode = control("readerMode").checked;
+    settings.reader = {
+      mode:readerMode === (spoken.mode === true) ? spoken.mode : readerMode,
+      speak:control("readerSpeak").value as Speak.Settings["speak"],
+      prompts:control("readerPrompts").value as Speak.Settings["prompts"],
+      decoration:control("readerDecoration").checked,
+      own:control("readerOwn").checked,
+      focused:control("readerFocused").checked,
+    };
+    if (!before.reader && JSON.stringify(settings.reader) === JSON.stringify(Speak.defaults)) settings.reader = undefined;
+    if (readerMode && !spoken.mode) {
+      settings.announcements = true;
+      if (settings.reviewKey === "off") settings.reviewKey = "f7";
+    }
     settings.columns = control("columns").value ? control("columns").valueAsNumber : null;
     settings.family = control("family").value as Settings["family"];
     settings.localFont = validName(localFont.value.trim()) ? localFont.value.trim() : "";

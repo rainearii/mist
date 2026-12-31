@@ -325,6 +325,14 @@ pub fn publish_with_startup(
     if let Some(tail) = tail {
         snapshot["tail"] = json!(tail);
     }
+    if state.connected && snapshot["display"]["interface"]["announcements"] == true {
+        if let Some(text) = mud_client::snapshot::open_line(session) {
+            snapshot["openLine"] = json!(text);
+        }
+    }
+    if let Some(place) = crate::reader::place(session) {
+        snapshot["place"] = place;
+    }
     snapshot["viewAreas"] = json!(roomview::view_areas(session));
     snapshot["ownWindows"] = json!(windows.own_windows());
     snapshot["windowSize"] = json!(windows.main_window_size);

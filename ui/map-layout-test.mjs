@@ -87,12 +87,12 @@ try {
       const before=await describe("square");
       assert.ok(before.end<=(await rect()).map.left && before.rows>60);
       const resized=page.waitForResponse(r=>r.request().postData()?.includes('"type":"resize"'));
-      await page.click("#focus-log");
+      await page.locator("#menu-console").evaluate(button=>button.click());
       await until(async()=>!await map.isVisible() && (await rect()).log.width===1280);
       await resized;
       const wide=await describe("market");
       assert.ok(wide.rows<before.rows && wide.end>before.end);
-      await page.click("#focus-log");
+      await page.locator("#menu-console").evaluate(button=>button.click());
       await right();
       const toggle=async()=>{await page.click("#window-menu summary");await page.click("#hide-package-map");};
       await toggle();

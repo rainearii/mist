@@ -56,7 +56,7 @@ try {
   const choose = async () => { await page.click("#help-menu summary"); await page.click("#health-open"); };
 
   // The empty vitals point here, and the panel says why they are empty.
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   await page.click("#vitals-health");
   await dialog.waitFor();
   assert.equal(await state("Connection"), "Telnet, not encrypted");

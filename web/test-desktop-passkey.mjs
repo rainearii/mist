@@ -309,7 +309,7 @@ try {
     await button().waitFor();
     assert.equal(await tab.textContent("#game"), HOSTILE);
     assert.equal(await tab.locator("#desktop img").count(), 0);
-    assert.equal(await tab.title(), "Sign in – M*st");
+    assert.equal(await tab.title(), "Sign in – Mist");
     assert.ok(await tab.evaluate(() => document.getElementById("desktop").scrollWidth <= innerWidth), "wider than the phone");
 
     // A gateway that does not answer, and a browser without passkeys.

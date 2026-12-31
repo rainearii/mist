@@ -12,6 +12,7 @@ try {
   page.on("pageerror", error => errors.push(error));
   await page.setContent('<button id="review-output">Review output</button><input id="line">');
   await page.addStyleTag({content:readFileSync(new URL("dist/style.css", import.meta.url), "utf8")});
+  await page.evaluate(() => { window.Speak = {on:() => !!window.reading,review:() => { window.reviews = (window.reviews ?? 0)+1; }}; });
   await page.addScriptTag({content:ts.transpileModule(source, {
     compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.None}
   }).outputText});
@@ -327,6 +328,12 @@ try {
     await input.press(combo);
     await closed();
   }
+  // In screen reader mode the key opens the text field instead.
+  await update([["review"]],1,key("f7"));
+  await page.evaluate(() => window.reading = true);
+  await input.press("F7");
+  await closed();
+  assert.equal(await page.evaluate(() => window.reviews),1);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

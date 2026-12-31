@@ -390,6 +390,33 @@ pub fn earlier(session: &Session, revision: u64, before: usize) -> Option<Vec<St
     Some(rows)
 }
 
+/// The text of a line that the game has not ended yet, such as a login prompt, as far as it is shown.
+pub fn open_line(session: &Session) -> Option<String> {
+    let windows = session.profile.windows.borrow();
+    let buffer = &windows.main.buffer;
+    let units = buffer.pending_units();
+    if units.is_empty() || windows.silence_incoming || !show_pending(session, &windows.main) {
+        return None;
+    }
+    let format = buffer.pending_format();
+    let end = units.len().min(format.len()).min(4096);
+    let mut text = String::new();
+    let mut at = 0;
+    for run in format[..end].chunk_by(|a, b| a.uri_hint == b.uri_hint) {
+        let visibility = Visibility::new(buffer, run[0].uri_hint);
+        if visibility.gone() {
+            return None;
+        }
+        let next = at + run.len();
+        if !visibility.withheld() {
+            text.push_str(&visible_text(&units[at..next], run, false));
+        }
+        at = next;
+    }
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.chars().take(2048).collect())
+}
+
 fn show_pending(session: &Session, console: &mud_core::Console) -> bool {
     session.held.is_none() && !Session::msp_pending(&session.profile, console.buffer.pending_units())
 }

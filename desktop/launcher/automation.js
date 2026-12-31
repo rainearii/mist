@@ -1527,7 +1527,7 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
             if (entry.label) row.append(node("span",entry.label));
           }
           if (entry.unbound) row.append(node("div","Unbound key"));
-          else if (problem) row.append(node("div","Skipped — "+problem));
+          else if (problem) row.append(node("div",(entry.problem ? "Skipped — " : "Not selected — ")+problem));
           else if (!binding) row.append(node("div",[expression,entry.translated && "Rebuilt "+entry.translated,entry.output ? "Local output" : "",command,warning].filter(Boolean).join(" → ")));
           if (!problem && options?.hide_output) row.append(node("div","Hide line in console"));
           if (!problem && options?.omit_log) row.append(node("div","Omit line from transcript"));
@@ -1537,11 +1537,14 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
           rows.append(row);
         }
         const unbound = batch.entries.filter(entry=>entry.unbound).length;
-        const skipped = batch.entries.length-count-unbound;
+        // Nothing is wrong with these. MUSHclient puts 17 named macros in every world.
+        const waiting = batch.entries.filter(entry=>entry.conflict).length;
+        const skipped = batch.entries.length-count-unbound-waiting;
         summary.dataset.totals = (batch.notice ? batch.notice+" " : "")+(batch.encoding ? batch.encoding+" · " : "")+count+" "+(batch.type==="scripts" ? (count===1 ? "variable" : "variables") : count===1 ? types[batch.type][1] : batch.type)+" ready · "+skipped+" skipped"+
+          (waiting ? " · "+waiting+(waiting===1 ? " needs" : " need")+" a shortcut" : "")+
           (unbound ? " · "+unbound+" unbound" : "")+
           (warnings ? " · "+warnings+(warnings===1 ? " command omitted" : " commands omitted") : "");
-        exceptions.parentElement.hidden = !warnings && !skipped;
+        exceptions.parentElement.hidden = !warnings && !skipped && !waiting;
         if (exceptions.parentElement.hidden || (refocus && !focusEntry.conflict)) exceptions.checked = false;
         exceptions.onchange();
         rows.scrollTop = scrollTop;

@@ -2,7 +2,7 @@
 
 ## Latest results
 
-Measured on 27 December 2026, on the code after 0.5.0, with all 140 spec files
+Measured on 30 December 2026, on 0.7.0, with all 140 spec files
 from Mudlet `e78d575`: 7,245 passes, 514 failures and 696 skips.
 
 | Failures | Count |

@@ -21,11 +21,48 @@ function status(text, error = false) {
 }
 const defaultPorts = {tls:443, tcp:23, ssh:22};
 const hostName = () => byId("host").value.trim().toLowerCase();
+// The listed game that filled in the form, until its address is changed.
+let listed = null;
+function showListing(game) {
+  listed = game;
+  for (const row of byId("found").querySelectorAll(".game")) {
+    row.setAttribute("aria-current", String(row.dataset.id === game?.id));
+  }
+}
+function countedPlayers(count, said) {
+  if (!Number.isInteger(count)) return "";
+  return count + (count === 1 ? " player" : " players") + (said ? ", by the game’s own count" : "");
+}
 function information() {
+  const listing = listed?.host === hostName() ? listed : null;
+  byId("listing").hidden = !listing || Boolean(listing.slug);
+  byId("index-game").hidden = !listing?.slug;
+  // Under a listing stands what its owner sent in, and the player count of MUIndex.
+  byId("game-tip").hidden = Boolean(listing && !listing.slug);
+  if (listing) {
+    byId("title").textContent = listing.name;
+    byId("game-about").textContent = listing.about;
+    if (listing.slug) return;
+    byId("listing-badge").hidden = !listing.picture;
+    if (listing.picture) byId("listing-badge").src = listing.picture;
+    byId("listing-site").textContent = listing.website + " ↗";
+    const players = countedPlayers(listing.players, listing.playersSaid);
+    byId("listing-players").hidden = !players;
+    byId("listing-players").firstElementChild.textContent = players;
+    return;
+  }
   byId("title").textContent = current?.name || "Getting started";
   byId("game-about").textContent = current
     ? "Choose Connect to open the game. Save remembers any changes to this profile."
     : "A MUD is a multiplayer game you play by typing commands. Enter the server address and port from the game’s website above.";
+}
+// Names from elsewhere may have what a folder name cannot, such as "Star Wars: Dawn". Rust checks again.
+function folderName(text) {
+  let name = text.replace(/[\/\\:<>"|?*\p{C}]+/gu, " ").replace(/\s+/g, " ").replace(/^[\s-]+|[\s.]+$/g, "");
+  if (/^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])( *\.|$)/i.test(name)) name = "Game " + name;
+  // Rust allows 120 bytes, and a number may follow.
+  while (new TextEncoder().encode(name).length > 100) name = [...name].slice(0, -1).join("").replace(/[\s.]+$/, "");
+  return name;
 }
 function freshProfileName(base) {
   let name = base;
@@ -195,12 +232,13 @@ byId("certificate-forget").onclick = () => run(async () => {
   status("Trusted certificate removed.");
 });
 byId("port").addEventListener("input", siteFollowsServer);
-for (const id of ["name", "host", "port", "transport"])
-  byId(id).addEventListener("input", () => {
-    readLogin();
-    readProxyLogin();
-    if (byId("advanced").open) readCertificate();
-  });
+// What is saved for the server in the form, after it became another one.
+function readServer() {
+  readLogin();
+  readProxyLogin();
+  if (byId("advanced").open) readCertificate();
+}
+for (const id of ["name", "host", "port", "transport"]) byId(id).addEventListener("input", readServer);
 for (const id of ["login-name", "login-password", "passkey-site", "encoding"])
   byId(id).addEventListener("input", signInChoices);
 signIn.onchange = () => {
@@ -467,6 +505,7 @@ function edit(profile) {
   byId("map-preview").hidden = !profile?.map;
   current = profile;
   selection++;
+  showListing(null);
   showCurrentLook();
   // A script can change the picture too, so read the shown game again.
   for (const item of saved) if (item === profile || !looks.has(item.name)) loadLook(item).catch(() => {});
@@ -1496,3 +1535,39 @@ document.addEventListener("keydown", event => {
     if (!byId("editor").inert && !busy && !event.repeat) byId(event.key === "s" ? "save" : "connect").click();
   }
 });
+// Tab goes from the last control to the first and back. By itself it stops outside the page, where a screen reader is silent.
+document.addEventListener("keydown", event => {
+  if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
+  const active = document.activeElement;
+  const root = active.closest("dialog:modal") ?? document.body;
+  const stops = [...root.querySelectorAll("*")].filter(item => item.tabIndex >= 0 && !item.matches(":disabled") &&
+    !item.closest("[inert]") && item.checkVisibility({visibilityProperty:true}));
+  // The browser also stops at a text that scrolls and has no control in it.
+  const scrolls = item => item.scrollHeight > item.clientHeight && /auto|scroll/.test(getComputedStyle(item).overflowY);
+  const end = event.shiftKey ? stops[0] : stops.at(-1);
+  if (active !== end || [...root.querySelectorAll("*")].some(item => scrolls(item) && !stops.some(stop => item.contains(stop)) &&
+      end.compareDocumentPosition(item) & (event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING))) return;
+  event.preventDefault();
+  (event.shiftKey ? stops.at(-1) : stops[0]).focus();
+});
+{
+  // A game can change it too, so it is read again whenever the player comes back to this window.
+  const box = byId("screen-reader");
+  let choices = 0;
+  const check = async () => {
+    const before = choices;
+    try {
+      const on = await invoke("reader");
+      if (before === choices) box.checked = on === true;
+    } catch { /* The next check may succeed. */ }
+  };
+  box.onchange = async () => {
+    choices++;
+    try { await invoke("set_reader", {on:box.checked}); }
+    catch (error) { box.checked = !box.checked; status(String(error), true); }
+    // A check that began meanwhile may have read the old choice.
+    choices++;
+  };
+  addEventListener("focus", check);
+  check();
+}

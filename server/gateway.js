@@ -8,8 +8,10 @@
 // a Rewriter for each direction reads the Telnet and writes it again, so that
 // the gateway can answer the game's questions about the player's address and
 // passkey login itself.
+const dns = require('node:dns');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { pipeline } = require('node:stream');
 const tls = require('node:tls');
@@ -20,6 +22,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.wasm': 'application/wasm',
 };
 const POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; " +
@@ -195,6 +198,45 @@ function askedGame(req, games) {
   return games.find(({ host, port }) => `${host}:${port}`.toLowerCase() === address);
 }
 
+// An IPv4 range also counts as ::ffff:10.0.0.0 by itself, and here behind the prefix
+// of NAT64, which IPv6-only networks use.
+function addRange(list, range) {
+  const [address, bits] = range.split('/');
+  if (net.isIPv6(address)) return list.addSubnet(address, Number(bits), 'ipv6');
+  list.addSubnet(address, Number(bits), 'ipv4');
+  list.addSubnet(`64:ff9b::${address}`, 96 + Number(bits), 'ipv6');
+}
+
+// Addresses inside the host's own network, or that no game can have.
+const INSIDE = new net.BlockList();
+for (const range of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
+  '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3',
+  '::/96', '64:ff9b:1::/48', '2002::/16', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8']) addRange(INSIDE, range);
+
+// The networks this server is in, also those with public addresses. They can change while it runs.
+function ownNetworks() {
+  const own = new net.BlockList();
+  for (const { address, cidr } of Object.values(os.networkInterfaces()).flat()) {
+    addRange(own, cidr || `${address}/${net.isIPv6(address) ? 128 : 32}`);
+  }
+  return own;
+}
+
+// Finds the address of a game listed with M*st. Its owner decides where the name
+// points, also later, and it must never lead players into the host's network.
+function outsideOnly(name, options, done) {
+  let own;
+  // A service may be forbidden to look. An error that nobody catches would end every game here.
+  try { own = ownNetworks(); } catch (error) { return done(error); }
+  dns.lookup(name, { ...options, all: true }, (error, found) => {
+    if (error) return done(error);
+    const outside = found.filter(({ address, family }) => ![INSIDE, own].some(list => list.check(address, `ipv${family}`)));
+    if (!outside.length) return done(new Error(`${name} has no address outside this network`));
+    if (options.all) return done(null, outside);
+    done(null, outside[0].address, outside[0].family);
+  });
+}
+
 // Connects to a game and answers its questions about the player's address,
 // compression and passkey login. The handlers are those of a Rewriter, for
 // everything else that the game sends.
@@ -204,10 +246,11 @@ function askedGame(req, games) {
 // game's last words are `prompt`. `answer` hears then: 'done' or 'refused'.
 function dial(game, ip, { answer: tell, negotiation = () => false, subnegotiation: block = () => false, text = () => {} }) {
   const to = game.reach || game;
+  const place = { host: to.host, port: to.port, ...(game.listed && { lookup: outsideOnly }) };
   // Node checks a TLS game's certificate and closes the connection if it is wrong.
   const mud = to.tls
-    ? tls.connect({ host: to.host, port: to.port, servername: net.isIP(to.host) ? '' : to.host })
-    : net.createConnection({ host: to.host, port: to.port });
+    ? tls.connect({ ...place, servername: net.isIP(to.host) ? '' : to.host })
+    : net.createConnection(place);
   const slow = setTimeout(() => mud.destroy(new Error('timeout')), CONNECT_TIMEOUT);
   mud.once(to.tls ? 'secureConnect' : 'connect', () => clearTimeout(slow));
   mud.setKeepAlive(true, 30000);

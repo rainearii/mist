@@ -75,6 +75,10 @@ generated.
 | testing a trigger on a recording | `crates/mud-client/src/edit_automation/recording.rs`, `crates/mud-lua/src/automation/probe.rs`, `recordingTest` in `desktop/launcher/automation.js` |
 | dated backups | `crates/mud-client/src/backups.rs`, `ui/backups.ts` |
 | the connection manager | `desktop/src/launcher.rs`, `desktop/launcher/launcher.js` |
+| Find games | `games/` and `tools/check_games.py` for the listings, `desktop/src/launcher/listings.rs` and `desktop/launcher/find-games.js`, on Android `Listing.java` and `MuIndex.java` |
+| screen reader mode | `ui/speak.ts`, `crates/mud-client/src/reader.rs`, `shared_reader.rs` for the one choice for all games, `desktop/src/launcher/reader.rs` |
+| color vision | `ui/color-vision.ts` |
+| web pages opened from the portable version | `crates/mud-client/src/user_environment.rs`, `browser.rs` |
 | tabs in the desktop window | `desktop/src/launcher/tabs.rs`, `desktop/launcher/tabs.js` |
 | games side by side and the gaps between them | `desktop/src/launcher/tab_panes.rs` for the sizes, `tab_views.rs`, `desktop/launcher/tabs.js` |
 | updates | `crates/mud-portable/src/update.rs`, `desktop/src/launcher/old_versions.rs` for removing old versions |

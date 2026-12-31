@@ -156,15 +156,15 @@ try {
     const box=document.querySelector('[data-name="TacticalUI.mapFrame"]');
     return box && Math.abs(box.getBoundingClientRect().right-innerWidth)<2;
   });
-  const focus = page.locator("#focus-log");
+  const focus = page.locator("#menu-console");
   await page.fill("#line","unfinished");
-  await focus.click();
+  await focus.evaluate(button=>button.click());
   assert.equal(await focus.getAttribute("aria-pressed"),"true");
   assert.ok(await map.isHidden());
   assert.equal(await page.locator("#log").evaluate(n=>n.clientHeight),await page.locator("#workspace").evaluate(n=>n.clientHeight));
   socket.write("Output while expanded.\r\n");
   await page.locator("#log").getByText("Output while expanded.").first().waitFor();
-  await focus.click();
+  await focus.evaluate(button=>button.click());
   assert.equal(await page.inputValue("#line"),"unfinished");
   await map.waitFor();
   const combat=widget("TacticalUI.combatLog");

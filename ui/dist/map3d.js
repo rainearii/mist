@@ -862,6 +862,11 @@ diffuseColor.rgb=mix(clamp(diffuseColor.rgb,0.,1.),vFade.rgb,vFade.a);`)
         // coming, at about 30 a second.
         draw() {
             this.changed = true;
+            this.inks[1].color.set(ColorVision.mark("#e7ca96"));
+            this.inks[3].color.set(ColorVision.mark("#ff9777"));
+            this.selected.material.color.set(ColorVision.mark("#68e2c6"));
+            if (this.worn === "null")
+                this.player.material.color.set(ColorVision.mark("#fbd695"));
             this.next();
         }
         get moving() {

@@ -107,6 +107,7 @@ reboot. Put the settings in the service, not only in your shell.
 |---|---|---|
 | `MIST_ONLY_GAME` | The only game that players can reach | the games in `games.json` |
 | `MIST_ONLY_GAME_NAME` | Its name in the page's title | its name in `games.json`, or the address |
+| `MIST_LISTED_GAMES` | `yes` also offers the [games listed with M\*st](#games-listed-with-mst) | `no` |
 | `MIST_DIR` | Folder with the built page | `server/site` |
 | `MIST_HOST` | Address to listen on | `127.0.0.1` |
 | `MIST_PORT` | Port to listen on | `8080` |
@@ -127,6 +128,23 @@ The server connects only to what is in that file. Two games with the same host a
 stop it from starting. An address is looked up from
 the server, so `127.0.0.1` is the server itself. **Every new build writes an
 empty list**, so keep a copy and put it back before you restart.
+
+### Games listed with M\*st
+
+`MIST_LISTED_GAMES=yes` adds the [games whose owners asked to be listed](../games/README.md)
+to your page, in a section of their own below yours. It is off unless you turn it on.
+
+- Players reach these games through your server, so the games see your server's
+  address, and it carries their traffic.
+- The server refuses private addresses, its own, and those of the networks it is in, wherever
+  a game's domain name points. If you run one of these games there, put it in your `games.json`.
+- **In a container** the server cannot see the public address of the computer it runs on, nor of
+  others in your network. If services there must not be reached, block them for the container
+  in your firewall.
+- An update of M\*st can add and remove games.
+- If your `games.json` has one of them too, your entry is used.
+- It cannot be used with `MIST_ONLY_GAME`. To offer your game and these, put yours in
+  `games.json`.
 
 ### Passkeys
 

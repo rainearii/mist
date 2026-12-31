@@ -85,7 +85,7 @@ try {
   await checkFocus(false);
   socket.write("quiet output\r\n");
   await until(async()=> (await page.locator("#log").textContent()).includes("quiet output"));
-  assert.equal(await page.title(),"M*st");
+  assert.equal(await page.title(),"Mist");
   socket.write("ping\r\n");
   const stack=page.locator("#notifications");
   await page.waitForFunction(() => document.title.startsWith("●"));
@@ -97,7 +97,7 @@ try {
     window.dispatchEvent(new Event("focus"));
   });
   await checkFocus(true);
-  assert.equal(await page.title(),"M*st");
+  assert.equal(await page.title(),"Mist");
   await until(async () => !(await stack.textContent()).includes("Expires"));
   await stack.getByRole("button").click();
   await until(async () => !(await stack.textContent()));

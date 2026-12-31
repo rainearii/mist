@@ -156,7 +156,7 @@ pub(super) async fn choose(window: tauri::WebviewWindow, state: &Launcher, field
                     Some(hwnd),
                     matches!(field, Field::Assets),
                     suggested,
-                    "M*st",
+                    crate::title_name(),
                     Some(&directory),
                 )
                 .map_err(|e| e.to_string())

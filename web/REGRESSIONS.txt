@@ -14,3 +14,12 @@ test.mjs, 28-DEC-2026, the "TLS" label:
 - the page as in 0.6.0: a game listed with tls was called unencrypted
 - web/play.js marks every listed game: the game without tls was called TLS
 - web/library.js keeps its first answer: a script's switch to the other game kept the label
+
+test.mjs, 30-DEC-2026, the games listed with M*st:
+- web/play.js starts a single listed game by itself, puts listed games among the site's own, puts a description in as
+  HTML, or keeps a badge that did not load; web/play.css puts the flag on the badge, or loses its
+  gold star or dark ground
+Not covered by a test: "Find games" in the Android app. It was tried in the emulator: choose, save, choose again, back.
+
+Names and speech for screen readers, 30-DEC-2026.
+test.mjs: the heading without its name; the flag of a listed game without its name; M*st in the title; the mode not spoken

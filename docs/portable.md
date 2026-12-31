@@ -25,7 +25,8 @@ you turn it on under **Troubleshooting** in the connection window.
 - WebView data and the application's home, cache, configuration and temporary directories
   are under `data/` too. The OS, installed libraries, SSH agent, Discord client and
   trusted Lua code can still use external resources. Portable mode is not a sandbox or a
-  guarantee of no traces. The optional [web links
+  guarantee of no traces. Web pages open in your usual browser with its own profile, not one
+  in `data/`. The optional [web links
   setting](../desktop/README.md#open-telnet-links-from-web-sites) adds an entry to your
   user account outside the folder.
 - `versions/N/` contains `mist-client` and `mist-desktop` (with `.exe` on Windows). The

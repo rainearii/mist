@@ -219,7 +219,7 @@ try {
   await page.mouse.wheel(0,-300);
   await tail.waitFor();
   const reading=(await view()).seen;
-  await page.locator("#find-open").click();
+  await page.locator("#menu-find").evaluate(button=>button.click());
   await tail.waitFor({state:"hidden"});
   await page.locator("#find-close").click();
   await tail.waitFor();

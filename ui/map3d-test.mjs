@@ -11,6 +11,7 @@ const load = file => vm.runInThisContext(fs.readFileSync(file, "utf8"), { filena
 load(path.join(import.meta.dirname, "vendor/three/three.min.js"));
 load(process.env.MAP_PINS_JS ?? path.join(import.meta.dirname, "dist/map-pins.js"));
 load(path.join(import.meta.dirname, "dist/exit-lines.js"));
+load(path.join(import.meta.dirname, "dist/color-vision.js"));
 load(process.env.MAP3D_JS ?? path.join(import.meta.dirname, "dist/map3d.js"));
 
 const room = (id, x, y, z, exits = [], more = {}) =>
@@ -165,6 +166,17 @@ view.mark(1, 2);
 assert.equal(frames.length, 1, "changes share one frame");
 flush();
 assert.deepEqual([calls.filter(c => c === "render").length, frames.length], [1, 0], "no animation loop");
+// Its own marks follow the color correction; the rooms keep theirs.
+const marks = () => [view.inks[1], view.inks[3], view.selected.material, view.player.material].map(m => m.color.getHexString());
+const normal = marks(), { mark } = ColorVision, shades = JSON.stringify(list(view.data.colors));
+ColorVision.mark = color => ColorVision.shift(color, "deutan", 1);
+view.draw();
+marks().forEach((color, i) => assert.notEqual(color, normal[i], "mark " + i));
+assert.equal(JSON.stringify(list(view.data.colors)), shades);
+ColorVision.mark = mark;
+view.draw();
+assert.deepEqual(marks(), normal);
+flush();
 
 const pixel = point => {
   view.aim();

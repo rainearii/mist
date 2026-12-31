@@ -58,8 +58,8 @@ def check(binary, home):
             keyboard("search", "--sync", "--onlyvisible", "--name", "Connections", "windowfocus")
             wait_for(ready)
             time.sleep(1)
-            # Address, port, transport, sign in, advanced, safe start.
-            tabs(5)
+            # Address, port, transport, sign in, advanced, screen reader mode, safe start.
+            tabs(6)
             keyboard("key", "space")
             time.sleep(.3)
             keyboard("key", "ctrl+Return")

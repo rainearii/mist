@@ -1,4 +1,4 @@
-// Exercise adding a game: M*st ships no list, so the player types an address.
+// Exercise adding a game by its address, without listed games. launcher-find-test.mjs has those.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -36,6 +36,7 @@ try {
     if(width===420) await page.click("#profiles-toggle");
     assert.ok(await page.isVisible("#empty"));
     assert.ok(await page.isVisible("#my-games"));
+    assert.ok(await page.isHidden("#find-games"));
     if(width===420) await page.click("#profiles-toggle");
     await check("",443,"tls");
     await page.fill("#name","Mine");

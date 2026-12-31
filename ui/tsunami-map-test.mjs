@@ -162,7 +162,7 @@ async function client() {
   page.on("pageerror", error => run.pageErrors.push(String(error)));
   await page.goto(url);
   await page.locator("#line:enabled").waitFor();
-  if (!await page.locator("#side").isVisible()) await page.click("#toggle");
+  if (!await page.locator("#side").isVisible()) await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   run.when = (check, message) => until(() => {
     try { const s = JSON.parse(fs.readFileSync(file, "utf8")); return check(s) && s; } catch { return; }
   }, message);

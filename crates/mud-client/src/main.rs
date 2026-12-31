@@ -65,11 +65,13 @@ mod profile_protocol;
 mod profile_save;
 mod protocols;
 mod proxy;
+mod reader;
 mod replay;
 mod room_sources;
 mod roomview;
 mod route;
 mod screen;
+mod shared_reader;
 // The client only reads a login. The connection manager saves and forgets it.
 mod rules_save;
 #[allow(dead_code, unused_imports)]
@@ -85,6 +87,7 @@ mod storage;
 mod stuck;
 mod theme;
 mod tour;
+mod user_environment;
 mod variables;
 mod walking;
 #[cfg(target_os = "emscripten")]
@@ -2360,7 +2363,11 @@ fn main() -> ExitCode {
 async fn main() -> ExitCode {
     #[cfg(windows)]
     if std::env::args_os().skip(1).eq([OsString::from(browser::HELPER)]) {
-        return browser::dispatch();
+        return browser::dispatch(browser::valid_target);
+    }
+    #[cfg(windows)]
+    if std::env::args_os().skip(1).eq([OsString::from(browser::PAGE)]) {
+        return browser::dispatch(browser::valid_page);
     }
     #[cfg(windows)]
     power::full_speed();

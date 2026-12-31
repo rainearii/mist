@@ -14,11 +14,16 @@ from urllib.parse import urlsplit
 GAMES = Path(__file__).resolve().parents[1] / "games"
 TEXT = {"name": 40, "host": 253, "website": 200, "about": 200, "language": 60}
 FIELDS = {*TEXT, "port", "tls"}
+OPTIONAL = {"mssp"}
 BADGE_SIZE = (240, 60)
 BADGE_BYTES = 50_000
+# Names that stay inside a network.
+INSIDE = "localhost|local|internal|lan"
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
-# The last part has a letter, so an IP address does not match.
-DOMAIN = re.compile(rf"({LABEL}\.)+(?=[a-z0-9-]*[a-z]){LABEL}")
+# The last part has a letter and is no 0x7f, so an IP address does not match.
+DOMAIN = re.compile(rf"({LABEL}\.)+(?=[a-z0-9-]*[a-z])(?!0x)(?!({INSIDE})$){LABEL}")
+# M*st saves a game under its name, as a folder.
+NOT_A_FOLDER = re.compile(r'.*[/\\:<>"|?*].*|--.*|.*\.|(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])( *\..*)?', re.I)
 
 
 def once(pairs):
@@ -36,7 +41,7 @@ def game_problems(data):
     if not isinstance(game, dict):
         return None, ["game.json must be one object in { }"]
     found = [f"{field} is missing" for field in sorted(FIELDS - game.keys())]
-    found += [f"{field!r} is not a known field" for field in sorted(game.keys() - FIELDS)]
+    found += [f"{field!r} is not a known field" for field in sorted(game.keys() - FIELDS - OPTIONAL)]
     for field, limit in TEXT.items():
         value = game.get(field)
         if field not in game:
@@ -47,6 +52,8 @@ def game_problems(data):
             found.append(f"{field} is longer than {limit} characters")
         elif value != value.strip() or not value.isprintable():
             found.append(f"{field} has line breaks, hidden characters or spaces around it")
+        elif field == "name" and NOT_A_FOLDER.fullmatch(value):
+            found.append('name must work as a folder name: without / \\ : < > " | ? *, a dot at the end or -- at the start')
         elif field == "host" and not DOMAIN.fullmatch(value):
             found.append("host must be a domain name in lower case, without a port")
         elif field == "website" and not website(value):
@@ -56,7 +63,14 @@ def game_problems(data):
         found.append("port must be a number from 1 to 65535, without quotes")
     if "tls" in game and type(game["tls"]) is not bool:
         found.append("tls must be true or false, without quotes")
+    if "mssp" in game and not address(game["mssp"]):
+        found.append("mssp must be a domain name in lower case and a port, such as game.example:4000")
     return game, found
+
+
+def address(value):
+    host, _, port = value.rpartition(":") if isinstance(value, str) else ("", "", "")
+    return len(host) <= 253 and bool(DOMAIN.fullmatch(host) and re.fullmatch("[1-9][0-9]{0,4}", port)) and int(port) <= 65535
 
 
 def website(value):

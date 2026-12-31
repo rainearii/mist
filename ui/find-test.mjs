@@ -185,7 +185,7 @@ try {
   assert.ok(await page.evaluate(()=>!CSS.highlights.has("console-current")));
   await log.evaluate(node=>node.scrollTop=100);
   await page.locator("#latest").waitFor();
-  await page.locator("#find-open").click();
+  await page.locator("#menu-find").evaluate(button=>button.click());
   await input.fill("First Sea");
   assert.equal(await log.evaluate(node=>node.scrollTop),0);
   await page.locator("#find-close").click();
@@ -248,7 +248,17 @@ try {
   socket.write(Buffer.from([255,251,1]));
   await input.waitFor({state:"hidden"});
   assert.equal(await input.inputValue(),"");
-  assert.ok(await page.locator("#find-open").isDisabled());
+  assert.ok(await page.locator("#menu-find").isDisabled());
+  // Once the client has ended there is no command line to go back to.
+  socket.write(Buffer.from([255,252,1]));
+  await page.waitForSelector("#line:not([type=password])");
+  await page.click("#window-menu summary");
+  await page.click("#menu-find");
+  child.kill();
+  await page.waitForSelector("#line:disabled",{timeout:15000});
+  await input.press("Escape");
+  await page.locator("#find-panel").waitFor({state:"hidden"});
+  assert.equal(await page.evaluate(()=>document.activeElement.parentElement.id),"window-menu");
   assert.deepEqual(errors,[]);
   console.log("Snapshot find, styled matches, navigation, live resume and hidden input passed");
 } finally {

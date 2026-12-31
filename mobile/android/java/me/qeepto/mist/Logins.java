@@ -85,7 +85,7 @@ final class Logins {
             return read(context, game);
         } catch (AEADBadTagException | KeyPermanentlyInvalidatedException | JSONException | IllegalArgumentException error) {
             // It can never be read again.
-            problem = "Android no longer has the key for it. Enter it again under Edit.";
+            problem = "Android no longer has the key for it. Enter it again under Sign in by itself.";
             try {
                 forget(context, game.name);
             } catch (IOException ignored) {

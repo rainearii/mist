@@ -1043,8 +1043,11 @@ var Atlas;
             }
             ctx.fillStyle = r.color;
             ctx.fillRect(x - size / 2, y - size / 2, size, size);
-            ctx.strokeStyle = r.locked ? "#ff9777" : "#91b8c2";
+            ctx.strokeStyle = ColorVision.mark(r.locked ? "#ff9777" : "#91b8c2");
+            if (r.locked && ColorVision.on())
+                ctx.setLineDash([3, 2]); // Not by its color alone.
             ctx.strokeRect(x - size / 2, y - size / 2, size, size);
+            ctx.setLineDash([]);
             if (camera.step >= 46) {
                 ctx.fillStyle = "#dbebec";
                 ctx.fillText("#" + r.id, x, y + size / 2 + 13, camera.step - 3);
@@ -1071,8 +1074,8 @@ var Atlas;
             MapPins.player(ctx, x, y, size, look);
         }
         else
-            mark(context?.from, 3, "#fbd695");
-        mark(selected?.id, 7, "#68e2c6");
+            mark(context?.from, 3, ColorVision.mark("#fbd695"));
+        mark(selected?.id, 7, ColorVision.mark("#68e2c6"));
         paintLabels(ctx, true);
         MapPins.paint(ctx, current?.overlay, MapPins.floor(viewed, shownZ, centerX - camera.x * camera.step, centerY + camera.y * camera.step, camera.step));
         // Not at load time: app.js, which owns these, runs after this script.

@@ -50,7 +50,7 @@ try {
   const vitals = () => page.textContent("#vitals");
 
   // The script placed the player before the connection, as a saved map does.
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   await label.waitFor();
   assert.equal(await label.textContent(), "Last known location");
   assert.equal(await page.textContent("#room"), "Pier");

@@ -1,7 +1,7 @@
 //! Per-profile graphical preferences. Only an explicit Save writes a file.
 use crate::{discord, script_io::irc, storage::Storage, Session};
 use mud_client::chat;
-use mud_lua::config::{CommandEchoMode, MapAppearance};
+use mud_lua::config::{ColorVision, CommandEchoMode, MapAppearance};
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::BTreeMap, path::Path};
 
@@ -167,7 +167,7 @@ impl ScrollClick {
 
 // Stable menu IDs are also the keys in display.json. Keep the hot snapshot
 // fixed-size and reject unknown actions instead of invoking arbitrary buttons.
-const MENU_ACTIONS: [(&str, &str); 44] = [
+const MENU_ACTIONS: [(&str, &str); 48] = [
     ("quit", "Alt+D"),
     ("connections-open", ""),
     ("reconnect", "Alt+R"),
@@ -181,6 +181,10 @@ const MENU_ACTIONS: [(&str, &str); 44] = [
     ("display-open", "Alt+P"),
     ("toggle-time", "Ctrl+Alt+T"),
     ("mute", "Alt+K"),
+    ("reader-mode", "Alt+Shift+R"),
+    ("reader-place", "Alt+W"),
+    ("reader-status", "Alt+S"),
+    ("reader-quiet", "Alt+Q"),
     ("show-errors", ""),
     ("room-inspect", ""),
     ("review-output", ""),
@@ -270,9 +274,12 @@ impl TryFrom<BTreeMap<String, String>> for MenuKeys {
                 overrides.insert("script-editor".into(), key);
             }
         }
-        // Settings saved before Reconnect had a key may use it for another action.
-        if !overrides.contains_key("reconnect") && overrides.values().any(|key| key == "Alt+R") {
-            overrides.insert("reconnect".into(), String::new());
+        // Settings saved before these had a key may use it for another action.
+        for (id, default) in MENU_ACTIONS {
+            let newer = id == "reconnect" || id.starts_with("reader-");
+            if newer && !overrides.contains_key(id) && overrides.values().any(|key| key == default) {
+                overrides.insert(id.into(), String::new());
+            }
         }
         let mut keys = [None; MENU_ACTIONS.len()];
         for (i, (id, default)) in MENU_ACTIONS.iter().enumerate() {
@@ -322,6 +329,48 @@ enum WebSearch {
     Google,
     DuckDuckGo,
     Bing,
+}
+
+/// How the page speaks through a screen reader.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+struct Reader {
+    /// Screen reader mode. None until the player chose it. The shared choice of all games replaces it.
+    mode: Option<bool>,
+    speak: Spoken,
+    prompts: Prompts,
+    /// Also read lines and signs that only decorate.
+    decoration: bool,
+    /// Repeat each command that was sent.
+    own: bool,
+    /// Read only while the player is in this window.
+    focused: bool,
+}
+
+impl Reader {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Spoken {
+    #[default]
+    All,
+    /// Lines of the chat panel, and what scripts announce.
+    Chat,
+    /// Only what scripts announce.
+    Scripts,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Prompts {
+    #[default]
+    Changed,
+    Always,
+    Questions,
 }
 
 /// Graphical controls apply to the connected view, independently of the
@@ -420,6 +469,30 @@ struct Interface {
     chat_foreground: ColorChoice,
     #[serde(skip_serializing_if = "ColorChoice::is_default")]
     chat_background: ColorChoice,
+    #[serde(skip_serializing_if = "ColorVision::is_off")]
+    color_vision: ColorVision,
+    /// In percent.
+    #[serde(skip_serializing_if = "is_full")]
+    color_vision_strength: u8,
+    #[serde(skip_serializing_if = "Reader::is_default")]
+    reader: Reader,
+}
+
+fn is_full(percent: &u8) -> bool {
+    *percent == 100
+}
+
+impl Interface {
+    /// Takes over the player's choice for all games.
+    fn follow(&mut self, reader: bool) {
+        self.reader.mode = Some(reader);
+        if reader {
+            self.announcements = true;
+            if self.review_key == ReviewKey::Off {
+                self.review_key = ReviewKey::F7;
+            }
+        }
+    }
 }
 
 impl Default for Interface {
@@ -504,13 +577,19 @@ impl Default for Interface {
             chat_panel: chat::Mode::Auto,
             chat_foreground: ColorChoice::default(),
             chat_background: ColorChoice::default(),
+            color_vision: ColorVision::Off,
+            color_vision_strength: 100,
+            reader: Reader::default(),
         }
     }
 }
 
 struct Display {
     interface: Interface,
-    file: Storage,
+    /// None if this session must not write it.
+    file: Option<Storage>,
+    /// Screen reader mode as saved, for this game or for all.
+    kept: Option<bool>,
     font: Option<u8>,
     // Do not pin a server-negotiated encoding on an unrelated font edit.
     encoding: Option<Codec>,
@@ -542,6 +621,7 @@ impl Settings {
             && (-4..=8).contains(&self.interface.camera_zoom)
             && (100..=200).contains(&self.interface.spacing)
             && (100..=200).contains(&self.interface.icon_size)
+            && (10..=100).contains(&self.interface.color_vision_strength)
             && (self.interface.discord_id.is_empty() || discord::id(&self.interface.discord_id).is_some())
             && (11..=32).contains(&self.interface.input_size)
             && (1..=8).contains(&self.interface.input_rows)
@@ -573,6 +653,7 @@ impl Settings {
         if limit != buffer.lines_limit() {
             buffer.set_buffer_size(limit, limit / 10);
         }
+        windows.reader = self.interface.reader.mode == Some(true);
         windows.main.show_timestamps = self.timestamps;
         windows.main.scroll_bar = self.scrollbar;
         windows.log.template = self.interface.log_template;
@@ -602,6 +683,7 @@ impl Settings {
             options.f3_search,
             options.activity,
         )?;
+        mud_lua::config::apply_color_vision(&session.lua, &session.profile.config, options.color_vision)?;
         mud_lua::config::apply_media_mutes(
             &session.lua,
             &session.profile.config,
@@ -621,10 +703,15 @@ pub fn register(session: &Session, home: &Path) -> crate::Result<()> {
         }
     };
     let path = home.join("display.json");
-    let Some((file, saved)) = crate::damaged::settings(session, &path, "display settings", read) else {
-        return Ok(());
+    let (file, mut saved) = match crate::damaged::settings(session, &path, "display settings", read) {
+        Some((file, saved)) => (Some(file), saved),
+        None => (None, None),
     };
     let initial = session.profile.automation.borrow().wire.encoding;
+    let shared = crate::reader::shared();
+    if let Some(on) = shared.filter(|_| saved.as_ref().is_none_or(|s| s.interface.reader.mode != shared)) {
+        saved.get_or_insert_with(|| snapshot(session)).interface.follow(on);
+    }
     if let Some(settings) = &saved {
         if let Some(codec) = settings.encoding {
             session.profile.automation.borrow_mut().set_encoding(codec.0);
@@ -633,6 +720,7 @@ pub fn register(session: &Session, home: &Path) -> crate::Result<()> {
     }
     session.lua.set_app_data(RefCell::new(Display {
         file,
+        kept: saved.as_ref().and_then(|s| s.interface.reader.mode),
         interface: saved.as_ref().map(|s| s.interface.clone()).unwrap_or_default(),
         font: saved.as_ref().map(|s| s.font),
         encoding: saved.and_then(|s| s.encoding),
@@ -737,13 +825,21 @@ impl Request {
             return false;
         };
         let mut state = display.borrow_mut();
+        let mut share = None;
         if self.persist {
+            let Some(file) = &mut state.file else {
+                return false;
+            };
             let Ok(bytes) = serde_json::to_vec_pretty(&self.after) else {
                 return false;
             };
-            if state.file.save(&bytes).is_err() {
+            if file.save(&bytes).is_err() {
                 return false;
             }
+            let mode = self.after.interface.reader.mode;
+            // Not compared with `before`: the mode may have been tried for this session first.
+            share = mode.filter(|_| mode != state.kept);
+            state.kept = mode;
         }
         if self.after.encoding != state.encoding {
             let codec = self.after.encoding.map_or(state.initial, |c| c.0);
@@ -757,6 +853,9 @@ impl Request {
         state.font = Some(self.after.font);
         drop(state);
         drop(display);
+        if let Some(on) = share {
+            crate::reader::share(session, on);
+        }
         self.after.apply(session).is_ok()
     }
 }
@@ -764,6 +863,60 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn packages_hear_which_colors_the_player_mixes_up() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Session::new("Harbour", d.path()).unwrap();
+        register(&s, d.path()).unwrap();
+        s.lua
+            .load(
+                r##"
+            heard = {}
+            registerAnonymousEventHandler("sysSettingChanged", function(_,key,value)
+                heard[#heard+1] = key .. "=" .. value .. "/" .. getConfig(key) .. "/" .. mistVisionColors().good
+            end)
+            assert(getConfig("colorVision")=="off" and mistVisionColors().good=="#4cd07d")
+            assert(not setConfig("colorVision","tritan") and getConfig("colorVision")=="off")
+            assert(getConfig().colorVision==nil)
+        "##,
+            )
+            .exec()
+            .unwrap();
+        let mut settings = snapshot(&s);
+        settings.interface.color_vision = ColorVision::Protan;
+        for strength in [100, 40] {
+            settings.interface.color_vision_strength = strength;
+            settings.apply(&s).unwrap();
+        }
+        s.lua
+            .load(r##"assert(table.concat(heard,",")=="colorVision=protan/protan/#66e6ff", table.concat(heard,","))"##)
+            .exec()
+            .unwrap();
+    }
+
+    #[test]
+    fn the_gauge_of_the_guide_follows_the_player_and_runs_in_mudlet() {
+        let guide = include_str!("../../../docs/color-vision.md").replace("\r\n", "\n");
+        let example = guide.split("```lua\n").nth(1).unwrap().split("```").next().unwrap();
+        let d = tempfile::tempdir().unwrap();
+        let s = Session::new("Harbour", d.path()).unwrap();
+        register(&s, d.path()).unwrap();
+        let run = |code: &str| s.lua.load(code).exec().unwrap();
+        run(r#"local set = setBackgroundColor
+            function setBackgroundColor(name, r, g, b, a)
+                if name == "health_front" then front = ("%02x%02x%02x"):format(r, g, b) end
+                return set(name, r, g, b, a)
+            end"#);
+        run(example);
+        run(r#"assert(front == "f05050" and gaugesTable.health.text:find("LOW!"), front)"#);
+        let mut settings = snapshot(&s);
+        settings.interface.color_vision = ColorVision::Deutan;
+        settings.apply(&s).unwrap();
+        run(r#"assert(front == "df4020", front) mistVisionColors = nil"#);
+        run(example);
+        run(r#"assert(front == "f05050", front)"#);
+    }
+
     #[test]
     fn console_switches_follow_lua_and_notify_after_releasing_borrows() {
         let d = tempfile::tempdir().unwrap();
@@ -841,10 +994,19 @@ mod tests {
         settings.interface.open_in_tab = false;
         settings.interface.split_scroll = false;
         settings.interface.scroll_click = ScrollClick::CtrlMiddle;
-        for name in ["chatPanel", "chatForeground", "chatBackground"] {
+        for name in [
+            "chatPanel",
+            "chatForeground",
+            "chatBackground",
+            "colorVision",
+            "colorVisionStrength",
+            "reader",
+        ] {
             assert!(saved["interface"].get(name).is_none(), "{name}");
         }
         settings.interface.chat_panel = chat::Mode::Always;
+        settings.interface.color_vision = ColorVision::Deutan;
+        settings.interface.color_vision_strength = 60;
         settings.interface.chat_background = serde_json::from_str("\"#102030\"").unwrap();
         let saved = serde_json::to_value(&settings).unwrap();
         assert_eq!(saved["interface"]["openInTab"], false);
@@ -854,6 +1016,8 @@ mod tests {
         assert!(!read.interface.open_in_tab && !read.interface.split_scroll);
         assert_eq!(read.interface.scroll_click, ScrollClick::CtrlMiddle);
         assert_eq!(read.interface.chat_panel, chat::Mode::Always);
+        assert_eq!(read.interface.color_vision, ColorVision::Deutan);
+        assert_eq!(read.interface.color_vision_strength, 60);
         assert_eq!(read.interface.chat_background, settings.interface.chat_background);
     }
 
@@ -869,6 +1033,9 @@ mod tests {
         assert!(good(|i| i.icon_size = 200));
         assert!(!good(|i| i.icon_size = 99));
         assert!(!good(|i| i.icon_size = 201));
+        assert!(good(|i| i.color_vision_strength = 10));
+        assert!(!good(|i| i.color_vision_strength = 9));
+        assert!(!good(|i| i.color_vision_strength = 101));
         assert!(good(|i| i.discord_id = "123456789012345678".into()));
         assert!(!good(|i| i.discord_id = "0".into()));
         assert!(!good(|i| i.discord_id = "my app".into()));
@@ -883,6 +1050,32 @@ mod tests {
             serde_json::json!({"show-map":"Alt+R", "reconnect":""})
         );
         assert!(read(serde_json::json!({"show-map":"Alt+R", "reconnect":"Alt+R"})).is_err());
+    }
+
+    #[test]
+    fn older_settings_that_use_a_screen_reader_key_still_load() {
+        let read = |keys| serde_json::from_value::<MenuKeys>(keys);
+        let old = read(serde_json::json!({"show-map":"Alt+W", "notepad-open":"Alt+Shift+R"})).unwrap();
+        assert_eq!(
+            serde_json::to_value(old).unwrap(),
+            serde_json::json!({"show-map":"Alt+W", "notepad-open":"Alt+Shift+R", "reader-place":"", "reader-mode":""})
+        );
+    }
+
+    #[test]
+    fn the_choice_for_all_games_turns_on_what_the_mode_needs() {
+        let mut interface = Interface {
+            announcements: false,
+            ..Default::default()
+        };
+        interface.follow(false);
+        assert!(!interface.announcements && interface.review_key == ReviewKey::Off);
+        interface.follow(true);
+        assert_eq!(interface.reader.mode, Some(true));
+        assert!(interface.announcements && interface.review_key == ReviewKey::F7);
+        interface.review_key = ReviewKey::CtrlF7;
+        interface.follow(true);
+        assert!(interface.review_key == ReviewKey::CtrlF7);
     }
 
     #[test]

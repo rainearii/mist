@@ -83,7 +83,7 @@ try {
   // The flat drawing, used without WebGL2. perspective-3d-test.mjs has the solid one.
   await page.route("**/three.min.js", route => route.abort());
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   // Out of the way until its own tests.
   await page.locator(".view-dock").click();
   const perspective=page.locator("#perspective canvas[role=img]");
@@ -413,7 +413,7 @@ try {
   assert.doesNotMatch(await canvas.getAttribute("aria-label"),/Dunes|Map image/);
   // Docking opens a closed sidebar.
   await tool("dock").click();
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   await page.locator("#side").waitFor({state:"hidden"});
   assert.ok(await panel.isVisible());
   await tool("dock").click();

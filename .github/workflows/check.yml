@@ -48,7 +48,7 @@ jobs:
       - name: Check the game listings
         run: |
           python3 tools/check_games.py
-          cd tools && python3 -m unittest test_check_games
+          cd tools && python3 -m unittest test_check_games test_listings
       - name: Check formatting
         run: |
           cargo fmt --check

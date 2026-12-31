@@ -262,7 +262,9 @@ namespace ConsoleReview {
           document.querySelector("dialog[open], #menubar details[open]")) return;
       if (toggle.getAttribute("aria-keyshortcuts") !== (event.ctrlKey ? "Control+F7" : "F7")) return;
       event.preventDefault();
-      if (!event.repeat) toggle.click();
+      if (event.repeat) return;
+      if (Speak.on()) void Speak.review();
+      else toggle.click();
     });
     panel.onkeydown = event => {
       if (event.target === list) {

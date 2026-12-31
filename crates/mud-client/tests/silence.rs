@@ -34,8 +34,8 @@ fn announcements_filter_overlaps_unicode_and_nested_triggers() {
     assert_eq!(row.text_string(), "🐟one ababatwo");
     assert!(row.format[..2].iter().all(|c| c.flags.contains(Attr::SILENCED)));
     assert!(row.format[6..11].iter().all(|c| c.flags.contains(Attr::SILENCED)));
-    assert_eq!(w.announcements[0], (1, true, "check".to_owned()));
-    assert_eq!(w.announcements[1], (2, false, "one two".to_owned()));
+    assert_eq!(w.announcements[0], (1, true, "check".to_owned(), "say"));
+    assert_eq!(w.announcements[1], (2, false, "one two".to_owned(), "line"));
     assert_eq!(w.announcements.len(), 2);
 }
 
@@ -68,7 +68,7 @@ fn announcements_omit_spoilers_and_hidden_links_after_local_overlays() {
     let messages: Vec<_> = windows
         .announcements
         .iter()
-        .map(|(_, _, message)| message.as_str())
+        .map(|(_, _, message, _)| message.as_str())
         .collect();
     assert_eq!(messages, ["before after", "first last", "visible"]);
     assert_eq!(windows.main.buffer.lines[2].text_string(), "prefixgonesuffix");
@@ -123,7 +123,7 @@ fn a_burst_leaves_the_last_32_announcements_with_their_own_text() {
     let burst: String = (1..=50).map(|n| line(n) + "\n").collect();
     s.receive(burst.as_bytes()).unwrap();
     let windows = s.profile.windows.borrow();
-    let expected: Vec<_> = (19..=50).map(|n| (n as u64, false, line(n))).collect();
+    let expected: Vec<_> = (19..=50).map(|n| (n as u64, false, line(n), "line")).collect();
     assert!(windows.announcements.iter().eq(&expected));
 }
 
@@ -134,4 +134,54 @@ fn text_without_a_terminal_is_not_kept_for_one() {
     s.drop_display();
     s.receive(b"three\n").unwrap();
     assert_eq!(s.take_display(), "three\n");
+}
+
+#[test]
+fn screen_reader_mode_keeps_more_of_a_burst_and_tells_what_each_text_is() {
+    let mut s = session();
+    s.profile.windows.borrow_mut().reader = true;
+    let burst: String = (1..=300).map(|n| format!("line {n}\n")).collect();
+    s.receive(burst.as_bytes()).unwrap();
+    {
+        let mut windows = s.profile.windows.borrow_mut();
+        assert_eq!(windows.announcements.len(), 256);
+        assert_eq!(windows.announcements[0].0, 45);
+        // Turned off, the next line brings it back to the usual size.
+        windows.reader = false;
+    }
+    s.lua.load("echo('mine\\n') announce('hey')").exec().unwrap();
+    s.receive(b"Hp 10>\xff\xf9").unwrap();
+    let windows = s.profile.windows.borrow();
+    assert_eq!(windows.announcements.len(), 32);
+    let last: Vec<_> = windows
+        .announcements
+        .iter()
+        .skip(29)
+        .map(|(_, _, text, kind)| (text.trim(), *kind))
+        .collect();
+    assert_eq!(last, [("mine", "echo"), ("hey", "say"), ("Hp 10>", "prompt")]);
+}
+
+#[test]
+fn an_open_line_is_offered_as_far_as_it_is_shown() {
+    let open = mud_client::snapshot::open_line;
+    let mut s = session();
+    s.connect("localhost", 1);
+    assert_eq!(open(&s), None);
+    s.receive(b"Welcome\nWhat is your \x1b[8msecret \x1b[0mname? ").unwrap();
+    assert_eq!(open(&s).as_deref(), Some("What is your        name?"));
+    s.profile.windows.borrow_mut().silence_incoming = true;
+    assert_eq!(open(&s), None);
+    s.profile.windows.borrow_mut().silence_incoming = false;
+    s.receive(b"Ann\n").unwrap();
+    assert_eq!(open(&s), None);
+    // What the game hides behind a link stays hidden.
+    s.receive(b"before \x1b]8;;send:u?config={\"spoiler\":true}\x07secret\x1b]8;;\x07after? ")
+        .unwrap();
+    assert_eq!(open(&s).as_deref(), Some("before after?"));
+    s.receive(
+        b"\nprefix\x1b]8;;send:y?config={\"visibility\":{\"action\":\"reveal\",\"delay\":120,\"wholeline\":true}}\x07gone\x1b]8;;\x07suffix? ",
+    )
+    .unwrap();
+    assert_eq!(open(&s), None);
 }

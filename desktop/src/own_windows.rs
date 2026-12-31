@@ -78,11 +78,11 @@ fn step(url: &Url) -> Step {
 }
 
 /// Scripts choose these titles, so each one ends with the program's name.
-fn title(text: &str) -> String {
+fn title(text: &str, name: &str) -> String {
     let text: String = text.chars().filter(|c| !c.is_control()).take(200).collect();
     match text.trim() {
-        "" | "about:blank" => "M*st".into(),
-        text => format!("{text} - M*st"),
+        "" | "about:blank" => name.into(),
+        text => format!("{text} - {name}"),
     }
 }
 
@@ -232,11 +232,11 @@ pub fn open(
         .browser_accelerator_keys(false)
         .visible(false)
         .focused(wanted.focus)
-        .title("M*st")
+        .title(crate::title_name())
         .inner_size(wanted.size.0.into(), wanted.size.1.into())
         .initialization_script(crate::game_window::STAY)
         .on_document_title_changed(|window, text| {
-            let _ = window.set_title(&title(&text));
+            let _ = window.set_title(&title(&text, crate::title_name()));
         })
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_navigation(move |url| {
@@ -390,10 +390,10 @@ mod tests {
 
     #[test]
     fn titles_are_short_and_name_the_program() {
-        assert_eq!(title("Chat"), "Chat - M*st");
-        assert_eq!(title(" a\nb\u{7} "), "ab - M*st");
-        assert_eq!(title(""), "M*st");
-        assert_eq!(title(&"x".repeat(5000)).chars().count(), 207);
+        assert_eq!(title("Chat", "M*st"), "Chat - M*st");
+        assert_eq!(title(" a\nb\u{7} ", "M*st"), "ab - M*st");
+        assert_eq!(title("", "M*st"), "M*st");
+        assert_eq!(title(&"x".repeat(5000), "M*st").chars().count(), 207);
     }
 
     const MAIN: Screen = Screen {

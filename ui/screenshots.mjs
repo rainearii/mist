@@ -123,7 +123,7 @@ try {
   const map = ["--map", path.join(home, "harbour.xml"), "--room", "1"];
   await picture("desktop", [...map, "--script", path.join(home, "harbour.lua")]);
   await picture("walk", map, async (page) => {
-    await page.click("#toggle");
+    await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
     await page.fill("#room-query", "Orchard");
     await page.press("#room-query", "Enter");
     await page.locator("#search-results button").first().click();
@@ -136,7 +136,7 @@ try {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { value: "Windows NT 10.0" });
     window.__TAURI_INTERNALS__ = { invoke: async (name) => ({
-      profiles: [], encodings: [], sessions: {}, saved_login: { supported: true, name: null }, profile_opened: false,
+      profiles: [], encodings: [], sessions: {}, listed_games: [{ id: "harbour", name: "Harbour", language: "English" }], saved_login: { supported: true, name: null }, profile_opened: false,
     })[name] ?? null };
   });
   await page.goto(new URL("../desktop/launcher/index.html", import.meta.url).href);

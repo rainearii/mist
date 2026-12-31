@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
+import listings
 import notices
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +47,8 @@ def assemble(client: Path, output: Path) -> None:
         shutil.copyfile(ROOT / "web" / name, output / name)
     # Whoever hosts the page names its games, here or with MIST_ONLY_GAME.
     (output / "games.json").write_text("[]\n")
+    # Only for hosts who ask for them with MIST_LISTED_GAMES.
+    listings.collect(output)
     (output / "licences.html").write_text(notices.page(
         ["web-wasm32"], '<link rel="stylesheet" href="play.css"><body id="licences">'), encoding="utf-8")
     shutil.copyfile(client / "mist-client.js", output / "mist-client.js")

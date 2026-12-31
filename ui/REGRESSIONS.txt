@@ -1,0 +1,47 @@
+Guards broken on purpose, one at a time, and the test that failed for each.
+
+Screen reader mode, 30-DEC-2026.
+speak-test.mjs: a line read before it is ended; what was heard of it taken off; the same prompt again after an ended line;
+    one element for each message; skipped lines told; decoration left out; drawings only when they have no words; an unchanged
+    prompt; pause; chat that is also printed; chat at all; the keys and menu items only in the mode; exits from GMCP; the
+    hint only without a choice (both checks together); F7 set with the mode; focus back from the text field; Escape on a
+    closed menu; the name of the password field; the connection told once; the key in the hint; each choice of what is read;
+    prompts by choice; sent commands; only with the focus; typing after a click in a dialog; a password field of its own; the menus as an application; the command line empty after a command; the game's text as an
+    application
+tour-test.mjs: the offer read; the next step read
+launcher-look-test.mjs: names of saved games without their letter
+Not tested: the hint when the mode is chosen within its 1.5 seconds
+
+One switch for all games, 30-DEC-2026.
+launcher-reader-test.mjs: reading it again when the player comes back; a failed save put back; saving; its name;
+    the switch beside Safe start instead of above it
+speak-test.mjs, last step: a game's own saved choice used instead of the shared one
+
+Blind audit 12, desktop and browser part, 30-DEC-2026. Each break seen by its test:
+history-test.mjs: the eye still on, the password field still readable, or the field on a touch screen readable, when a
+    password is asked for again; copying from the second field; a hidden key of screen reader mode in the way of
+    another action; that key not back afterwards
+speak-test.mjs: chat of a few words left out as a repeat: anywhere in a line, at its start, said by somebody else;
+    chat read twice: wrapped over two lines, longer text, the player's own, after a tag in brackets;
+    a mode tried for the session and then saved not shared, or shared with every save; settings that cannot be read;
+    nobody told that it is not shared; the first lines before the page loaded, how many are missing, after a reload;
+    the focus after a click in a dialog
+launcher-reader-test.mjs: an answer from before the change
+
+Prompt before the next text, and Tab at the end of the page, 30-DEC-2026. Each break seen by its test:
+speak-test.mjs: the start of a sentence taken for a prompt; the choice "always"; a prompt with other numbers; questions only;
+    all of it
+launcher-reader-test.mjs: all of it; Shift+Tab; a dialog; a text that scrolls after the last button
+
+Menu bar on a touch screen with little height, 30-DEC-2026. Each break seen by its test:
+icon-toolbar-test.mjs: the rule gone; also for a mouse; from 200 or 400 pixels instead of 140; an open menu hidden too
+
+launcher-find-test.mjs, colours of the flag: "st" in the blue of the M (.flag span) fails "M*st rgb(147, 222, 238) ...";
+  without the span the check cannot read it.
+launcher-find-test.mjs, the MUIndex flag: the plain grey one of before has no star and cannot be read.
+
+Map, Find and Console only leave the menu bar while the toolbar shows, 30-DEC-2026. Each break seen by its test:
+icon-toolbar-test.mjs: the style rule gone; the rule also with the toolbar switched off in Preferences
+embedded-test.mjs: Console only stays hidden while it is on; the cursor lost when it is switched off from its own button
+tour-test.mjs: the Map step without the toolbar's button;  find-test.mjs: closing Find after the client ended, back to a hidden button
+

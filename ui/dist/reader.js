@@ -288,7 +288,11 @@ var ConsoleReview;
             if (toggle.getAttribute("aria-keyshortcuts") !== (event.ctrlKey ? "Control+F7" : "F7"))
                 return;
             event.preventDefault();
-            if (!event.repeat)
+            if (event.repeat)
+                return;
+            if (Speak.on())
+                void Speak.review();
+            else
                 toggle.click();
         });
         panel.onkeydown = event => {

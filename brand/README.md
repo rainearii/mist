@@ -2,11 +2,11 @@
 
 ![The M*st icon](../desktop/icons/icon.png)
 
-The gold asterisk stands for the wildcard in M\*. Read the mint M first,
-then the asterisk, s and t down the right. Say “Mist”. Use the literal
+The gold asterisk stands for the wildcard in M\*. Read the pale blue M first,
+then the asterisk and the rust-colored s and t down the right. Use the literal
 spelling `M*st` in text.
 
-These files, and the copies in `desktop/icons/`, are not covered by the GPL. You
+These files, the [badges](badges), the copies in `desktop/icons/` and the banner `docs/banner.png` are not covered by the GPL. You
 may copy and share them unchanged as part of Mist, or to refer to it. A changed
 version of Mist must use its own icon.
 

@@ -38,11 +38,16 @@ fn allowed(url: &Url) -> bool {
 
 /// Opens the link in the system browser. Links outside the allowed list are ignored without a message.
 pub(super) fn open(url: &Url) {
-    if !allowed(url) {
-        return;
+    if allowed(url) {
+        browse(url);
     }
+}
+
+/// Opens any address in the system browser. The caller has checked it.
+pub(super) fn browse(url: &Url) {
+    let portable = std::env::var_os("MUD_PORTABLE_DATA").is_some();
     #[cfg(windows)]
-    {
+    if !portable {
         use windows::{
             core::{w, HSTRING, PCWSTR},
             Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
@@ -50,14 +55,47 @@ pub(super) fn open(url: &Url) {
         let target = HSTRING::from(url.as_str());
         // SAFETY: target remains alive for the call. No command line is constructed.
         unsafe { ShellExecuteW(None, w!("open"), &target, PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+        return;
     }
-    #[cfg(not(windows))]
-    {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        let url = url.clone();
-        std::thread::spawn(move || {
-            let _ = std::process::Command::new(opener).arg(url.as_str()).status();
-        });
+    let url = url.clone();
+    std::thread::spawn(move || {
+        if let Err(error) = start(&url, portable) {
+            eprintln!("Could not open {url}: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn start(url: &Url, portable: bool) -> std::io::Result<()> {
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let mut command = std::process::Command::new(opener);
+    if portable {
+        crate::user_environment::restore(&mut command)?;
+    }
+    command.arg(url.as_str()).status().map(drop)
+}
+
+/// The browser inherits the environment of the program that opens the page. The client does
+/// that here, started with the player's own environment.
+#[cfg(windows)]
+fn start(url: &Url, _portable: bool) -> std::io::Result<()> {
+    use std::{io::Write, os::windows::process::CommandExt, process::Stdio};
+    let mut command = std::process::Command::new(crate::client_path()?);
+    crate::user_environment::restore(&mut command)?;
+    let mut child = command
+        .arg("--mist-web-page")
+        .creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let sent = child.stdin.take().unwrap().write_all(url.as_str().as_bytes());
+    let status = child.wait()?;
+    sent?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("the browser did not start"))
     }
 }
 

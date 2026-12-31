@@ -9,6 +9,8 @@ mod game_window;
 mod launcher;
 mod own_windows;
 mod text_menu;
+#[path = "../../crates/mud-client/src/user_environment.rs"]
+mod user_environment;
 use std::{
     env,
     ffi::OsString,
@@ -75,6 +77,21 @@ fn report_error(message: &str) {
             let _ = MessageBoxW(None, &HSTRING::from(message), w!("M*st"), MB_OK | MB_ICONERROR);
         }
     }
+}
+
+/// The name in the title of a window. A screen reader says "M star st" for M*st.
+fn title_name() -> &'static str {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETSCREENREADER};
+        let mut runs = 0i32;
+        // SAFETY: This action writes one BOOL, for which `runs` has room.
+        let known = unsafe { SystemParametersInfoW(SPI_GETSCREENREADER, 0, (&raw mut runs).cast(), 0) };
+        if known != 0 && runs != 0 {
+            return "Mist";
+        }
+    }
+    "M*st"
 }
 
 fn client_path() -> io::Result<PathBuf> {
@@ -493,7 +510,7 @@ fn run() -> io::Result<i32> {
                 .visible(false)
                 // Reload, print and search of the browser have no place in an app window.
                 .browser_accelerator_keys(false)
-                .title("M*st")
+                .title(title_name())
                 .inner_size(1152.0, 800.0)
                 .incognito(true)
                 .on_navigation(move |next| may_navigate(allowed.lock().unwrap().as_ref(), next))

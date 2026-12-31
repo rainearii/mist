@@ -71,8 +71,12 @@ Mudlet's native Qt speech engine or global cross-profile queue.
 
 ## Screen reader announcements
 
+This section is about what scripts can do. Players start with
+[Playing with a screen reader](screen-reader.md).
+
 The graphical console sends newly committed lines and main-console echoes
-to a polite ARIA live region. The visible log remains available for manual
+to a polite ARIA live region, one element per message. A line that the game
+has not ended, such as `Name?`, follows once it stands still for 0.3 seconds. The visible log remains available for manual
 review, including links. These announcements are independent of `ttsSpeak`.
 They depend on the browser and screen reader. They have no terminal effect.
 
@@ -98,7 +102,8 @@ end)
   for assertive announcements. Omit the style or use `all`, `mostrecent`
   or `currentthenmostrecent` for polite announcements. The browser batches
   each priority per update. It does not emulate Windows queue policies.
-  Views receive the latest 32 messages up to 2,048 characters each.
+  Views receive the latest 32 messages up to 2,048 characters each, or the
+  latest 256 in screen reader mode, and say how many were skipped.
   Reloading can repeat messages and busy channels can skip older ones.
 - Trigger effects follow wrapped rows present at dispatch. Rewrapping a
   row during a trigger can invalidate its identity and skip its announcement.

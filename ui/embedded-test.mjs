@@ -245,10 +245,15 @@ try {
   assert.match(await page.locator("#route-status").innerText(), /Hill #3/);
   assert.ok(await page.locator("#map").isHidden());
   await page.click("#cancel-walk");
-  await page.click("#focus-log");
+  assert.ok(await page.locator("#focus-log").isHidden(), "only in the Window menu while the toolbar shows");
+  await page.click("#window-menu summary");
+  await page.click("#menu-console");
   assert.ok(await map.isHidden());
   assert.ok(await page.locator("#map").isVisible());
-  await page.click("#focus-log");
+  // The way back is in sight. It goes once used, and typing goes on.
+  await page.locator("#focus-log").press("Enter");
+  assert.ok(await page.locator("#focus-log").isHidden());
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"line");
   assert.ok(await map.isVisible());
   assert.ok(await page.locator("#map").isHidden());
   await page.click("#window-menu summary");
@@ -267,7 +272,7 @@ try {
   await pause(150);
   assert.equal(moves(),3);
   for (const width of [360,400,480]) {
-    await page.locator("#toggle").waitFor();
+    await page.locator(':is(#toggle,#toolbar [data-for="show-map"]):visible').waitFor();
     await page.setViewportSize({width,height:560});
     assert.ok(await page.locator("#menubar").evaluate(bar=>bar.scrollWidth<=innerWidth));
     await page.click("#window-menu summary");

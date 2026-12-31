@@ -655,17 +655,33 @@ pub fn with<T>(lua: &Lua, change: impl FnOnce(&mut Chat) -> T) -> Option<T> {
     Some(change(&mut chat))
 }
 
+/// Offers a new line of the panel to the screen reader. The page leaves out what the game also printed.
+fn speak(windows: &RefCell<mud_lua::console::Windows>, line: &str) {
+    // A script can add a line while a console function runs.
+    let Ok(mut windows) = windows.try_borrow_mut() else {
+        return;
+    };
+    if windows.reader {
+        let text: String = spans(line).into_iter().map(|span| span.text).collect();
+        windows.queue_announcement(text.trim(), false, "chat");
+    }
+}
+
 /// Gives a session the panel. Hosts without one never call this.
 pub fn register(session: &Session) -> mlua::Result<()> {
     session.lua.set_app_data(RefCell::new(Chat::default()));
+    let windows = session.profile.windows.clone();
     let add = session
         .lua
-        .create_function(|lua, value: Value| match given(value, &|| own_name(lua)) {
+        .create_function(move |lua, value: Value| match given(value, &|| own_name(lua)) {
             Ok(message) => {
                 let added = with(lua, |chat| {
                     chat.fed = true;
                     chat.add(&message.tab, &message.line)
                 });
+                if added == Some(true) {
+                    speak(&windows, &message.line);
+                }
                 Ok((added == Some(true), None))
             }
             Err(problem) => Ok((false, Some(format!("mistChatAdd: {problem}")))),
@@ -777,7 +793,9 @@ pub(crate) fn observe(session: &Session, data: &[u8]) {
         }
         match offered(session, &message) {
             Ok(Some((tab, line))) => {
-                with(&session.lua, |chat| chat.add(&tab, &line));
+                if with(&session.lua, |chat| chat.add(&tab, &line)) == Some(true) {
+                    speak(&session.profile.windows, &line);
+                }
             }
             Ok(None) => (),
             Err(error) => session

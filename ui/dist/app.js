@@ -21,11 +21,16 @@ const tailView = el("tail");
 const surface = el("surface");
 const singleCommand = el("line");
 const wrappedCommand = document.createElement("textarea");
+// NVDA says "star" for every letter in an element that ever was a password field, so passwords have their own.
+// Not on a phone, where another field could close the keyboard.
+const passwordCommand = document.createElement("input");
 for (const attr of singleCommand.attributes)
-    wrappedCommand.setAttribute(attr.name, attr.value);
+    for (const input of [wrappedCommand, passwordCommand])
+        input.setAttribute(attr.name, attr.value);
+passwordCommand.type = "password";
 let field = singleCommand;
 let draftEpoch = 0;
-for (const input of [singleCommand, wrappedCommand]) {
+for (const input of [singleCommand, wrappedCommand, passwordCommand]) {
     input.addEventListener("input", () => draftEpoch++);
     input.addEventListener("compositionstart", () => draftEpoch++);
 }
@@ -65,11 +70,16 @@ if (!nativeGrowth) {
 // also retains its requested dimensions. Only ordinary commands soft-wrap.
 function commandRows(settings, secret, customBox) {
     const rows = settings?.inputRows ?? 1;
-    const next = !secret && !customBox && rows > 1 ? wrappedCommand : singleCommand;
+    const next = secret && !matchMedia("(pointer:coarse)").matches ? passwordCommand
+        : !secret && !customBox && rows > 1 ? wrappedCommand : singleCommand;
     if (field !== next) {
         const focused = field === document.activeElement;
         const keep = !secret && !current?.secret;
         next.value = keep ? field.value : "";
+        // A field that comes back must not show the next password because the eye was held before.
+        reveal.setAttribute("aria-pressed", "false");
+        passwordCommand.type = "password";
+        singleCommand.type = secret ? "password" : "text";
         if (keep)
             next.setSelectionRange(field.selectionStart ?? 0, field.selectionEnd ?? 0, field.selectionDirection ?? "none");
         field.value = "";
@@ -646,7 +656,8 @@ function showPassword(show) {
     if (show === (reveal.getAttribute("aria-pressed") === "true"))
         return;
     reveal.setAttribute("aria-pressed", String(show));
-    singleCommand.type = show || !current?.secret ? "text" : "password";
+    const input = field === passwordCommand ? passwordCommand : singleCommand;
+    input.type = show || !current?.secret ? "text" : "password";
 }
 function maskPassword() { showPassword(false); }
 reveal.onpointerdown = event => {
@@ -669,12 +680,23 @@ window.addEventListener("blur", maskPassword);
 window.addEventListener("pagehide", maskPassword);
 document.addEventListener("visibilitychange", maskPassword);
 document.addEventListener("focusout", maskPassword);
-for (const type of ["copy", "cut", "dragstart"]) {
-    field.addEventListener(type, event => {
-        if (current?.secret)
-            event.preventDefault();
-    });
-}
+for (const type of ["copy", "cut", "dragstart"])
+    for (const input of [singleCommand, passwordCommand]) {
+        input.addEventListener(type, event => {
+            if (current?.secret)
+                event.preventDefault();
+        });
+    }
+// The browser copies text with the colors it shows. Those of the game belong there, not the corrected ones.
+for (const type of ["copy", "cut", "dragstart"])
+    OwnWindow.onDocument(type, event => {
+        const { dataset } = event.target.ownerDocument.documentElement, kind = dataset.colorVision;
+        if (!kind)
+            return;
+        delete dataset.colorVision;
+        setTimeout(() => { if (current?.display?.interface.colorVision)
+            dataset.colorVision ??= kind; });
+    }, true);
 // Reconnect and Disconnect share one place, in the Games menu and on the toolbar.
 // It shows the one that applies, or the last one, disabled, while neither does.
 const swapGuard = 400;
@@ -759,6 +781,8 @@ function setStatus(active, message, transient = false, reconnectOnly = false) {
     Widgets.enableCommands(connected && !current?.secret);
     say(el("status"), MenuLanguage.text(message));
     el("status").classList.toggle("live", active);
+    if (!transient)
+        Speak.connected(active ? "on" : message === "Reconnecting" ? "retry" : "off");
     field.disabled = !active && !reconnectOnly;
     // One missed answer changes nothing about the connection.
     if (!transient)
@@ -1279,7 +1303,8 @@ OwnWindow.onDocument("contextmenu", event => {
     const web = usable && provider && query && query.length <= 512 && !/[\x00-\x1f\x7f]/.test(query)
         ? add(MenuLanguage.text("Search with {engine}…").replace("{engine}", provider[0]), provider[1]) : -1;
     const copy = text ? add("Copy", "Copy selected text") : -1;
-    const html = text && selected?.rangeCount === 1 ? formattedSelection(output, selected.getRangeAt(0), text) : undefined;
+    const html = text && selected?.rangeCount === 1
+        ? ColorVision.original(output.ownerDocument, () => formattedSelection(output, selected.getRangeAt(0), text)) : undefined;
     const formatted = html && typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function"
         ? add("Copy with formatting", "Copy text and colours for rich text editors") : -1;
     const markup = html ? add("Copy as HTML", "Copy HTML source without links or commands") : -1;
@@ -1650,8 +1675,9 @@ function closeFind(restore = true, returnFocus = restore) {
         logView.scrollTop = findTop;
     else if (current)
         renderLog(current.lines);
+    // With the toolbar on, Find is only in the Window menu.
     if (returnFocus)
-        (field.disabled ? findOpen : field).focus({ preventScroll: true });
+        (!field.disabled ? field : findOpen.checkVisibility() ? findOpen : document.querySelector("#window-menu summary")).focus({ preventScroll: true });
 }
 findOpen.onclick = openFind;
 el("find-close").onclick = () => closeFind();
@@ -1806,11 +1832,22 @@ function consoleColor(color, fallback = color, onDefault = false) {
     return "var(--console-ansi-" + index + ", " + base + ")";
 }
 function applyConsoleColors(settings) {
-    paintConsole(logView, settings);
+    const console = paintConsole(logView, settings);
     // The chat panel looks like the console unless it has a colour of its own.
     const { chatForeground, chatBackground } = settings ?? {};
-    paintConsole(el("panels"), settings && (chatForeground || chatBackground)
+    const chat = paintConsole(el("panels"), settings && (chatForeground || chatBackground)
         ? { ...settings, foreground: chatForeground ?? "", background: chatBackground ?? "" } : settings);
+    if (!ColorVision.use(settings?.colorVision, settings?.colorVisionStrength, console, chat))
+        return;
+    // Rows on the page may not be the newest ones, so draw each again from its own text.
+    for (const view of [logView, tailView]) {
+        const rows = Array.from(view.children);
+        const lines = rows.map(row => JSON.parse(row.dataset.row.replace(/live$/, "")));
+        for (const row of rows)
+            row.dataset.row = "";
+        drawRows(view, lines, 0);
+    }
+    Widgets.redrawChat();
 }
 function paintConsole(view, settings) {
     // Use a readable fallback alongside a single saved custom color.
@@ -1823,6 +1860,7 @@ function paintConsole(view, settings) {
     view.style.setProperty("--console-fg", foreground);
     view.style.setProperty("--console-bg", background);
     Preferences.ansi.forEach((_, i) => view.style.setProperty("--console-ansi-" + i, settings?.ansi?.[i] || ""));
+    return { fg: foreground, bg: background, light, ansi: settings?.ansi ?? [] };
 }
 // Every main console row a player can click in.
 function shownRows() { return [...current?.lines ?? [], ...current?.tail ?? []]; }
@@ -1977,6 +2015,7 @@ function drawRows(view, lines, gone) {
                 consoleColor(run.fg, run.bg === "#000000" ? (darkPalette[run.fg] ?? run.fg) : run.fg, run.defaultBg);
             if (!run.defaultBg)
                 node.style.backgroundColor = consoleColor(run.bg);
+            ColorVision.paint(node, "console", run);
             if (run.bold)
                 node.style.fontWeight = "bold";
             if (run.italic)
@@ -3488,7 +3527,7 @@ function drawPerspective(chart) {
         const p = points.get(from), q = points.get(to);
         if (!p || !q)
             continue;
-        ctx.strokeStyle = p.z === q.z ? chart.exitColor || "#64838c" : "#e7ca96";
+        ctx.strokeStyle = p.z === q.z ? chart.exitColor || "#64838c" : ColorVision.mark("#e7ca96");
         ctx.setLineDash(p.z === q.z ? [] : [4, 3]);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -3502,7 +3541,7 @@ function drawPerspective(chart) {
     for (const p of sorted) {
         const size = Math.min(40, Math.max(2, 0.28 * focal / p.depth));
         ctx.fillStyle = p.color;
-        ctx.strokeStyle = p.z === origin.z ? "#86d7d0" : "#e7ca96";
+        ctx.strokeStyle = ColorVision.mark(p.z === origin.z ? "#86d7d0" : "#e7ca96");
         ctx.beginPath();
         ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
         ctx.fill();
@@ -4275,7 +4314,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
     ctx.restore();
     // A short outward arrow leads off this floor or into another area.
     ctx.save();
-    ctx.strokeStyle = "#75dfce";
+    ctx.strokeStyle = ColorVision.mark("#75dfce");
     ctx.lineWidth = Math.min(2, step / 10);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -4324,7 +4363,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
     ExitLines.paint(ctx, chart.customLines ?? [], here, step, d, appearance?.round);
     const plan = camera ? current?.walk : null;
     const route = plan && (plan.status === "preview" || plan.status === "walking") ? plan.rooms.slice(plan.completed) : [];
-    ctx.strokeStyle = "#7cdeca";
+    ctx.strokeStyle = ColorVision.mark("#7cdeca");
     ctx.lineWidth = 3;
     for (let i = 1; i < route.length; i++) {
         const a = points.get(route[i - 1]);
@@ -4350,7 +4389,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.arc(x, y, d / 2, 0, Math.PI * 2);
         else
             ctx.roundRect(x - d / 2, y - d / 2, d, d, Math.min(3, d / 4));
-        ctx.strokeStyle = ringed ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd";
+        ctx.strokeStyle = ColorVision.mark(ringed ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd");
         ctx.fillStyle = r.color;
         ctx.globalAlpha = r.alpha / 255;
         ctx.fill();
@@ -4368,7 +4407,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
         }
         if ((r.up || r.down) && step >= 12) {
             ctx.save();
-            ctx.fillStyle = "#75dfce";
+            ctx.fillStyle = ColorVision.mark("#75dfce");
             ctx.strokeStyle = "#0b1925";
             ctx.lineWidth = 1;
             const size = Math.min(4.5, step * 0.14);
@@ -4393,7 +4432,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.lineTo(x - 5, y - d / 2 - 8);
             ctx.lineTo(x + 5, y - d / 2 - 8);
             ctx.closePath();
-            ctx.fillStyle = "#fbd695";
+            ctx.fillStyle = ColorVision.mark("#fbd695");
             ctx.fill();
             ctx.restore();
         }
@@ -4402,7 +4441,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(x, y, Math.max(2.5, d * 0.28), 0, Math.PI * 2);
-            ctx.fillStyle = "#ff5a4f";
+            ctx.fillStyle = ColorVision.mark("#ff5a4f");
             ctx.strokeStyle = "#fff";
             ctx.lineWidth = 1.5;
             ctx.fill();
@@ -4432,7 +4471,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.save();
             ctx.translate(x + dx * offset, y + dy * offset);
             ctx.rotate(Math.atan2(dy, dx));
-            ctx.strokeStyle = locked || door === 3 ? "#ff8585" : door === 2 ? "#ffd182" : "#7be3aa";
+            ctx.strokeStyle = ColorVision.mark(locked || door === 3 ? "#ff8585" : door === 2 ? "#ffd182" : "#7be3aa");
             ctx.lineWidth = Math.max(2, Math.min(2.5, step * 0.09));
             ctx.beginPath();
             ctx.moveTo(0, -half);
@@ -4458,7 +4497,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             continue;
         const [x, y] = point;
         const side = step * 0.84;
-        ctx.strokeStyle = "#ff91e0";
+        ctx.strokeStyle = ColorVision.mark("#ff91e0");
         ctx.lineWidth = 2;
         ctx.strokeRect(x - side / 2, y - side / 2, side, side);
     }
@@ -4507,7 +4546,7 @@ function vitals(v) {
             if (max > 0) {
                 const track = document.createElement("div"), bar = document.createElement("div");
                 track.className = "track";
-                bar.style.background = color;
+                bar.style.background = ColorVision.mark(color);
                 bar.style.width = Math.min(100, Math.max(0, (100 * v[key]) / max)) + "%";
                 track.append(bar);
                 row.append(track);
@@ -4717,27 +4756,7 @@ function updateReplay(frame) {
     restartFailed = frame.restart_failed;
     rate.disabled = done;
 }
-// Keep visible scrollback readable on demand, even when a trigger requests
-// that the screen reader skip part of a newly committed line.
-let lastAnnouncement = 0;
-function announce(messages, enabled = true) {
-    if (!messages)
-        return;
-    const polite = [], urgent = [];
-    for (const [id, important, text] of messages) {
-        if (id <= lastAnnouncement)
-            continue;
-        lastAnnouncement = id;
-        if (!enabled)
-            continue;
-        (important ? urgent : polite).push(text);
-    }
-    if (polite.length)
-        el("announcements").replaceChildren(polite.join("\n"));
-    if (urgent.length)
-        el("urgent-announcements").replaceChildren(urgent.join("\n"));
-}
-const baseTitle = document.title;
+const pageTitle = document.title;
 let alertTimer;
 let lastNotice = 0;
 const noticeTimers = new Map();
@@ -4751,7 +4770,7 @@ let sentFocus;
 const viewFocused = OwnWindow.focused;
 function clearAttention() {
     window.clearTimeout(alertTimer);
-    document.title = baseTitle;
+    document.title = pageTitle;
 }
 async function reportFocus() {
     if (viewFocused())
@@ -4783,10 +4802,10 @@ function renderAttention(s) {
     const expiry = s.display?.interface.alerts === false ? null : s.attention?.alert;
     clearAttention();
     if (!viewFocused() && s.connected && !s.secret && !s.replay && s.attention?.unread) {
-        document.title = "● " + baseTitle;
+        document.title = "● " + pageTitle;
     }
     else if (!viewFocused() && expiry != null && (!expiry || expiry > Date.now())) {
-        document.title = "● " + baseTitle;
+        document.title = "● " + pageTitle;
         if (expiry)
             alertTimer = window.setTimeout(clearAttention, expiry - Date.now());
     }
@@ -4983,7 +5002,11 @@ function focusConsole(on) {
 focusLog.onclick = () => {
     if (!current)
         return;
+    const held = document.activeElement === focusLog;
     focusConsole(!workspace.classList.contains("console-only"));
+    // With the toolbar on, the button goes once the panels are back.
+    if (held && !focusLog.checkVisibility())
+        field.focus({ preventScroll: true });
     Widgets.positionField(field, current.widgets);
     if (!paused && findPanel.hidden)
         logView.scrollTop = logView.scrollHeight;
@@ -5012,7 +5035,7 @@ function update(s) {
     MapOffer.update(s.mapOffer, s.mapDownload);
     SafeStart.update(!!s.safeStart);
     renderAttention(s);
-    announce(s.announcements, s.display?.interface.announcements);
+    Speak.update(s);
     if (!historyInitialized && s.connected && !s.secret) {
         historyInitialized = true;
         if (s.savedCommands)
@@ -5054,7 +5077,8 @@ function update(s) {
             field.value = "";
             walk.index = commands.length;
         }
-        singleCommand.type = s.secret ? "password" : "text";
+        if (field !== passwordCommand)
+            singleCommand.type = s.secret ? "password" : "text";
         field.autocomplete = s.secret ? "new-password" : "off";
     }
     const historyLabel = MenuLanguage.text(s.secret || s.startupIdle ? "History off" : "History");
@@ -5354,7 +5378,10 @@ el("entry").onsubmit = (event) => {
         return;
     }
     field.focus({ preventScroll: true });
-    if (current.secret || credentialCommand(text) || current.display?.interface.autoClear)
+    if (!current.secret && !credentialCommand(text))
+        Speak.sent(text);
+    // A screen reader would read a selected command once more, after every Enter.
+    if (current.secret || credentialCommand(text) || current.display?.interface.autoClear || Speak.on())
         field.value = "";
     else
         field.select();
@@ -5711,6 +5738,9 @@ for (const menu of menus) {
             menu.open = false;
             summary.focus();
         }
+        else if (event.key === "Escape") {
+            field.focus();
+        }
         else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             const step = event.key === "ArrowLeft" ? -1 : 1;
             const next = menus[(menus.indexOf(menu) + menus.length + step) % menus.length];
@@ -6028,7 +6058,7 @@ showAppWindow();
 const menuKeys = new Map();
 // Capture only built-in menu actions. Script-created window choices live
 // inside a nested panel and must never acquire a saved menu shortcut.
-const menuBindings = Array.from(document.querySelectorAll("#menubar > details > div > button[id], #menubar .menu-group > button[id]"), button => ({ button, original: button.dataset.shortcut ?? "", label: button.textContent ?? "" }));
+const menuBindings = Array.from(document.querySelectorAll("#menubar details > div > button[id], #menubar .menu-group > button[id]"), button => ({ button, original: button.dataset.shortcut ?? "", label: button.textContent ?? "" }));
 const scrollClicks = { middle: "Middle click", ctrlMiddle: "Ctrl+Middle click", shiftMiddle: "Shift+Middle click", altMiddle: "Alt+Middle click", off: "Off" };
 let scrollClick = "middle";
 function bindMenuKeys(overrides, enabled, click = "middle") {
@@ -6050,7 +6080,7 @@ function bindMenuKeys(overrides, enabled, click = "middle") {
         else
             button.removeAttribute("aria-keyshortcuts");
         // Keep Help concise. Preferences also lists optional unbound actions.
-        if (!key && !original)
+        if (!key && !original || button.hidden && button.id.startsWith("reader-"))
             continue;
         const name = document.createElement("dt"), shortcut = document.createElement("dd");
         name.textContent = MenuLanguage.text(label);
@@ -6135,6 +6165,13 @@ OwnWindow.onDocument("keydown", event => {
         OwnWindow.toMain();
     button.click();
 });
+// After a click in a dialog, Chromium gives the command line its focus back but no place to type.
+document.addEventListener("close", event => {
+    if (event.target.localName !== "dialog" || document.activeElement !== field)
+        return;
+    field.blur();
+    field.focus({ preventScroll: true });
+}, true);
 const gameHelp = el("game-help");
 el("help-open").onclick = () => gameHelp.showModal();
 gameHelp.onclose = () => field.focus();

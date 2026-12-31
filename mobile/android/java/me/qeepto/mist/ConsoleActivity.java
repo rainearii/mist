@@ -52,6 +52,7 @@ public final class ConsoleActivity extends Activity {
         notice = new TextView(this);
         notice.setGravity(Gravity.CENTER);
         notice.setTextSize(18);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         frame.addView(notice);
         Screen.show(this, frame);
     }
@@ -86,6 +87,8 @@ public final class ConsoleActivity extends Activity {
             leave();
             return;
         }
+        // TalkBack reads it when the screen opens.
+        setTitle(state.game);
         notice.setText(state.stopping ? "Closing " + state.game + "…" : "Connecting to " + state.game + "…");
         if (state.console != null && !state.console.equals(shown)) {
             shown = state.console;

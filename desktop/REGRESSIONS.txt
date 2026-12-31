@@ -49,3 +49,50 @@ Restart into an update, and the middle click, 29-DEC-2026
   rows that a script scrolled away from: ui/scroll-test.mjs
 Restart on Windows: tools-wincheck/restart.sh (kept outside this repository) updates 171 to 172 to 173, with a game in a tab and without.
 Not covered by a test: a restart while the file monitor console is open.
+
+Find games (find-games.js, launcher.js, listings.rs, build.rs), 30-DEC-2026
+- ui/launcher-find-test.mjs, one change each: a name or description put in as HTML; no flag on a favorite; the star above
+  the flag; a listing that stays for another address or for the player's own game; a saved game not found again; TLS
+  ignored; search by name only; favorites not kept; the star or the row losing the keyboard; one bad badge hiding the
+  tab; choosing that connects; a website opened by address
+- Same test: words of ours under the owner's text (the game tip, "The owner listed..."), a badge at half size, a badge
+  squashed in a narrower window, the tip still gone for another address; a flag far from the badge in a wide window,
+  more than one column there; no plain badge for a game without one, of another size (also in a narrower window),
+  without colour, with a colour that depends on the place in the list, or read out twice; a flag without the gold
+  star or the dark ground of the icon, or missing from the line below the list
+- find-games.js shows the tab without listings: ui/launcher-games-test.mjs
+- listings.rs skips a game, or build.rs loses the badges: every_listing_is_in_the_program
+- listings.rs opens any address: only_sites_of_listed_games_open
+- Same test, the games of MUIndex: asked before the tab is open; a game that M*st lists shown twice; games gone for a week,
+  or with a name in another script, under English; only the first page; no order; a websocket address; a TLS port taken
+  that only the game speaks of, or a measured one ignored; no MUIndex flag, credit line or licence, or a flag cut off;
+  a favorite forgotten without MUIndex; mu-index.com missing from the page's policy; no Try again; a name put in as HTML
+- Same test, the player count of a game that M*st lists: missing in its row or box; without its source or link; lost with
+  another language; shown for a game that MUIndex does not have, or missing
+  when the list starts in another language; not added to a box that is already open
+- Same test, the language: the choice forgotten; the system's language ignored, or kept without games in it; games that
+  state none left out, put before the ones that state it, or in other letters; a game with
+  two languages missing under one of them, or both together as a choice
+- check_games.py refuses mssp, or takes an address without a port, with a bad port, an IP address or a website: tools/test_check_games.py
+- listings.rs refuses mssp, which hides the game: a_listing_may_allow_mssp
+- listings.rs opens any page: only_pages_of_muindex_and_its_licence_open
+- notices.py leaves out the credit for MUIndex: tools/test_notices.py
+Not covered: that a new folder in games/ alone starts a new build (cargo:rerun-if-changed).
+Audit of Find games, 30-DEC-2026: ui/launcher-find-test.mjs, unless another test is named
+- a late address from MUIndex replaces another game that was opened, or what was typed; its notice stays
+- Use TLS port keeps showing the login saved for the other port, or offers port 1
+- a second window loses favorites, or its star does the opposite of what it shows
+- names that no folder can have go into the form: characters, device names, too long; tools/test_check_games.py for listings
+- entries, languages or counts of MUIndex with the wrong type are used
+- an answer of any size is read; a refused question is not asked again, or for ever; a changed language does not stop
+  the questions for the last one; games that arrived are lost when a later question fails
+- check_games.py accepts names that stay inside a network (.local, .internal): tools/test_check_games.py
+Review of these fixes, 30-DEC-2026, same test:
+- a late address replaces the form while the player types a search; the first of two answers takes the notice away
+- the answer for one game makes it look like one that M*st lists; a 1 as TLS port hides the other port
+- with a full storage each star removes the last one; more than 500 games of one answer are used; an IPv6 address becomes a name
+- a question whose connection failed is not asked again, or for ever
+- check_games.py accepts 0x7f.0x1 or CONIN$: tools/test_check_games.py
+Not covered by a test: the Android app opens the form of a game that is open (tried in the emulator).
+desktop/safe_start_smoke.py, 30-DEC-2026: five tabs reach Screen reader mode since it moved above Safe start; the normal start is refused and the check times out
+desktop/web_links_smoke.py, 30-DEC-2026: build 193 without the fix (the browser got the home folder of the portable pack). Windows: only the environment is tested, the browser itself was not opened by a test

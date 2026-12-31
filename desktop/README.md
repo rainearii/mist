@@ -49,6 +49,8 @@ open a second copy of a game that is already open.
   ready.
 - **Disconnected:** the window keeps the last text. Press **Alt+R** or type `/reconnect`
   to connect again, or close the window.
+- **Screen reader mode** (above **Safe start**): one choice for all games. A game takes it over when you open it.
+  See [Playing with a screen reader](../docs/screen-reader.md).
 - **Theme** (top right): Light, Dark or Auto (follows your system), for the launcher and
   all games. **Interface mode** in a game's preferences is the same setting.
 - **Save** writes to `~/.mud-client/connections.json`. If another program changed the
@@ -216,8 +218,23 @@ part of a name.
 
 ### Adding a game
 
-M\*st comes without a list of games. Enter a name, and the address and port from the
-game's website. **Save** keeps it. **Connect** saves a new game and opens it.
+**Find games** lists games whose owners [asked to be listed](../games/README.md). Each has a
+small M\*st flag. Choose one to fill in its address, or select its star to keep it at the top.
+
+Games listed with M\*st show the player count that MUIndex has for them.
+
+**More games** come from [MUIndex](https://mu-index.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+and have a grey MUIndex flag. M\*st has not checked them. The list starts with games in the language of
+your system, or in English if there are none, and has the games that state no language too. Choose another language
+beside the search; M\*st remembers it. Games that did not answer MUIndex for a week are left out.
+If a game says it has a TLS port, **Use TLS port** fills that in; nobody has tested that port.
+
+M\*st contacts mu-index.com when you open the tab, change the language, choose one of its games or select **Try again**.
+It may ask for up to three games listed with M\*st by name, for their player counts.
+MUIndex then sees your network address, the language of the list (at first that of your system) and which game you chose. M\*st sends no names, logins or saved games.
+
+For any other game, enter a name, and the address and port from the game's website.
+**Save** keeps it. **Connect** saves a new game and opens it.
 
 TLS is selected at first. Plain Telnet is unencrypted. For a dedicated SSH game gateway,
 see [SSH keys](#ssh-keys).
@@ -676,6 +693,12 @@ it lets the client save, run
     xvfb-run -a python3 desktop/loading_smoke.py desktop/target/debug/mist-desktop
 
 It uses a stand-in client, so it needs no `MUD_CLIENT`.
+
+To check that a web page opened from a portable folder gets your own home folder, run
+
+    xvfb-run -a -s '-screen 0 1280x960x24' python3 desktop/web_links_smoke.py /path/to/binaries
+
+It uses a stand-in browser. It opens **Find games**, which contacts mu-index.com.
 
 To check separate script windows, run
 

@@ -423,6 +423,15 @@ var MenuLanguage;
         ["Off", ["Desactivado", "Aus"]],
         ["Show captions for speech from scripts", ["Mostrar subtítulos para la voz de los scripts", "Untertitel für Sprachausgabe von Skripten anzeigen"]],
         ["High-contrast keyboard focus", ["Foco del teclado de alto contraste", "Kontrastreicher Tastaturfokus"]],
+        ["Color vision", ["Visión del color", "Farbsehen"]],
+        ["Shift colors I mix up", ["Cambiar los colores que confundo", "Farben verschieben, die ich verwechsle"]],
+        ["Red and green, red looks dark (protan)", ["Rojo y verde, el rojo se ve oscuro (protan)", "Rot und Grün, Rot wirkt dunkel (Protan)"]],
+        ["Red and green (deutan)", ["Rojo y verde (deutan)", "Rot und Grün (Deutan)"]],
+        ["Blue and yellow (tritan)", ["Azul y amarillo (tritan)", "Blau und Gelb (Tritan)"]],
+        ["Strength", ["Intensidad", "Stärke"]],
+        ["Before", ["Antes", "Vorher"]],
+        ["After", ["Después", "Nachher"]],
+        ["Changes the colors of game text in the console and the chat panel, and M*st's own marks on the map. Scripts, logs and copied text keep the colors of the game. ANSI colors you chose yourself stay as they are.", ["Cambia los colores del texto del juego en la consola y el panel de chat, y las marcas propias de M*st en el mapa. Los scripts, los registros y el texto copiado conservan los colores del juego. Los colores ANSI que elegiste tú no cambian.", "Ändert die Farben des Spieltexts in der Konsole und im Chat-Fenster sowie die eigenen Markierungen von M*st auf der Karte. Skripte, Protokolle und kopierter Text behalten die Farben des Spiels. ANSI-Farben, die du selbst gewählt hast, bleiben unverändert."]],
         ["Chat panel", ["Panel de chat", "Chat-Fenster"]],
         ["Show the chat panel", ["Mostrar el panel de chat", "Chat-Fenster anzeigen"]],
         ["Unless a script handles chat", ["Salvo que un script gestione el chat", "Außer wenn ein Skript den Chat übernimmt"]],
@@ -550,7 +559,49 @@ var MenuLanguage;
         ["Main toolbar", ["Barra de herramientas principal", "Hauptwerkzeugleiste"]],
         ["Packages", ["Paquetes", "Pakete"]],
         ["Errors", ["Errores", "Fehler"]],
-        ["Mute", ["Silenciar", "Stumm"]]
+        ["Mute", ["Silenciar", "Stumm"]],
+        ["Screen reader mode", ["Modo de lector de pantalla", "Screenreader-Modus"]],
+        ["Read where I am", ["Leer dónde estoy", "Vorlesen, wo ich bin"]],
+        ["Read health and gauges", ["Leer salud e indicadores", "Gesundheit und Anzeigen vorlesen"]],
+        ["Pause automatic reading", ["Pausar la lectura automática", "Automatisches Vorlesen anhalten"]],
+        ["Automatic reading off", ["Lectura automática desactivada", "Automatisches Vorlesen aus"]],
+        ["Automatic reading on", ["Lectura automática activada", "Automatisches Vorlesen an"]],
+        ["Screen reader mode on. The Options menu lists its keys.", ["Modo de lector de pantalla activado. El menú Opciones muestra sus teclas.", "Screenreader-Modus an. Das Menü „Optionen“ nennt seine Tasten."]],
+        ["Screen reader mode off", ["Modo de lector de pantalla desactivado", "Screenreader-Modus aus"]],
+        ["Press {key} for screen reader mode", ["Pulsa {key} para el modo de lector de pantalla", "{key} schaltet den Screenreader-Modus ein"]],
+        ["Screen reader mode is in the Options menu", ["El modo de lector de pantalla está en el menú Opciones", "Der Screenreader-Modus ist im Menü „Optionen“"]],
+        ["Could not change this setting. Check Preferences.", ["No se pudo cambiar este ajuste. Consulta Preferencias.", "Diese Einstellung konnte nicht geändert werden. Sieh in den Einstellungen nach."]],
+        ["1 new line", ["1 línea nueva", "1 neue Zeile"]],
+        ["{n} new lines", ["{n} líneas nuevas", "{n} neue Zeilen"]],
+        ["{n} lines skipped", ["{n} líneas omitidas", "{n} Zeilen übersprungen"]],
+        ["Password", ["Contraseña", "Passwort"]],
+        ["Typing is hidden", ["Lo que escribes está oculto", "Deine Eingabe ist verdeckt"]],
+        ["Connection lost. Trying again.", ["Conexión perdida. Se intenta de nuevo.", "Verbindung verloren. Neuer Versuch läuft."]],
+        ["Press {key} to reconnect", ["Pulsa {key} para volver a conectar", "{key} verbindet neu"]],
+        ["{way} to {room}", ["{way} a {room}", "{way} nach {room}"]],
+        ["open door", ["puerta abierta", "Tür offen"]],
+        ["closed door", ["puerta cerrada", "Tür zu"]],
+        ["locked door", ["puerta cerrada con llave", "Tür abgeschlossen"]],
+        ["No room is known. The game sends none and the map has none.", ["No se conoce la sala. El juego no la envía y el mapa no la tiene.", "Kein Raum bekannt. Das Spiel sendet keinen und die Karte hat keinen."]],
+        ["Exits", ["Salidas", "Ausgänge"]],
+        ["No exits known", ["No se conocen salidas", "Keine Ausgänge bekannt"]],
+        ["The game sends no health or other gauges.", ["El juego no envía salud ni otros indicadores.", "Das Spiel sendet weder Gesundheit noch andere Anzeigen."]],
+        ["No such line", ["No existe esa línea", "Keine solche Zeile"]],
+        ["Game text", ["Texto del juego", "Spieltext"]],
+        ["Enter goes to a link in the line. F7 loads new text. Escape goes back to the command line.", ["Intro va a un enlace de la línea. F7 carga el texto nuevo. Esc vuelve a la línea de comandos.", "Eingabe geht zu einem Link in der Zeile. F7 lädt neuen Text. Esc geht zurück zur Befehlszeile."]],
+        ["No link in this line", ["No hay enlaces en esta línea", "Kein Link in dieser Zeile"]],
+        ["Adds keys to repeat lines and to hear your room and health, and leaves out decoration. New games start with your last choice.", ["Añade teclas para repetir líneas y oír tu sala y tu salud, y omite los adornos. Los juegos nuevos empiezan con tu última elección.", "Bringt Tasten zum Wiederholen von Zeilen und für Raum und Gesundheit und lässt Verzierungen weg. Neue Spiele beginnen mit deiner letzten Wahl."]],
+        ["Read on its own", ["Leer automáticamente", "Von selbst vorlesen"]],
+        ["All game text", ["Todo el texto del juego", "Den ganzen Spieltext"]],
+        ["Chat and script messages", ["Mensajes de chat y de scripts", "Chat und Meldungen von Skripten"]],
+        ["Script messages only", ["Solo mensajes de scripts", "Nur Meldungen von Skripten"]],
+        ["Read prompts", ["Leer los prompts", "Prompts vorlesen"]],
+        ["When they change", ["Cuando cambian", "Wenn sie sich ändern"]],
+        ["Only questions", ["Solo preguntas", "Nur Fragen"]],
+        ["Read lines and frames made of signs", ["Leer líneas y marcos hechos con signos", "Linien und Rahmen aus Zeichen vorlesen"]],
+        ["Repeat commands I send", ["Repetir los comandos que envío", "Gesendete Befehle wiederholen"]],
+        ["Read only while this window has the focus", ["Leer solo mientras esta ventana tenga el foco", "Nur vorlesen, wenn dieses Fenster den Fokus hat"]],
+        ["These choices work in screen reader mode.", ["Estas opciones funcionan en el modo de lector de pantalla.", "Diese Einstellungen gelten im Screenreader-Modus."]]
     ]);
     let language = "en";
     function text(english) {
@@ -560,7 +611,7 @@ var MenuLanguage;
     function code() { return language; }
     MenuLanguage.code = code;
     const bindings = [];
-    for (const node of document.querySelectorAll("#menubar summary,#menubar button,#toolbar button span,#panel-heading,#send,#display-title,#display-close,#pref-nav button,#pref-pages h2,#pref-pages legend,#pref-pages label,#pref-pages option[value],#pref-pages button,#pref-pages p,#protocol-options summary,#protocol-options p b,#protocol-options .protocol-head span,#pref-empty,#pref-footer button,#language-help,#about-dialog p,#about-dialog button,#shortcut-dialog h2,#shortcut-dialog button")) {
+    for (const node of document.querySelectorAll("#menubar summary,#menubar button,#toolbar button span,#panel-heading,#send,#display-title,#display-close,#pref-nav button,#pref-pages h2,#pref-pages legend,#pref-pages label,#pref-pages option[value],#vision-before,#vision-after,#pref-pages button,#pref-pages p,#protocol-options summary,#protocol-options p b,#protocol-options .protocol-head span,#pref-empty,#pref-footer button,#language-help,#about-dialog p,#about-dialog button,#shortcut-dialog h2,#shortcut-dialog button")) {
         for (const child of node.childNodes) {
             if (child.nodeType !== Node.TEXT_NODE)
                 continue;

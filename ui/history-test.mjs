@@ -92,7 +92,7 @@ try {
       assert.ok(await page.isHidden("#highlights-open"));
       await field.press("Alt+m");
       assert.ok(await page.isVisible("#side"));
-      await page.click("#toggle");
+      await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
     }
     await page.click("#options-menu summary");
     await page.locator("#display-open").click();
@@ -211,12 +211,21 @@ try {
       assert.ok((await page.textContent("#pref-keys")).includes("Alt+P"));
       assert.ok((await page.textContent("#pref-keys")).includes("Ctrl+K"));
       const mapKey = page.locator("#bind-show-map");
-      assert.equal(await page.locator("#pref-keys select").count(),44);
+      assert.equal(await page.locator("#pref-keys select").count(),48);
       await page.selectOption("#bind-automation-scripts","Alt+M");
       assert.equal(await mapKey.evaluate(n=>n.checkValidity()),false);
       await mapKey.selectOption("Alt+P");
       assert.match(await page.textContent("#key-conflicts"),/Alt\+P/);
       assert.equal(await mapKey.evaluate(n=>n.checkValidity()),false);
+      // The keys of screen reader mode are free without it, and come back.
+      const placeKey = page.locator("#bind-reader-place");
+      assert.ok(await placeKey.isHidden());
+      await mapKey.selectOption("Alt+W");
+      assert.deepEqual(await page.evaluate(()=>["show-map","reader-place"].map(id=>{
+        const key=document.getElementById("bind-"+id); return [key.value,key.checkValidity()];
+      })),[["Alt+W",true],["",true]]);
+      await mapKey.selectOption("Alt+M");
+      assert.equal(await placeKey.inputValue(),"Alt+W");
       await page.click("#reset-menu-keys");
       assert.equal(await mapKey.inputValue(),"Alt+M");
       assert.equal(await page.inputValue("#bind-automation-scripts"),"");
@@ -538,6 +547,29 @@ try {
       assert.equal(await field.getAttribute("type"),"password");
       assert.equal(await field.inputValue(),"");
       await page.mouse.up();
+      // Neither a copy nor a cut while it shows, and the eye does not stay on for the next password.
+      await field.fill("secret two");
+      await eye.focus();
+      await page.keyboard.down("Space");
+      assert.deepEqual(await field.evaluate(input=>["copy","cut","dragstart"].map(type=>
+        input.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})))),[false,false,false]);
+      socket.write(Buffer.from([255,252,1]));
+      await page.waitForSelector("#line:not([aria-label=Password])");
+      assert.equal(await field.getAttribute("type"),"text");
+      socket.write(Buffer.from([255,251,1]));
+      await page.waitForSelector("#line[aria-label=Password]");
+      assert.equal(await field.getAttribute("type"),"password");
+      assert.equal(await eye.getAttribute("aria-pressed"),"false");
+      await page.keyboard.up("Space");
+      // Nor if the computer turns into a tablet.
+      const touch = await page.context().newCDPSession(page);
+      await touch.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:5});
+      assert.ok(await page.evaluate(()=>matchMedia("(pointer:coarse)").matches));
+      socket.write("Still there?\r\n");
+      await page.waitForFunction(()=>document.getElementById("log").textContent.includes("Still there?"));
+      assert.equal(await field.getAttribute("type"),"password");
+      await touch.send("Emulation.setTouchEmulationEnabled",{enabled:false});
+      await touch.detach();
     }else{
       assert.equal(await display.locator("[name=ircChannels]").inputValue(),"#party, #crew");
       assert.equal(await font.inputValue(),"20");

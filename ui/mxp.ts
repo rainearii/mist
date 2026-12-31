@@ -212,7 +212,10 @@ namespace LinkLooks {
     node.style.textDecorationLine = [under ? "underline" : "", style.strike ?? base.strike ? "line-through" : "",
       style.overline ? "overline" : ""].filter(Boolean).join(" ") || "none";
     node.style.textDecorationStyle = under;
-    node.style.textDecorationColor = colour(style.decoration) ?? "";
+    const line = colour(style.decoration);
+    node.style.textDecorationColor = line ? ColorVision.mark(line) : "";
+    ColorVision.paint(node, "console", {fg: colour(style.fg) ?? base.fg, bg: colour(style.bg) ?? base.bg,
+      defaultFg: !colour(style.fg) && base.defaultFg, defaultBg: !colour(style.bg) && base.defaultBg});
   }
 
   /** A game's own heading in the review dialog. */

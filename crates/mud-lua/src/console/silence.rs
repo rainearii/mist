@@ -49,7 +49,7 @@ impl Windows {
         }
     }
 
-    pub(super) fn queue_announcement(&mut self, text: &str, urgent: bool) {
+    pub fn queue_announcement(&mut self, text: &str, urgent: bool, kind: &'static str) {
         if text.trim().is_empty() {
             return;
         }
@@ -59,17 +59,14 @@ impl Windows {
         };
         self.announcement_id = self.announcement_id.wrapping_add(1);
         // In a burst most are never read out: the new one takes the room of the oldest.
-        let mut kept = match self.announcements.len() {
-            32 => self
-                .announcements
-                .pop_front()
-                .map(|(_, _, old)| old)
-                .unwrap_or_default(),
-            _ => String::new(),
-        };
+        let limit = if self.reader { 256 } else { 32 };
+        let mut kept = String::new();
+        while self.announcements.len() >= limit {
+            kept = self.announcements.pop_front().map(|old| old.2).unwrap_or_default();
+        }
         kept.clear();
         kept.push_str(&text[..end]);
-        self.announcements.push_back((self.announcement_id, urgent, kept));
+        self.announcements.push_back((self.announcement_id, urgent, kept, kind));
     }
 
     pub(crate) fn finish_announcements(&mut self) {
@@ -131,7 +128,8 @@ impl Windows {
             audible.push(32);
         }
         mud_core::buffer::push_utf16(&mut text, &audible);
-        self.queue_announcement(text.trim(), false);
+        let kind = if self.processing_prompt { "prompt" } else { "line" };
+        self.queue_announcement(text.trim(), false, kind);
         audible.clear();
         text.clear();
         self.speech = (audible, text);
@@ -185,6 +183,6 @@ pub(super) fn announce(_: &Lua, w: &mut Windows, a: &Args) -> Ret {
     } else {
         false
     };
-    w.queue_announcement(&text, urgent);
+    w.queue_announcement(&text, urgent, "say");
     nothing()
 }

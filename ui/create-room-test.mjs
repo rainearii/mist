@@ -51,7 +51,7 @@ try {
   page.on("pageerror", error => errors.push(error));
   page.setDefaultTimeout(5000);
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   await page.waitForFunction(()=>current?.map?.rooms.length===2);
   const tools=page.locator("#room-tools");
   const choose=async()=>{

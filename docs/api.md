@@ -23,6 +23,7 @@ differently, see [differences for scripts](script-conversion.md).
 | `escapeHtml(text)` | [Shows text from the game safely](html.md#text-from-the-game) in a label |
 | `getConnectionTransport()` | [How the game is connected](#connection) |
 | `mistChatAdd(line)` | [Adds a line to the chat panel](chat-panel.md#for-scripts) |
+| `mistVisionColors()` | [Colors for players who mix some up](color-vision.md#for-packages) |
 | `mistInsertText(text)` | [Puts text in the command line](automation-editor.md) from a key script |
 | `utf8.nfc(text)` | [Joins letters and accents](#text) |
 

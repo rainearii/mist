@@ -148,7 +148,7 @@
     };
     const address = ({ host, port }) => `${host}:${port}`;
     const launch = (game, games) => {
-        document.title = `${game.name} – M*st`;
+        document.title = `${game.name} – Mist`;
         offerPasskey(game);
         try {
             localStorage.setItem("mist-games", JSON.stringify([address(game), ...recent().filter((other) => other !== address(game))]));
@@ -172,23 +172,46 @@
             section.querySelector("ul").append(...some.map((game) => {
                 const item = document.createElement("li"), link = document.createElement("a"), about = document.createElement("small");
                 link.href = "?" + new URLSearchParams({ host: game.host, port: game.port });
-                about.textContent = [game.tls ? "TLS" : "Telnet", game.note].filter(Boolean).join(" · ");
+                about.textContent = [game.tls ? "TLS" : "Telnet", game.listed ? game.language : game.note].filter(Boolean).join(" · ");
+                if (game.listed && game.badge) {
+                    const badge = document.createElement("img");
+                    badge.alt = "";
+                    badge.src = game.badge;
+                    badge.onerror = () => badge.remove();
+                    link.append(badge);
+                }
                 link.append(game.name, about);
+                if (game.listed) {
+                    const flag = document.createElement("span"), description = document.createElement("small");
+                    flag.className = "flag";
+                    const gold = document.createElement("i");
+                    gold.textContent = "*";
+                    flag.append("M", gold, "st");
+                    flag.title = "Curated by M*st";
+                    flag.role = "img";
+                    flag.ariaLabel = "Curated by Mist";
+                    description.textContent = game.about;
+                    link.append(description, flag);
+                }
                 item.append(link);
                 return item;
             }));
         };
         const played = recent().map((one) => games.find((game) => address(game) === one)).filter(Boolean);
         fill(document.getElementById("recent"), played);
-        fill(document.getElementById("all"), games.filter((game) => !played.includes(game)));
+        const others = games.filter((game) => !played.includes(game));
+        fill(document.getElementById("all"), others.filter((game) => !game.listed));
+        fill(document.getElementById("listed"), others.filter((game) => game.listed));
         document.getElementById("games").hidden = false;
     };
     // The server decides which games there are. With one there is nothing to
     // choose, and the address of this page cannot name another.
     fetch("games.json").then((response) => response.json()).then((games) => {
         const asked = address({ host: settings.get("host"), port: settings.get("port") });
-        const game = games.length === 1 ? games[0] : games.find((game) => address(game) === asked);
-        document.getElementById("login-games").hidden = games.length === 1;
+        // One that is only listed does not belong to this site, so the player still chooses.
+        const single = games.length === 1 && !games[0].listed;
+        const game = single ? games[0] : games.find((game) => address(game) === asked);
+        document.getElementById("login-games").hidden = single;
         if (!games.length)
             tell("This site has no game set up yet.");
         else if (game)

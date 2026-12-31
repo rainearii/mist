@@ -372,7 +372,7 @@ pub fn create(app: &AppHandle, group: &str, on_close: impl Fn() + Send + Sync + 
         .map_err(|e| e.to_string())?;
     let window = WindowBuilder::new(app, format!("tabs-{group}"))
         .visible(false)
-        .title("M*st")
+        .title(crate::title_name())
         .inner_size(1152., 800. + STRIP)
         .build()
         .map_err(error)?;

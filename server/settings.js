@@ -1,10 +1,12 @@
 'use strict';
 
 const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 
 const KNOWN = ['MIST_ONLY_GAME', 'MIST_ONLY_GAME_NAME', 'MIST_DIR', 'MIST_HOST', 'MIST_PORT', 'MIST_MAX_PER_ADDRESS',
-  'MIST_BEHIND_PROXY'];
+  'MIST_BEHIND_PROXY', 'MIST_LISTED_GAMES'];
 
 function onlyGame(address, name, listed) {
   let url;
@@ -32,6 +34,26 @@ function checkAddresses(games) {
   }
 }
 
+// The games that asked to be listed with M*st, without those that the host's own
+// list has too: its entry may have more settings, such as passkeys.
+function listedGames(dir, own) {
+  let games;
+  try {
+    games = JSON.parse(fs.readFileSync(path.join(dir, 'listed.json'), 'utf8'));
+  } catch (error) {
+    throw new Error(`MIST_LISTED_GAMES needs a page built with this version's tools/webpage.py: ${error.message}`);
+  }
+  try {
+    os.networkInterfaces(); // gateway.js needs them for every visit.
+  } catch (error) {
+    throw new Error(`MIST_LISTED_GAMES needs to see this computer's network addresses. With systemd, add AF_NETLINK to RestrictAddressFamilies: ${error.message}`);
+  }
+  const address = ({ host, port }) => `${host}:${Number(port)}`.toLowerCase();
+  const known = new Set(own.map(address));
+  // Names only: gateway.js checks where they lead.
+  return games.filter(game => !net.isIP(game.host) && !known.has(address(game))).map(game => ({ ...game, listed: true }));
+}
+
 // Anything that is not understood stops the server. A misspelt MIST_ONLY_GAME
 // must not quietly open other games.
 function read(env) {
@@ -39,6 +61,11 @@ function read(env) {
   if (unknown.length) throw new Error(`Unknown setting ${unknown.join(', ')}. The settings are ${KNOWN.join(', ')}`);
   if (env.MIST_ONLY_GAME_NAME && env.MIST_ONLY_GAME === undefined) {
     throw new Error('MIST_ONLY_GAME_NAME needs MIST_ONLY_GAME');
+  }
+  const include = env.MIST_LISTED_GAMES ?? 'no';
+  if (!['yes', 'no'].includes(include)) throw new Error('MIST_LISTED_GAMES must be yes or no');
+  if (include === 'yes' && env.MIST_ONLY_GAME !== undefined) {
+    throw new Error('MIST_ONLY_GAME allows one game, so MIST_LISTED_GAMES cannot be yes with it');
   }
   const dir = path.resolve(env.MIST_DIR || path.join(__dirname, 'site'));
   let listed;
@@ -50,6 +77,7 @@ function read(env) {
   checkAddresses(listed);
   const only = env.MIST_ONLY_GAME !== undefined;
   const games = only ? [onlyGame(env.MIST_ONLY_GAME, env.MIST_ONLY_GAME_NAME, listed)] : listed;
+  if (include === 'yes') games.push(...listedGames(dir, games));
   if (!games.length) {
     throw new Error('No game is set. Set MIST_ONLY_GAME=tls://HOST:PORT to your game, or list games in games.json; see README.md');
   }

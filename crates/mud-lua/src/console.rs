@@ -123,7 +123,10 @@ pub struct Windows {
     /// it current, so a command sent meanwhile is never printed.
     pub remote_echo: bool,
     pub(crate) active_line: Option<Rc<crate::automation::Layout>>,
-    pub announcements: std::collections::VecDeque<(u64, bool, String)>,
+    /// Number, urgency, text and what it is: "line", "prompt", "echo", "say" or "chat".
+    pub announcements: std::collections::VecDeque<(u64, bool, String, &'static str)>,
+    /// Screen reader mode: keep more of a burst, and the lines of the chat panel.
+    pub reader: bool,
     announcement_id: u64,
     /// Room for the text of an announcement, used again by the next one.
     speech: (Vec<u16>, String),
@@ -264,7 +267,7 @@ impl Windows {
     fn record_echo(&mut self, text: &str) {
         self.log.append(text);
         if !self.main.format.flags.intersects(Attr::CONCEALED | Attr::SILENCED) {
-            self.queue_announcement(text, false);
+            self.queue_announcement(text, false, "echo");
         }
     }
 

@@ -1,10 +1,12 @@
 """Test the checks of the Android build. They need no Android SDK."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
 
 import build
+from notices import page as build_page
 
 
 def program(machine=183, linker=b"/system/bin/linker64\0", align=16384):
@@ -48,12 +50,20 @@ class Build(unittest.TestCase):
             self.assertEqual(build.newest(Path(folder)).name, "36.1.0")
 
     def test_licences_name_every_part_and_stay_text(self):
-        with mock.patch("notices.notices", return_value="A <b>notice</b>") as notices:
-            page = build.licences(["arm64-v8a", "x86_64"])
-        notices.assert_called_once_with(["android-aarch64", "android-x86_64"])
+        with mock.patch("notices.notices", return_value="A <b>notice</b>\n" + "\n".join(["", "=" * 78, "part <1>", "=" * 78, "", "Its text"])) as notices:
+            (first, gpl), (_, contents), *others = json.loads(build.licences(["arm64-v8a", "x86_64"]))
+            page = build_page(["web-wasm32"], "")
+        self.assertEqual(notices.call_args_list[0], mock.call(["android-aarch64", "android-x86_64"]))
+        self.assertIn("GNU General Public License", first)
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", gpl)
+        self.assertIn("\n\nSource code of this version: https://github.com/", gpl)
+        self.assertIn("A <b>notice</b>", contents)
+        self.assertEqual(others, [["part <1>", "Its text"]])
+        # The browser version has the same texts as a page.
         self.assertIn("GNU GENERAL PUBLIC LICENSE", page)
         self.assertIn("\n\nSource code of this version: https://github.com/", page)
         self.assertIn("A &lt;b&gt;notice&lt;/b&gt;", page)
+        self.assertIn("<details><summary>part &lt;1&gt;</summary><pre>Its text</pre></details>", page)
 
 
 if __name__ == "__main__":

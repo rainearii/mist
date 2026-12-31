@@ -53,7 +53,7 @@ try {
   page.setDefaultTimeout(5000);
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
   await page.locator("#embedded-map").waitFor();
-  if (!(await page.locator("#side").isVisible())) await page.locator("#toggle").click();
+  if (!(await page.locator("#side").isVisible())) await page.locator(':is(#toggle,#toolbar [data-for="show-map"]):visible').click();
   await page.click("#second-map");
   const ink = async () => page.evaluate(() => ["map","embedded-map"].map(id=>{
     const c=document.getElementById(id);

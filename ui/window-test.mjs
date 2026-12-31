@@ -290,11 +290,11 @@ try {
   assert.equal(await field.inputValue(),"draft");
   await divider.press("Enter");
   assert.equal((await deck.boundingBox()).width,normalWidth);
-  const focusLog = page.locator("#focus-log");
-  await focusLog.click();
+  const focusLog = page.locator("#menu-console");
+  await focusLog.evaluate(button=>button.click());
   await deck.waitFor({state:"hidden"});
   assert.equal((await page.locator("#surface").boundingBox()).width,initial.width);
-  await focusLog.click();
+  await focusLog.evaluate(button=>button.click());
   await deck.waitFor();
   assert.equal(await field.inputValue(),"draft");
   assert.equal(await deck.locator("select").inputValue(),"left");
@@ -326,7 +326,7 @@ try {
   const splitHeight=(await deck.boundingBox()).height;
   await strip.getByText("Tabs",{exact:true}).click();
   await tabs.filter({hasText:"Charts"}).click();
-  await focusLog.click();
+  await focusLog.evaluate(button=>button.click());
   await page.click("#window-menu summary");
   await captain.click();
   await deck.waitFor();

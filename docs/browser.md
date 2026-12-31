@@ -14,7 +14,8 @@ There is a [container](../server/README.md#run-it-with-docker) for it too.
 The page reads its games from `games.json`. `tools/webpage.py` writes an empty
 list, for the host to fill in. With one game it opens that at once and shows no
 list. With several the player chooses, and `play.html?host=…&port=…` opens a
-listed one directly. Each game has its own profile.
+listed one directly. Each game has its own profile. A host can add the
+[games listed with M\*st](../server/README.md#games-listed-with-mst); this is off by default.
 
 ## Parts
 

@@ -1027,7 +1027,7 @@ var Widgets;
         el("scroll-area").style.boxShadow = data.borderColor ? "0 0 0 100vmax rgb(" + data.borderColor.join(",") + ")" : "";
         const editor = commandsEnabled ? data.main : null;
         input.placeholder = current?.secret ? MenuLanguage.text("Hidden input") : editor?.placeholder || MenuLanguage.text("Enter a command");
-        input.setAttribute("aria-label", MenuLanguage.text("Command"));
+        input.setAttribute("aria-label", MenuLanguage.text(current?.secret ? "Password" : "Command"));
         input.removeAttribute("style");
         if (commandsEnabled)
             applyApp(input, "commandline", "main");
@@ -1668,6 +1668,13 @@ var Widgets;
     }
     const atEnd = (output) => output.scrollTop + output.clientHeight >= output.scrollHeight - 3;
     const chatOrder = ["Channels", "Tells", "Say"];
+    /** After a change of the color correction. */
+    function redrawChat() {
+        for (const view of views.values())
+            if (view.panel?.chat?.repaint)
+                view.panel.chat.repaint();
+    }
+    Widgets.redrawChat = redrawChat;
     function chatRows(panel, node, lines) {
         const output = panel.output;
         const newest = lines.length ? lines[lines.length - 1].id : 0;
@@ -1768,6 +1775,7 @@ var Widgets;
                         span.style.color = consoleColor(run.fg, run.bg ? run.fg : darkPalette[run.fg] ?? run.fg, !run.bg);
                     if (run.bg)
                         span.style.backgroundColor = consoleColor(run.bg);
+                    ColorVision.paint(span, "chat", { fg: run.fg ?? "", bg: run.bg ?? "#000000", defaultFg: !run.fg, defaultBg: !run.bg });
                     if (run.bold)
                         span.style.fontWeight = "bold";
                     if (run.italic)
@@ -1786,6 +1794,12 @@ var Widgets;
                 search.prune();
         };
         output.style.overflowY = "auto";
+        view.repaint = () => {
+            const at = atEnd(output) ? undefined : output.scrollTop;
+            output.replaceChildren();
+            paint();
+            output.scrollTop = at ?? output.scrollHeight;
+        };
         paint();
     }
     const tabHeight = 32;

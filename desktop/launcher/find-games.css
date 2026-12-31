@@ -1,0 +1,48 @@
+#panel-mine:not([hidden]) {display:contents}
+#panel-find:not([hidden]) {flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:9px;border:1px solid var(--line);background:#3d3e43}
+#panel-find p {margin:0;font-size:12px}
+#panel-find p:empty {display:none}
+.find-row {display:flex;gap:6px}
+.find-row input {flex:1;min-width:0}
+.find-row select {width:auto;max-width:45%}
+#index-retry {align-self:start}
+/* As wide as a badge with the flag beside it, so the flag never drifts away. */
+#found {display:grid;grid-template-columns:minmax(0,322px);align-content:start;gap:4px;flex:1;min-height:105px;overflow:auto;padding:4px;border:1px solid var(--line);background:#191a1e}
+#found h3 {margin:4px 9px 3px;font-size:12px;font-weight:600;color:var(--muted)}
+#found h3:not(:first-child) {margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+#found > div {display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:4px;content-visibility:auto;contain-intrinsic-height:auto 107px}
+#found > div > div {display:flex;flex-direction:column;align-items:center}
+/* The colours of the M*st icon, in both themes: its blue as text and edge, its gold for the star, its rust for "st". */
+.flag {display:inline-block;position:relative;isolation:isolate;padding:2px 7px 5px;font-size:10px;font-weight:700;line-height:1.2;color:#93deee;background:#93deee;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+.flag::before {content:"";position:absolute;z-index:-1;inset:1px;background:#0b1418;clip-path:polygon(0 0,100% 0,100% 98%,50% 72%,0 98%)}
+.flag i {position:relative;top:1.5px;font-size:12px;font-style:normal;line-height:1px;color:#febc1d}
+.flag span {color:#d86a34}
+/* The name as MUIndex writes it on its site, in its colours. A grey edge, so that it never passes for the flag of a game M*st lists itself. */
+.index-flag {padding-inline:3px;font-size:9.5px;color:#e8eaec;background:#6b747c}
+.index-flag::before {background:#0f1113}
+.index-flag i {top:0;font-size:inherit;color:#35d29a}
+#panel-find p .flag {margin-right:2px;vertical-align:-1px}
+#found .game {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;text-align:left;overflow-wrap:anywhere;padding:5px 8px;border-color:transparent;background:none}
+#found .game:hover {background:#2c2e33}
+#found .game[aria-current=true] {border-color:var(--sea);background:#273f46}
+#found small {color:var(--muted);font-size:12px}
+#found img {margin:2px 0 4px;border-radius:4px;max-width:100%;height:auto}
+/* The size of a badge, and the look of the tiles under "My games". */
+.plain-badge {display:flex;align-items:center;gap:10px;box-sizing:border-box;width:240px;max-width:100%;aspect-ratio:4;margin:2px 0 4px;padding:2px 12px;overflow:hidden;border:1px solid var(--edge);border-radius:4px;background:var(--tile);font-size:15px;line-height:1.1}
+.plain-badge span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.plain-badge::before {content:attr(data-mark);flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#15171c66;font:600 22px Georgia,serif;color:#afeee4}
+:root[data-theme="light"] .plain-badge::before {background:#ffffffaa;color:#235861}
+#found .star {margin-block:auto;padding:3px 8px;border:0;background:none;font-size:18px;line-height:1;color:var(--muted)}
+#found .star[aria-pressed=true] {color:#fbd06b}
+#listing-site {display:block;margin-top:10px}
+#listing-badge {display:block;max-width:100%;height:auto;margin-top:10px;border-radius:4px}
+#listing-badge[hidden] {display:none}
+#index-game p,#listing-players {margin:10px 0}
+button.link {padding:0;border:0;background:none;color:var(--sea);text-align:left;overflow-wrap:anywhere}
+button.link:hover {text-decoration:underline}
+:root[data-theme="light"] #panel-find {background:#f8fafc}
+:root[data-theme="light"] #found {background:white}
+:root[data-theme="light"] :is(#found .game,#found .star,button.link) {background:none}
+:root[data-theme="light"] #found .game:hover {background:#edf3f6}
+:root[data-theme="light"] #found .game[aria-current=true] {background:#cde9e6}
+:root[data-theme="light"] #found .star[aria-pressed=true] {color:#a86400}

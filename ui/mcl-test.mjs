@@ -92,7 +92,11 @@ try {
         }
         if (index===2) {
           assert.match(await r.innerText(),/Replace command line/);
-          assert.match(await r.innerText(),/3 keys ready · 1 skipped/);
+          assert.match(await r.innerText(),/3 keys ready · 0 skipped · 1 needs a shortcut/);
+          assert.match(await r.innerText(),/Not selected — Choose a shortcut\./);
+          await r.getByLabel(/Only skipped/).check();
+          assert.equal(await r.locator("li:visible").count(),1);
+          await r.getByLabel(/Only skipped/).uncheck();
           const record=r.getByRole("button",{name:"Record shortcut for Macro named"});
           await record.click();
           await record.press("Escape");

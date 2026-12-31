@@ -79,7 +79,7 @@ try {
   page.setDefaultTimeout(60000);
   page.on("pageerror", e => console.log("PAGE ERROR", e.message));
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   console.log(`${areas} areas x ${each} rooms on ${floors} floors = ${areas * each} rooms`);
   const seen = text => page.waitForFunction(t => document.querySelector("#log")?.lastElementChild?.previousElementSibling?.textContent.includes(t) ||
     document.querySelector("#log")?.textContent.includes(t), text, { polling: 5 });

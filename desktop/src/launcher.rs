@@ -9,6 +9,7 @@ mod keygen;
 mod labels;
 mod link;
 mod links;
+mod listings;
 mod logs;
 mod look;
 mod old_versions;
@@ -16,7 +17,10 @@ mod packages;
 mod picker;
 mod presets;
 mod proxy;
+mod reader;
 mod relay;
+#[path = "../../crates/mud-client/src/shared_reader.rs"]
+mod shared_reader;
 #[path = "../../crates/mud-client/src/theme.rs"]
 mod shared_theme;
 mod sign_in;
@@ -965,6 +969,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
     };
     let mut cmd = crate::background_command(exe.map_err(|e| e.to_string())?);
     state.send_theme(&mut cmd);
+    state.send_reader(&mut cmd);
     // Preserve the external debug pipe across the second desktop process.
     cmd.stderr(Stdio::inherit());
     let safe = safe.unwrap_or(false);
@@ -1132,8 +1137,14 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                     requested_profile,
                     theme::theme,
                     theme::set_theme,
+                    reader::reader,
+                    reader::set_reader,
                     start::started,
                     links::telnet_links,
+                    listings::listed_games,
+                    listings::listed_badge,
+                    listings::open_listing_site,
+                    listings::open_muindex,
                     console::debug_console
                 ],
                 invoke,
@@ -1148,7 +1159,7 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
                 .visible(false)
                 // Reload, print and search of the browser have no place in an app window.
                 .browser_accelerator_keys(false)
-                .title("M*st · Connections")
+                .title(format!("{} · Connections", crate::title_name()))
                 .inner_size(880., 710.)
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_navigation(|url| {

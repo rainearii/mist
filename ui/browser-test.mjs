@@ -199,7 +199,7 @@ try {
   assert.equal(await page.locator("#room").innerText(), "Pier");
   assert.ok(await page.locator("#embedded-map").isVisible());
   assert.equal(await page.locator("#side").isVisible(), false);
-  await page.locator("#toggle").click();
+  await page.locator(':is(#toggle,#toolbar [data-for="show-map"]):visible').click();
   assert.ok(await page.locator("#side").isVisible());
   assert.ok(await page.locator("#map").isHidden());
   assert.ok(await page.locator("#zoom").isHidden());
@@ -539,7 +539,7 @@ try {
   socket.write("Zoom map\r\n");
   await page.waitForFunction(() => document.querySelector("#zoom-reset").textContent === "200%");
   await page.setViewportSize({ width: 375, height: 660 });
-  await page.locator("#toggle").click();
+  await page.locator(':is(#toggle,#toolbar [data-for="show-map"]):visible').click();
   assert.equal(await page.locator("#side").isVisible(), false);
   page.on("dialog", (dialog) => dialog.accept());
   await page.click("#games-menu summary");

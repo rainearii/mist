@@ -64,7 +64,7 @@ try {
   page.on("pageerror", error => errors.push(error));
   page.setDefaultTimeout(5000);
   await page.goto(diagnostics.match(/Console: (\S+)/)[1]);
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   const chart=page.locator("#map");
   const shown=async()=> (await chart.getAttribute("aria-label"))?.includes("Tide at Pier / 0");
   await until(shown);

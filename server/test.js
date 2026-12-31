@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { before, after, test } = require('node:test');
+const dns = require('node:dns');
 const { once } = require('node:events');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
@@ -344,6 +345,76 @@ test('MIST_ONLY_GAME allows that game and no other', async t => {
   const names = async site => (await (await fetch(`${bases[site]}/games.json`)).json()).map(game => game.name);
   assert.deepEqual(await names('open'), ['Ours', 'Rival']);
   assert.deepEqual(await names('locked'), ['Ours']);
+});
+
+test('the games listed with M*st are offered only when the host asks for them', async t => {
+  const site = fs.mkdtempSync(path.join(folder, 'listed-'));
+  const write = (name, games) => fs.writeFileSync(path.join(site, name), JSON.stringify(games));
+  const listed = { name: 'Rival', host: 'rival.example', port: rivalPort, tls: false, about: 'Listed.', language: 'English', badge: 'listed-rival.png' };
+  write('games.json', [{ name: 'Ours', host, port: mudPort, tls: false, passkey }, { name: 'Named', host: 'RIVAL.example', port: mudPort, tls: false }]);
+  // The host's own entry for a game wins, however the address is written.
+  write('listed.json', [listed, { ...listed, name: 'Twice', port: String(mudPort) }, { ...listed, name: 'Bare', host: '192.0.2.1' },
+    { ...listed, name: 'Secure', host: 'secure.example', tls: true }]);
+  fs.writeFileSync(path.join(site, 'listed-rival.png'), 'picture');
+  const names = async name => (await (await fetch(`${bases[name]}/games.json`)).json()).map(game => [game.name, game.listed]);
+  let reached = 0;
+  rival.on('connection', socket => { reached++; socket.destroy(); });
+  await run('without', { MIST_DIR: site });
+  assert.deepEqual(await names('without'), [['Ours', undefined], ['Named', undefined]]);
+  await refused(t, { site: 'without', address: 'rival.example', port: rivalPort }, /does not connect to that game/);
+  assert.equal(read({ MIST_DIR: site, MIST_LISTED_GAMES: 'no' }).games.length, 2);
+  assert.equal(reached, 0);
+  await run('with', { MIST_DIR: site, MIST_LISTED_GAMES: 'yes' });
+  assert.deepEqual(await names('with'), [['Ours', undefined], ['Named', undefined], ['Rival', true], ['Secure', true]]);
+  // The name's owner decides where it points. `points` stands for DNS, and what may be reached leads to the rival.
+  let points;
+  t.mock.method(dns, 'lookup', (name, options, done) => done(null, points.map(address => ({ address, family: net.isIP(address) }))));
+  const connect = net.createConnection, tried = [];
+  let every;
+  t.mock.method(net, 'createConnection', options => connect({ ...options, autoSelectFamily: false, lookup: (name, _, done) =>
+    options.lookup(name, { all: false }, (error, address) => {
+      if (error) return done(error);
+      // Newer versions of Node ask for all addresses and may try each.
+      options.lookup(name, { all: true }, (_, found) => { every = found.map(item => item.address); });
+      tried.push(address);
+      done(null, host, 4);
+    }) }));
+  const visit = async (addresses, address = 'rival.example') => {
+    points = addresses;
+    return (await once(open(t, { site: 'with', address, port: rivalPort }), 'close'))[0];
+  };
+  // A server on the internet has a public address of its own, and neighbours.
+  const cards = t.mock.method(os, 'networkInterfaces', () => ({ tun0: [{ address: '203.0.113.5', cidr: null }, { address: '2001:db8:5::5', cidr: null }],
+    eth0: [{ address: '198.51.100.9', cidr: '198.51.100.9/29' }, { address: '2001:db8::9', cidr: '2001:db8::9/64' }] }));
+  for (const address of ['127.0.0.1', '127.8.8.8', '0.0.0.0', '10.1.2.3', '100.64.0.1', '169.254.169.254', '172.31.0.1', '192.168.1.2',
+    '224.0.0.1', '255.255.255.255', '::', '::1', '::ffff:127.0.0.1', '::ffff:a01:203', 'fd00::1', 'fe80::1', '198.51.100.9', '2001:db8::9',
+    '::ffff:198.51.100.9', '::ffff:c633:6409', '::127.0.0.1', '64:ff9b::127.0.0.1', '64:ff9b::a01:203', '64:ff9b:1::a01:203', '2002:7f00:1::',
+    '198.51.100.10', '64:ff9b::198.51.100.10', '2001:db8::50', '203.0.113.5', '2001:db8:5::5']) {
+    assert.equal(await visit([address]), 1011, address);
+  }
+  assert.equal(await visit(['127.0.0.1'], 'secure.example'), 1011);
+  assert.equal(reached, 0);
+  await visit(['192.168.1.2', '198.51.100.7', '2001:db8:1::7']);
+  assert.deepEqual(every, ['198.51.100.7', '2001:db8:1::7']);
+  await visit(['2001:db8:1::7']);
+  await visit(['64:ff9b::198.51.100.7']);
+  assert.deepEqual(tried, ['198.51.100.7', '2001:db8:1::7', '64:ff9b::198.51.100.7']);
+  assert.equal(reached, 3);
+  // A service that may not see its addresses refuses these games and stays up.
+  cards.mock.mockImplementation(() => { throw new Error('not allowed'); });
+  assert.equal(await visit(['198.51.100.7']), 1011);
+  assert.equal(reached, 3);
+  assert.throws(() => read({ MIST_DIR: site, MIST_LISTED_GAMES: 'yes' }), /needs to see .*AF_NETLINK/);
+  cards.mock.restore();
+  assert.equal((await fetch(`${bases.with}/listed-rival.png`)).headers.get('content-type'), 'image/png');
+  // Without games of its own a site can offer only these.
+  write('games.json', []);
+  assert.equal(read({ MIST_DIR: site, MIST_LISTED_GAMES: 'yes' }).games.length, 3);
+  assert.throws(() => read({ MIST_DIR: site }), /No game is set/);
+  assert.throws(() => read({ MIST_DIR: site, MIST_LISTED_GAMES: 'true' }), /MIST_LISTED_GAMES must be yes or no/);
+  assert.throws(() => read({ MIST_DIR: site, MIST_LISTED_GAMES: 'yes', MIST_ONLY_GAME: 'tls://game.example:4000' }), /allows one game/);
+  fs.rmSync(path.join(site, 'listed.json'));
+  assert.throws(() => read({ MIST_DIR: site, MIST_LISTED_GAMES: 'yes' }), /needs a page built/);
 });
 
 test('a setting that is not understood stops the server', () => {

@@ -40,6 +40,10 @@ try {
   await page.waitForSelector("#tour:visible");
   assert.equal(await title(page),"New here?");
   await shot(page,"tour-offer");
+  // Heard as well as seen: each message is there for ten seconds.
+  const heard = words => page.waitForFunction(words =>
+    ["announcements","urgent-announcements"].some(id => document.getElementById(id).textContent.includes(words)),words);
+  await heard("New here? A short tour");
   await page.waitForSelector("#line:focus");
   await page.keyboard.type("look");
   await page.keyboard.press("Enter");
@@ -47,6 +51,7 @@ try {
   assert.match(received,/look/);
   await page.click("text=Show me around");
   assert.equal(await title(page),"The game's text");
+  await heard("The game's text. Everything");
   await page.click("#tour-end");
   await page.waitForSelector("#tour",{state:"hidden"});
   assert.equal(await page.locator(".tour-mark").count(),0);

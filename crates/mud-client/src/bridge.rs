@@ -1359,7 +1359,11 @@ pub(crate) fn open_browser(url: &str) -> bool {
     } else {
         "xdg-open"
     };
-    Command::new(program)
+    let mut command = Command::new(program);
+    if std::env::var_os("MUD_PORTABLE_DATA").is_some() && crate::user_environment::restore(&mut command).is_err() {
+        return false;
+    }
+    command
         .arg(url)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -1430,6 +1434,11 @@ pub(crate) async fn bind(
             "/reader.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/reader.js"),
+        ),
+        (
+            "/speak.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/speak.js"),
         ),
         (
             "/notepad.js",
@@ -1625,6 +1634,11 @@ pub(crate) async fn bind(
             "/own-window.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/own-window.js"),
+        ),
+        (
+            "/color-vision.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/color-vision.js"),
         ),
         (
             "/widgets.js",

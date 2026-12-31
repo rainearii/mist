@@ -75,7 +75,7 @@ var TerrainView;
                 c.strokeStyle = "#10161f";
                 c.lineWidth = size * 0.4 + 2;
                 c.stroke();
-                c.strokeStyle = ["#fffceb", "#7be3aa", "#ffd182", "#ff8585"][symbol];
+                c.strokeStyle = ColorVision.mark(["#fffceb", "#7be3aa", "#ffd182", "#ff8585"][symbol]);
                 c.lineWidth = size * 0.4;
                 c.stroke();
                 c.restore();

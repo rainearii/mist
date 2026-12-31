@@ -56,6 +56,25 @@ try {
   assert.ok(await button("quit").isEnabled());
   assert.equal(await button("show-map").getAttribute("title"), "Map (Alt+M)");
 
+  // The toolbar's Map does the same as the menu bar's, so only one shows. Find waits in the Window menu.
+  const doubles = async () => [await shown("#toggle"), await shown("#find-open"), await shown('#toolbar [data-for="show-map"]')];
+  assert.deepEqual(await doubles(), [false, false, true]);
+  await button("show-map").click();
+  assert.ok(await shown("#side"));
+  await button("show-map").click();
+  assert.ok(!await shown("#side"));
+  await page.click("#window-menu summary");
+  await page.click("#menu-find");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "find-input");
+  await page.keyboard.press("Escape");
+  for (const [width, height] of [[700, 760], [1280, 480]]) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await doubles(), [true, true, false], `${width} x ${height}`);
+  }
+  await page.setViewportSize({ width: 701, height: 481 });
+  assert.deepEqual(await doubles(), [false, false, true]);
+  await page.setViewportSize({ width: 1280, height: 760 });
+
   // The address stays on one line. One too long for the window breaks before the port.
   await page.click("#games-menu summary");
   const address = name => page.evaluate(name => {
@@ -113,7 +132,8 @@ try {
   assert.deepEqual(await groups("#log-menu"), [
     "review-output show-errors room-inspect", "record quick-replay quick-log share"]);
   assert.deepEqual(await groups("#options-menu"), [
-    "display-open toggle-time", "compactInput history multi-open", "mute muteApi muteGame"]);
+    "display-open toggle-time", "compactInput history multi-open", "mute muteApi muteGame",
+    "reader-mode reader-place reader-status reader-quiet"]);
 
   // Every entry has one icon. It is the toolbar's when there is a button, and no two are the same.
   const icons = await page.evaluate(() => [...document.querySelectorAll("#menubar details button")]
@@ -153,14 +173,14 @@ try {
   // A line shows only between groups with something in them.
   const lines = menu => page.locator(`${menu} .menu-group`).evaluateAll(all => all.map(group =>
     group.checkVisibility() && group.getBoundingClientRect().height > 0 && parseFloat(getComputedStyle(group).borderTopWidth) > 0));
-  assert.deepEqual(await lines("#options-menu"), [false, true, true]);
+  assert.deepEqual(await lines("#options-menu"), [false, true, true, true]);
   const hide = (selector, hidden) => page.locator(selector).evaluateAll((all, value) => all.forEach(entry => entry.hidden = value), hidden);
   await hide("#options-menu .menu-group:first-child button", true);
-  assert.deepEqual(await lines("#options-menu"), [false, false, true]);
+  assert.deepEqual(await lines("#options-menu"), [false, false, true, true]);
   await hide("#options-menu .menu-group:last-child button", true);
-  assert.deepEqual(await lines("#options-menu"), [false, false, false]);
+  assert.deepEqual(await lines("#options-menu"), [false, false, true, false]);
   await hide("#options-menu button", false);
-  assert.deepEqual(await lines("#options-menu"), [false, true, true]);
+  assert.deepEqual(await lines("#options-menu"), [false, true, true, true]);
 
   // Icons and names line up.
   await open("#tools-menu");
@@ -255,6 +275,33 @@ try {
   await page.locator("#display").waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.querySelector("#menubar").checkVisibility());
   assert.ok(!await shown("#toolbar"));
+  assert.deepEqual(await doubles(), [true, true, false], "the toolbar is off");
+
+  // Little height left on a touch screen: the menu bar makes room for the game, and comes back with the height.
+  const menus = () => page.locator("#menubar").isVisible();
+  await stop(page);
+  page = await start();
+  await page.setViewportSize({ width: 740, height: 63 });
+  assert.ok(await menus(), "a small window with a mouse keeps its menus");
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await page.waitForFunction(() => matchMedia("(pointer:coarse)").matches);
+  await page.focus("#line");
+  assert.ok(!await menus(), "a phone on its side with a tall keyboard");
+  assert.ok(await page.locator("#log").evaluate(log => {
+    const style = getComputedStyle(log);
+    return log.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) >= parseFloat(style.lineHeight);
+  }), "a line of the game fits");
+  await page.keyboard.press("F10");
+  assert.ok(await shown("#games-menu summary"));
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#menubar").checkVisibility());
+  await page.setViewportSize({ width: 740, height: 150 });
+  assert.ok(await menus(), "more height left");
+  await page.setViewportSize({ width: 740, height: 63 });
+  assert.ok(!await menus());
+  await page.setViewportSize({ width: 740, height: 340 });
+  assert.ok(await menus(), "the keyboard closed");
   await stop(page);
 } finally {
   await browser.close();

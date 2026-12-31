@@ -183,7 +183,7 @@ try {
     await frame.click("#notepad-close");
     await say(frame, "look", "You typed look.");
     assert.match(asked[0], /^\/games\/gateway\?host=game\.example&port=4000$/);
-    assert.equal(await page.title(), "Test game – M*st");
+    assert.equal(await page.title(), "Test game – Mist");
     assert.equal(await page.locator("#login-games").isVisible(), false);
 
     // Opens beside the game, not over it.
@@ -201,7 +201,7 @@ try {
     await frame.press("#pm-search", "Escape");
     await say(frame, "count", "count 1 in Lua 5.1");
     if (!await frame.locator("#side").isVisible())
-        await frame.click("#toggle");
+        await frame.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
     await pier(frame);
     assert.equal(asked.length, 1, "the package change must not drop the game");
     assert.ok(!commands.includes("count"), "the alias must keep its command");
@@ -264,9 +264,26 @@ try {
     for (const text of [wrong, password])
         assert.ok(!kept.includes(text) && !shown.includes(text), `${text} was kept`);
 
+    // Screen reader mode speaks here too, and the choice is kept.
+    const heard = (text) => frame.waitForFunction((text) => window.heard.includes(text), text);
+    const listen = () => frame.evaluate(() => {
+        window.heard = [];
+        const observer = new MutationObserver((changes) => changes.forEach(({ addedNodes }) => addedNodes.forEach((node) => window.heard.push(node.textContent.trim()))));
+        for (const id of ["announcements", "urgent-announcements"])
+            observer.observe(document.getElementById(id), { subtree: true, childList: true });
+    });
+    await listen();
+    await frame.press("#line", "Alt+Shift+R");
+    await heard("Screen reader mode on. The Options menu lists its keys.");
+    await say(frame, "listen", "You typed listen.");
+    await heard("You typed listen.");
+    assert.equal(await page.getAttribute("iframe", "title"), "Mist console");
+    await page.waitForTimeout(500);
+
     // Closing the form is for as long as the page is open.
     await page.reload();
     frame = await play(page);
+    await frame.locator("#reader-place:not([hidden])").waitFor({ state: "attached" });
     await form(page).waitFor();
     await page.click("#login-close");
     await form(page).waitFor({ state: "hidden" });
@@ -361,9 +378,14 @@ try {
     assert.deepEqual(asked, []);
     const licences = await context.newPage();
     await licences.goto(new URL(await page.getAttribute("#games > p a", "href"), page.url()).href);
-    const notices = await licences.innerText("pre");
+    const notices = await licences.evaluate(() => document.body.textContent);
     for (const part of ["GNU GENERAL PUBLIC LICENSE", "Rust standard library", "Emscripten", "Source code of this version: https://"])
         assert.ok(notices.includes(part), part);
+    // One large block of text freezes TalkBack.
+    assert.ok(await licences.evaluate(() => Math.max(...Array.from(document.querySelectorAll("pre"), (pre) => pre.textContent.length))) < 60000);
+    assert.equal(await licences.locator("details[open]").count(), 0);
+    await licences.locator("summary").first().click();
+    await licences.locator("details[open] pre").waitFor();
     assert.ok(await licences.evaluate(() => document.body.scrollHeight > document.body.clientHeight && getComputedStyle(document.body).overflowY === "auto"));
     await licences.close();
     await page.click("#all a");
@@ -389,7 +411,36 @@ try {
     assert.deepEqual(asked, ["/games/gateway?host=other.example&port=23"]);
     await page.goBack();
     await page.locator("#games").waitFor();
-    assert.deepEqual(errors, []);
+    // Listed games have their own section, and M*st's flag beside their badge.
+    const built = JSON.parse(readFileSync(join(folder, "listed.json")));
+    assert.ok(built.length && built.every(({ badge }) => !badge || existsSync(join(folder, badge))));
+    const listed = { ...built.find(({ badge }) => badge), name: "Listed <b>game</b>", about: "Dig for <i>gold</i>.", listed: true };
+    games = [own, listed, { ...listed, port: 1, name: "Broken badge", badge: "missing.png" }];
+    asked.length = 0;
+    await page.goto(address + "play.html");
+    await page.locator("#listed img").waitFor();
+    for (const name of ["Mist", "Listed with Mist"])
+        assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1, name);
+    assert.equal(await page.getByRole("link", { name: /Curated by Mist$/ }).count(), 2);
+    await page.waitForFunction(() => document.querySelectorAll("#listed img").length === 1);
+    assert.deepEqual(await page.locator("#listed a").allInnerTexts(), ["Listed <b>game</b>", "Broken badge"]
+        .map((name) => `${name}\n${listed.tls ? "TLS" : "Telnet"} · ${listed.language}\nDig for <i>gold</i>.\nM*st`));
+    assert.equal(await page.locator("#all").isVisible(), false);
+    const [badge, flag] = await Promise.all(["img", ".flag"].map((part) => page.locator("#listed a").first().locator(part).boundingBox()));
+    assert.deepEqual([badge.width, badge.height], [120, 30]);
+    assert.ok(flag.x >= badge.x + badge.width, "the flag covers the badge");
+    assert.deepEqual(await page.locator("#listed .flag").first().evaluate((f) => [getComputedStyle(f).color, getComputedStyle(f.querySelector("i")).color, getComputedStyle(f, "::before").backgroundColor]),
+        ["rgb(147, 222, 238)", "rgb(254, 188, 29)", "rgb(11, 20, 24)"]);
+    if (process.env.SHOTS)
+        await page.screenshot({ path: join(process.env.SHOTS, "web-listed.png") });
+    // A game that is only listed never starts by itself.
+    games = [listed];
+    await page.goto(address + "play.html");
+    await page.locator("#listed a").waitFor();
+    await page.waitForTimeout(300);
+    assert.deepEqual(asked, []);
+    // The missing picture is the only error.
+    assert.deepEqual(errors.filter((error) => !/404/.test(error)), []);
     console.log("browser version: ok");
 } finally {
     await browser.close();

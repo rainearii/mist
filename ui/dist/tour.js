@@ -26,7 +26,10 @@ var Tour;
     let route = [], at = -1, marked;
     // A menu's own box includes its open list, so point at its name instead.
     const target = (id) => {
-        const found = document.getElementById(id);
+        let found = document.getElementById(id);
+        // With the toolbar on, Map is there and not in the menu bar.
+        if (id === "toggle" && !found?.checkVisibility())
+            found = document.querySelector('#toolbar [data-for="show-map"]');
         return found?.querySelector(":scope > summary") ?? found;
     };
     const visible = (id) => {
@@ -68,6 +71,9 @@ var Tour;
         mark(target(anchor));
         card.hidden = false;
         settle();
+        // A reader reads the card when the focus comes into it, but not when its text changes.
+        if (card.contains(document.activeElement))
+            Speak.tell(name + ". " + words, true);
         next.focus();
     }
     function start() {
@@ -110,5 +116,6 @@ var Tour;
         next.textContent = "Show me around";
         card.hidden = false;
         settle();
+        Speak.tell(title.textContent + " " + text.textContent);
     }).catch(() => { });
 })(Tour || (Tour = {}));

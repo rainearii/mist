@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "mud-core"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "bitflags",
  "encoding_rs",
@@ -677,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "mud-lua"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "gif",
  "icu_casemap",
@@ -701,14 +701,14 @@ dependencies = [
 
 [[package]]
 name = "mud-net"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "flate2",
 ]
 
 [[package]]
 name = "mud-package"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "flate2",
  "mud-core",

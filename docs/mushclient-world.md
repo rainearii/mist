@@ -1,6 +1,8 @@
 # Bring a MUSHclient connection into M*st
 
-1. In the connection window, open **More → MUSHclient world…** and choose the original `.MCL` world file or a MUSHclient XML export up to 2 MiB.
+On Android, use **Import from MUSHclient** under **My games**. On the desktop:
+
+1. In the connection window, open **More → MUSHclient world…** and choose the `.MCL` world file, up to 2 MiB. In MUSHclient, **File → Save World Details** writes it.
 2. Check the new profile name, server address and port. M*st suggests a numbered name if a saved profile already uses the world name.
 3. Choose the transport yourself. Check the game's TLS port before using TLS. Telnet sends passwords in plain text. M*st preserves the port from the file until you edit it.
 4. Select **Save new profile**. This creates a new connection and leaves it disconnected. Cancel discards the preview. If the name belongs to existing profile data, choose a different name.

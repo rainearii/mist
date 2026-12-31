@@ -50,11 +50,11 @@ try {
     socket.write(line + "\r\n");
     await until(() => page.evaluate(value => (current?.builtInMap !== false) === value, wanted));
   };
-  await page.click("#toggle");
+  await page.click(':is(#toggle,#toolbar [data-for="show-map"]):visible');
   assert(await shown("#chart"));
   await tell("mine", false);
   assert(!await shown("#side"), "the map panel closes");
-  assert(!await shown("#toggle"), "the Map button goes");
+  assert(!await shown(':is(#toggle,#toolbar [data-for="show-map"]):visible'), "the Map button goes");
   assert(await page.locator("#show-map").evaluate(button => button.hidden), "so does Show map");
   await page.keyboard.press("Alt+M");
   assert(!await shown("#side"), "the shortcut does nothing");
@@ -62,14 +62,14 @@ try {
   // A view the script made itself still has its place in the sidebar.
   socket.write("view\r\n");
   await page.click(".view-dock");
-  assert(await shown("#side") && await shown("#toggle"), "docking a view opens the panel");
+  assert(await shown("#side") && await shown(':is(#toggle,#toolbar [data-for="show-map"]):visible'), "docking a view opens the panel");
   assert(await shown("#extra-maps .view-dock"));
   assert(!await shown("#chart") && !await shown("#map-footer"), "without Mist's own map");
   await page.click(".view-dock");
-  assert(!await shown("#side") && !await shown("#toggle"), "an empty panel closes again");
+  assert(!await shown("#side") && !await shown(':is(#toggle,#toolbar [data-for="show-map"]):visible'), "an empty panel closes again");
 
   await tell("yours", true);
-  assert(await shown("#toggle"));
+  assert(await shown(':is(#toggle,#toolbar [data-for="show-map"]):visible'));
   await until(() => shown("#chart"));
   assert.deepEqual(errors, []);
   console.log("PASS own map");

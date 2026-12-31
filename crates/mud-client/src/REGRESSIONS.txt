@@ -158,3 +158,28 @@ tests/encrypted.rs a_window_stays_out_only_after_the_player_quits: what a link, 
     not looked at (player_sent in main.rs, one at a time)
 tests/session.rs a_hidden_line_also_tells_whether_the_player_leaves: hidden lines not looked at
 bridge.rs only_some_pages_rest_at_once: all pages rest, the place of a page not given back
+
+Color vision, 30-DEC-2026.
+ui/color-vision-test.mjs: contrast not checked, text hidden on a console of one of the 16 showing, greys moved, the 16
+    without their own set, a color the player chose shifted, classes added while off, colors of the old setting kept,
+    console or chat not drawn again, door on the map or vitals bars or theme colors not shifted, copy by the browser or as
+    HTML with the shift, the shift not back after a copy, preview without the strength, text of package windows shifted,
+    two colors for packages too close, a window of its own without the look of the page
+ui/map3d-test.mjs: a mark of the 3D view not shifted
+display.rs packages_hear_which_colors_the_player_mixes_up: event without a change, choice not passed on
+display.rs the_gauge_of_the_guide_follows_the_player_and_runs_in_mudlet: guide without its check for Mudlet or its event
+display.rs choices_older_versions_lack_are_saved_only_when_changed: choice or strength always saved
+display.rs icon_size_and_discord_id_are_checked: any strength taken
+Not tested: dashed locked rooms in the atlas and colors of links in the game's text.
+
+Screen reader mode, 30-DEC-2026.
+tests/silence.rs screen_reader_mode_keeps_more_of_a_burst_and_tells_what_each_text_is: 256 messages in the mode, prompts
+    marked (both in mud-lua console/silence.rs)
+tests/silence.rs an_open_line_is_offered_as_far_as_it_is_shown: silenced text, a spoiler, a line hidden by a link
+reader.rs the_room_is_told_with_its_visible_exits_and_doors: hidden rooms
+display.rs older_settings_that_use_a_screen_reader_key_still_load: older keys first
+display.rs the_choice_for_all_games_turns_on_what_the_mode_needs: a chosen review key kept
+display.rs choices_older_versions_lack_are_saved_only_when_changed: the reader settings
+user_environment.rs the_real_home_*, 30-DEC-2026: the player's own HOME not given back
+main.rs mod user_environment, 30-DEC-2026: left out of browser builds while bridge.rs calls it; the wasm32-unknown-emscripten build fails (E0433), no other check does
+browser.rs a_page_must_be_a_web_address, 30-DEC-2026: file: and ms-settings: addresses let through

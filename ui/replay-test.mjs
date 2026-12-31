@@ -107,7 +107,7 @@ try {
   assert.ok(items.every(item=>item.startsWith("Copy")),items.join());
   await page.getByRole("menuitem",{name:"Copy",exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>window.copied),[(await landfall.textContent()).trim()]);
-  await page.locator("#find-open").click();
+  await page.locator("#menu-find").evaluate(button=>button.click());
   await page.locator("#find-input").fill("Old pier");
   await page.locator("#find-earlier").click();
   await page.locator("#find-return").waitFor();

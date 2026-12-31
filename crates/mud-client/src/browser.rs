@@ -56,8 +56,17 @@ pub(crate) fn valid_target(url: &str) -> bool {
 #[cfg(windows)]
 pub const HELPER: &str = "--mist-browser-handoff";
 
+/// The desktop program runs the client with this for a page that it links to.
 #[cfg(windows)]
-pub fn dispatch() -> std::process::ExitCode {
+pub const PAGE: &str = "--mist-web-page";
+
+#[cfg(any(windows, test))]
+pub fn valid_page(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|page| page.as_str() == url && matches!(page.scheme(), "http" | "https"))
+}
+
+#[cfg(windows)]
+pub fn dispatch(valid: fn(&str) -> bool) -> std::process::ExitCode {
     use std::{io::Read, process::ExitCode};
     let mut url = String::new();
     // One more, so that a longer address is refused and not cut off.
@@ -65,7 +74,7 @@ pub fn dispatch() -> std::process::ExitCode {
         .take(MAX_URL as u64 + 1)
         .read_to_string(&mut url)
         .is_ok()
-        && valid_target(&url)
+        && valid(&url)
         && crate::bridge::shell_open(&url)
     {
         ExitCode::SUCCESS
@@ -85,7 +94,7 @@ pub fn open(url: &str) -> std::io::Result<bool> {
         return Ok(false);
     }
     let mut cmd = Command::new(std::env::current_exe()?);
-    user_environment(&mut cmd)?;
+    crate::user_environment::restore(&mut cmd)?;
     // No login ID or web console token in the helper's arguments or environment.
     let mut child = cmd
         .arg(HELPER)
@@ -100,55 +109,20 @@ pub fn open(url: &str) -> std::io::Result<bool> {
     Ok(status.success())
 }
 
-#[cfg(windows)]
-fn user_environment(cmd: &mut std::process::Command) -> std::io::Result<()> {
-    use std::{ffi::OsString, io, os::windows::ffi::OsStringExt, ptr::null_mut};
-    use windows_sys::Win32::{
-        Foundation::CloseHandle,
-        Security::{TOKEN_DUPLICATE, TOKEN_QUERY},
-        System::{
-            Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock},
-            Threading::{GetCurrentProcess, OpenProcessToken},
-        },
-    };
-    let mut token = null_mut();
-    let mut block = null_mut();
-    // SAFETY: use only the current process token. Windows owns the double-NUL
-    // terminated UTF-16 block until DestroyEnvironmentBlock. Command copies
-    // each pair and inherits no session credentials or portable overrides.
-    unsafe {
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &mut token) == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let result = CreateEnvironmentBlock(&mut block, token, 0);
-        let error = io::Error::last_os_error();
-        CloseHandle(token);
-        if result == 0 {
-            return Err(error);
-        }
-        cmd.env_clear();
-        let mut start = block.cast::<u16>();
-        while *start != 0 {
-            let mut len = 0;
-            while *start.add(len) != 0 {
-                len += 1;
-            }
-            let entry = std::slice::from_raw_parts(start, len);
-            if let Some(pos) = entry.iter().position(|c| *c == b'=' as u16).filter(|i| *i > 0) {
-                let name = OsString::from_wide(&entry[..pos]);
-                let value = OsString::from_wide(&entry[pos + 1..]);
-                if name.eq_ignore_ascii_case("USERPROFILE") {
-                    cmd.current_dir(&value);
-                }
-                if !name.to_string_lossy().to_ascii_uppercase().starts_with("MUD_") {
-                    cmd.env(name, value);
-                }
-            }
-            start = start.add(len + 1);
-        }
-        DestroyEnvironmentBlock(block);
+#[test]
+fn a_page_must_be_a_web_address() {
+    for good in ["https://mu-index.com/g/tsunami", "http://game.example/"] {
+        assert!(valid_page(good), "{good}");
     }
-    Ok(())
+    for bad in [
+        "file:///c:/windows/system32/calc.exe",
+        "calc.exe",
+        "ms-settings:",
+        "https://a.example/ b",
+        "",
+    ] {
+        assert!(!valid_page(bad), "{bad}");
+    }
 }
 
 #[test]
@@ -213,29 +187,6 @@ fn handoff_accepts_the_page_of_an_openid_provider() {
     }
 }
 
-#[cfg(windows)]
-#[test]
-fn handoff_replaces_redirected_profile_and_removes_private_session_settings() {
-    let mut cmd = std::process::Command::new("mist-client.exe");
-    cmd.env("MUD_DESKTOP_RESIZE_KEY", "private");
-    for name in ["APPDATA", "LOCALAPPDATA", "USERPROFILE"] {
-        cmd.env(name, "redirected");
-    }
-    user_environment(&mut cmd).unwrap();
-    for name in ["APPDATA", "LOCALAPPDATA", "USERPROFILE"] {
-        let value = cmd
-            .get_envs()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .unwrap()
-            .1
-            .unwrap();
-        assert!(std::path::Path::new(value).is_absolute());
-    }
-    assert!(!cmd
-        .get_envs()
-        .any(|(k, _)| k.eq_ignore_ascii_case("MUD_DESKTOP_RESIZE_KEY")));
-}
-
 // Never take an executable path from the webview, a game or a profile.
 // Resolve the user's one-time selection before requesting a login ID.
 #[cfg(windows)]
@@ -281,7 +232,7 @@ pub fn launch_selected(path: &std::path::Path, url: &str) -> std::io::Result<()>
         return Err(std::io::ErrorKind::InvalidInput.into());
     }
     let mut cmd = Command::new(path);
-    user_environment(&mut cmd)?;
+    crate::user_environment::restore(&mut cmd)?;
     cmd.current_dir(path.parent().unwrap())
         .arg(url)
         .stdin(Stdio::null())

@@ -6,7 +6,7 @@ import path from "node:path";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, headless: true });
 try {
   const page = await browser.newPage();
-  await page.addScriptTag({ path: path.join(import.meta.dirname, "dist/terrain.js") });
+  for (const name of ["color-vision", "terrain"]) await page.addScriptTag({ path: path.join(import.meta.dirname, `dist/${name}.js`) });
   const result = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "width:480px;height:320px";

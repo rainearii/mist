@@ -49,6 +49,8 @@ try {
   // What was saved before is there from the start.
   await has("Beta","colour","red");
   await has("Alpha","colour","");
+  // A screen reader hears the name without the letter on the tile.
+  await page.getByRole("button",{name:"Alpha",exact:true}).waitFor();
   const plain = await tile("Alpha").evaluate(b=>getComputedStyle(b).backgroundColor);
   await page.keyboard.press("Control+2");
   assert.equal(await page.locator("[name=tile-colour]:checked").inputValue(),"");

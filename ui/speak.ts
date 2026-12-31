@@ -1,0 +1,375 @@
+// What a screen reader is told of the game, and the keys of screen reader mode.
+// Text goes to two live regions. Only the player's own choice turns the mode on:
+// a page cannot tell whether a screen reader runs, and the game is not told.
+namespace Speak {
+  /** Number, urgency, text and what it is. */
+  export type Message = [number, boolean, string, "line"|"prompt"|"echo"|"say"|"chat"];
+  export interface Settings {
+    mode:boolean|null; speak:"all"|"chat"|"scripts"; prompts:"changed"|"always"|"questions";
+    decoration:boolean; own:boolean; focused:boolean;
+  }
+  /** Room, area and exits: way, room it leads to and door (1 open, 2 closed, 3 locked). */
+  export interface Place {name:string; area?:string|null; exits:[string,string,number][]}
+  export const defaults:Settings = {mode:null,speak:"all",prompts:"changed",decoration:false,own:false,focused:false};
+  const t = MenuLanguage.text;
+  const polite = document.getElementById("announcements")!;
+  const assertive = document.getElementById("urgent-announcements")!;
+  const button = (id:string) => document.getElementById(id) as HTMLButtonElement;
+  const modeButton = button("reader-mode"), placeButton = button("reader-place");
+  const statusButton = button("reader-status"), quietButton = button("reader-quiet");
+
+  let settings = defaults;
+  let enabled = true;
+  let quiet = false;
+  export const on = () => settings.mode === true;
+
+  // One element for each message. Replacing the last ones would lose what is not read yet.
+  let sweeper = 0;
+  function put(text:string, now=false) {
+    const node = document.createElement("div");
+    node.textContent = text;
+    const region = now ? assertive : polite;
+    region.append(node);
+    while (region.childElementCount > 300) region.firstChild!.remove();
+    clearTimeout(sweeper);
+    sweeper = window.setTimeout(() => { polite.replaceChildren(); assertive.replaceChildren(); },10000);
+  }
+  const fill = (english:string, values:Record<string,string|number>) =>
+    t(english).replace(/\{(\w+)\}/g,(_,name:string) => String(values[name]));
+  /** A message of Mist itself. */
+  export function tell(text:string, now=false) { if (enabled) put(text.replace(/M\*st/g,"Mist"),now); }
+
+  // The last lines, for Alt+1 to Alt+0. Newest last.
+  const recent:string[] = [];
+  let unread = 0;
+  function remember(text:string) {
+    recent.push(text);
+    if (recent.length > 10) recent.shift();
+  }
+  function read(text:string) {
+    remember(text);
+    if (!enabled || quiet) return;
+    if (on() && settings.focused && !document.hasFocus()) unread++;
+    else put(text);
+  }
+  window.addEventListener("focus",() => {
+    if (unread) tell(fill(unread === 1 ? "1 new line" : "{n} new lines",{n:unread}));
+    unread = 0;
+  });
+
+  const asks = (text:string) => /[?:]$/.test(text.trim());
+  const content = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+  /** The text without rules, frames and drawings. Empty if nothing else is in it. */
+  export function plain(text:string) {
+    const rest = text.replace(/[\u2500-\u259f\u2800-\u28ff]+/g," ")
+      .replace(/([^\p{L}\p{N}\s])\1{2,}/gu," ").replace(/[-=~*_#+|\\/<>^`'.:]{4,}/g," ")
+      .replace(/\s+/g," ").trim();
+    if (!content.test(rest)) return "";
+    // A drawing: many signs, no number, no word.
+    const signs = rest.replace(/\s/g,""), letters = signs.match(/\p{L}/gu)?.length ?? 0;
+    return signs.length >= 8 && letters*2 < signs.length && !/\p{N}|\p{L}{3}|\p{Extended_Pictographic}/u.test(rest) ? "" : rest;
+  }
+  function line(text:string) {
+    const words = on() && !settings.decoration ? plain(text) : text;
+    if (words) read(words);
+  }
+
+  let lastPrompt = "";
+  function prompt(text:string, ended:boolean) {
+    const same = text.trim() === lastPrompt;
+    lastPrompt = text.trim();
+    if (asks(text)) return read(text);
+    if (on() ? settings.speak !== "all" || settings.prompts === "questions" || (same && settings.prompts === "changed")
+      : same && !ended) return;
+    line(text);
+  }
+  /** An ended line without the prompt that stands before it, when the next text came at once.
+      A prompt counts as the same kind when only its numbers differ. */
+  function withoutPrompt(text:string) {
+    const known = lastPrompt.trim();
+    // Only a sign that ends prompts. The game may also stop in the middle of a sentence.
+    if (!on() || settings.prompts === "always" || !/[>\])}|%$#]$/.test(known)) return text;
+    const shape = known.replace(/[\\^$.*+?()[\]{}|\/]/g,"\\$&").replace(/\d+/g,"\\d+");
+    const [found] = new RegExp("^\\s*"+shape).exec(text) ?? [];
+    if (!found) return text;
+    const same = found.trim() === known;
+    lastPrompt = found.trim();
+    return same || settings.prompts === "questions" ? text.slice(found.length).trim() : text;
+  }
+
+  // A line that the game has not ended, such as "Name?". It is read once it stands still,
+  // and only what is new of it when it goes on.
+  let open = "", heard = "", opened = 0;
+  function rest(text:string) {
+    const known = !!heard && text.startsWith(heard);
+    return known ? text.slice(heard.length).trim() : text;
+  }
+  function openLine(text:string) {
+    if (text === open) return;
+    open = text;
+    clearTimeout(opened);
+    if (text) opened = window.setTimeout(() => {
+      const more = rest(text);
+      heard = text;
+      if (more) prompt(more,false);
+    },300);
+  }
+
+  // A chat line that the game also printed is read once.
+  let printed:{at:number; text:string}[] = [];
+  const squeeze = (text:string) => text.replace(/\s+/g," ").trim();
+  /** Whether `said` is in the lines just printed. A few words can be there by chance, so they count only
+      as a line of their own or as the speech of `talker`. */
+  function wasPrinted(said:string, talker:string) {
+    const now = performance.now();
+    const lines = printed.filter(entry => now-entry.at < 3000).map(entry => entry.text).join("\n");
+    const words = said.split(" "), literal = (word:string) => word.replace(/[\\^$.*+?()[\]{}|\/]/g,"\\$&");
+    if (!said) return false;
+    // The game may have wrapped it over more lines.
+    const found = new RegExp(words.map(literal).join("\\s"),"gu");
+    for (const {0:match,index} of lines.matchAll(found)) {
+      if (words.length >= 4) return true;
+      const before = lines.slice(lines.lastIndexOf("\n",index)+1,index);
+      // The end of the line or of the quotation.
+      if (!/^[^\p{L}\p{N}\n]*(\n|$)|^[.!?]*["'”’»]/u.test(lines.slice(index+match.length))) continue;
+      if (/(^|[\])>}] ?)$/.test(before)) return true;
+      if (/[:,"'“‘«] ?$/.test(before) && (/^\W*You\b/.test(before) ||
+          talker && new RegExp("(?<![\\p{L}\\p{N}])"+literal(talker)+"(?![\\p{L}\\p{N}])","iu").test(before))) return true;
+    }
+    return false;
+  }
+  function chat(text:string) {
+    if (settings.speak === "scripts") return;
+    if (settings.speak === "chat") return line(text);
+    setTimeout(() => {
+      const whole = squeeze(text);
+      // "[channel] talker → recipient: said", or the game's own line.
+      const [,talker="",said] = /^(?:\[[^\]]*\] )?(?:(.*?)(?: → .*?)?: )?(.*)$/u.exec(whole)!;
+      if (!wasPrinted(whole,"") && !wasPrinted(said,talker)) line(text);
+    },500);
+  }
+
+  let last = 0;
+  function messages(list:Message[]) {
+    const fresh = list.filter(([id]) => id > last);
+    if (!fresh.length) return;
+    // After a reload, only the end of what was already read.
+    if (!last && fresh[0][0] > 1) {
+      const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      fresh.splice(0,Math.max(0,fresh.length-(visit?.type === "reload" ? 3 : 32)));
+      if (visit?.type !== "reload") tell(fill("{n} lines skipped",{n:fresh[0][0]-1}));
+    }
+    // The client keeps the newest when there are more than a screen reader could read.
+    else if (last && fresh[0][0] > last+1 && list.length >= 32 && !quiet)
+      tell(fill("{n} lines skipped",{n:fresh[0][0]-last-1}));
+    last = fresh[fresh.length-1][0];
+    const now = performance.now();
+    for (const [,urgent,text,kind] of fresh) {
+      if (kind === "say") {
+        if (!urgent) read(text);
+        else { remember(text); tell(text,true); }
+        continue;
+      }
+      if (kind === "chat") { chat(text); continue; }
+      printed.push({at:now,text:squeeze(text)});
+      if (printed.length > 100) printed.shift();
+      const more = kind === "echo" ? text : rest(text);
+      if (kind !== "echo") {
+        // The line is ended. The next one may start with the same prompt.
+        heard = open = "";
+        clearTimeout(opened);
+      }
+      if (!more) continue;
+      if (kind === "prompt") prompt(more,true);
+      else if (!on() || settings.speak === "all") line(kind === "echo" ? more : withoutPrompt(more));
+    }
+  }
+
+  let connection = "", hinted = false, secret = false, listening = false;
+  export function update(s:State) {
+    if (!listening) {
+      // Only now, so that profile keys and menu keys are asked first.
+      listening = true;
+      OwnWindow.onDocument("keydown",repeat);
+    }
+    enabled = s.display?.interface.announcements !== false;
+    settings = {...defaults,...s.display?.interface.reader};
+    modeButton.setAttribute("aria-pressed",String(on()));
+    modeButton.disabled = !s.connected || !!s.replay || !s.display;
+    placeButton.hidden = statusButton.hidden = quietButton.hidden = !on();
+    if (!on()) setQuiet(false);
+    messages(s.announcements ?? []);
+    openLine(s.openLine ?? "");
+    if (s.secret !== secret) {
+      secret = s.secret;
+      // After the question that the game asks with it.
+      if (secret) setTimeout(() => { if (secret) tell(t("Typing is hidden")); },500);
+    }
+    if (secret || !s.connected) closeReview();
+    if (!hinted && settings.mode === null && s.connected && !s.replay && enabled) {
+      hinted = true;
+      setTimeout(() => {
+        const key = modeButton.getAttribute("aria-keyshortcuts");
+        if (settings.mode === null) tell(key ? fill("Press {key} for screen reader mode",{key}) :
+          t("Screen reader mode is in the Options menu"));
+      },1500);
+    }
+  }
+  /** Says once that the connection changed, never the countdown. */
+  export function connected(state:"on"|"retry"|"off") {
+    const before = connection;
+    connection = state;
+    if (before === state || (!before && state !== "off")) return;
+    const key = button("reconnect").getAttribute("aria-keyshortcuts");
+    if (state === "on") tell(t("Connected"));
+    else if (state === "retry") tell(t("Connection lost. Trying again."),true);
+    else tell(t("Disconnected.")+(key && current?.startupIdle?.canDial ? " "+fill("Press {key} to reconnect",{key}) : ""),true);
+  }
+  export function sent(command:string) {
+    if (on() && settings.own && command.trim()) tell(command);
+  }
+
+  modeButton.onclick = async () => {
+    if (!current?.display) return;
+    const before = current.display, turnOn = !on();
+    const face = {...before.interface,reader:{...settings,mode:turnOn}};
+    if (turnOn) {
+      face.announcements = true;
+      if (face.reviewKey === "off") face.reviewKey = "f7";
+    }
+    try {
+      const result = await fetch("/display",{method:"POST",headers:{...auth,"Content-Type":"application/json"},
+        body:JSON.stringify({profile:current.profileGeneration,before,after:{...before,interface:face},persist:true}),
+        signal:AbortSignal.timeout(6000)});
+      if (!result.ok) throw Error();
+      put(t(turnOn ? "Screen reader mode on. The Options menu lists its keys." : "Screen reader mode off"),true);
+    } catch { put(t("Could not change this setting. Check Preferences."),true); }
+    closeGameMenus();
+    field.focus();
+  };
+
+  function place():string {
+    const s = current;
+    const doors = ["","open door","closed door","locked door"];
+    let name = "", area = "", ways:string[] = [];
+    if (s?.place) {
+      name = roomLabel(s.place.name);
+      area = s.place.area ?? "";
+      ways = s.place.exits.map(([way,to,door]) =>
+        (to ? fill("{way} to {room}",{way,room:roomLabel(to)}) : way)+(doors[door] ? ", "+t(doors[door]) : ""));
+    } else {
+      const rows = s?.roomData?.gmcp.length ? s.roomData.gmcp : s?.roomData?.msdp ?? [];
+      const value = (field:string) => rows.find(row => row.field === field)?.value ?? "";
+      name = value("Name");
+      area = value("Area");
+      ways = rows.filter(row => row.field.startsWith("Exit · ")).map(row => row.field.slice(7).toLowerCase());
+    }
+    if (!name && !ways.length) return t("No room is known. The game sends none and the map has none.");
+    return [[name,area].filter(Boolean).join(", "),
+      ways.length ? t("Exits")+": "+ways.join("; ") : t("No exits known")].filter(Boolean).join(". ");
+  }
+  placeButton.onclick = () => { answer(place()); };
+  statusButton.onclick = () => {
+    const gauges = [...document.querySelectorAll<HTMLElement>("#vitals .value")]
+      .map(node => (node.firstChild?.textContent ?? "")+" "+(node.querySelector("span")?.textContent ?? ""));
+    for (const bar of OwnWindow.queryAll<HTMLElement>("[role=progressbar][aria-label][aria-valuenow]")) {
+      if (!bar.getClientRects().length) continue;
+      const [now,max] = ["aria-valuenow","aria-valuemax"].map(name => bar.getAttribute(name));
+      gauges.push(bar.getAttribute("aria-label")+" "+now+(max ? " / "+max : ""));
+    }
+    answer(gauges.length ? gauges.join(", ") : t("The game sends no health or other gauges."));
+  };
+  function setQuiet(next:boolean) {
+    quiet = next;
+    quietButton.setAttribute("aria-pressed",String(quiet));
+  }
+  quietButton.onclick = () => {
+    setQuiet(!quiet);
+    answer(t(quiet ? "Automatic reading off" : "Automatic reading on"));
+  };
+  function answer(text:string) {
+    // From the menu, go back to typing.
+    if (document.activeElement?.closest("#menubar")) {
+      closeGameMenus();
+      field.focus();
+    }
+    put(text,true);
+  }
+
+  function repeat(event:KeyboardEvent) {
+    const digit = /^Digit(\d)$/.exec(event.code);
+    if (!on() || !digit || !event.altKey || event.ctrlKey || event.shiftKey || event.metaKey || event.defaultPrevented ||
+        event.isComposing || event.getModifierState("AltGraph") || current?.secret || OwnWindow.queryAll("dialog[open]").length) return;
+    event.preventDefault();
+    const back = Number(digit[1]) || 10;
+    put(recent[recent.length-back] ?? t("No such line"),true);
+  }
+
+  // The game's text in a text field, where every screen reader moves by letter, word and line.
+  const panel = document.createElement("section");
+  panel.id = "game-text";
+  // Without this role, NVDA keeps the first Escape for itself to leave its focus mode.
+  panel.setAttribute("role","application");
+  panel.hidden = true;
+  const title = document.createElement("h2");
+  title.ariaHidden = "true"; // The panel and the field have it as their name.
+  const area = document.createElement("textarea");
+  area.readOnly = true;
+  area.wrap = "off";
+  area.setAttribute("aria-describedby","game-text-keys");
+  const keys = document.createElement("p");
+  keys.id = "game-text-keys";
+  panel.append(title,area,keys);
+  document.body.append(panel);
+  let first = 0;
+  /** Opens the last lines, up to 1,000, at the newest one. */
+  export async function review() {
+    const s = current;
+    if (!s?.connected || s.secret) return;
+    const {profileGeneration:generation,scrollRevision:revision} = s;
+    let rows = s.lines.map(spans => spans.map(span => span.gone || span.timestamp ? "" : span.text).join(""));
+    first = s.scrollEnd-rows.length;
+    while (first > 0 && rows.length < 1000) {
+      const response = await fetch("/scrollback",{method:"POST",headers:{...auth,"Content-Type":"application/json"},
+        body:JSON.stringify({generation,revision,before:first}),signal:AbortSignal.timeout(2000)}).catch(() => undefined);
+      const older:string[] = response?.ok ? await response.json() : [];
+      if (!older.length || older.length > first) break;
+      first -= older.length;
+      rows = [...older,...rows];
+    }
+    if (!current?.connected || current.secret) return;
+    title.textContent = t("Game text");
+    panel.setAttribute("aria-label",t("Game text"));
+    area.setAttribute("aria-label",t("Game text"));
+    keys.textContent = t("Enter goes to a link in the line. F7 loads new text. Escape goes back to the command line.");
+    area.value = rows.join("\n");
+    panel.hidden = false;
+    area.focus();
+    const at = area.value.lastIndexOf("\n")+1;
+    area.setSelectionRange(at,at);
+    area.scrollTop = area.scrollHeight;
+  }
+  export function closeReview() {
+    if (panel.hidden) return;
+    const held = panel.contains(document.activeElement);
+    area.value = "";
+    panel.hidden = true;
+    if (held) field.focus();
+  }
+  area.onkeydown = event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === "Escape") closeReview();
+    else if (event.key === "F7") void review();
+    else if (event.key === "Enter" && current) {
+      const row = first+area.value.slice(0,area.selectionStart).split("\n").length-1;
+      const shown = logView.children[row-(current.scrollEnd-current.lines.length)];
+      const link = shown?.querySelector<HTMLElement>("button:enabled,a[href]");
+      if (link) {
+        link.focus();
+        closeReview();
+      } else put(t("No link in this line"),true);
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+}

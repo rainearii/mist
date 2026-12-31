@@ -23,6 +23,8 @@ class Notices(unittest.TestCase):
             line = f"\n  {p['name']} {p['version']}: {p['license']}\n"
             self.assertTrue(line in self.text, line)
         for part in [
+            "MUIndex (https://github.com/SharpMUSH/MUIndex)",
+            "https://creativecommons.org/licenses/by/4.0/",
             "icon is not covered by the GNU General Public License",
             "Copyright (C) 1994-2012 Lua.org, PUC-Rio.",
             "The author disclaims copyright to this source code.",
@@ -70,6 +72,10 @@ class Notices(unittest.TestCase):
         self.assertFalse("MinGW" in web)
         self.assertFalse("tauri 2" in web)  # The page has no desktop window.
         self.assertFalse("MinGW" in notices.notices(["linux-x86_64"]))
+
+    def test_programs_that_load_muindex_credit_it(self):
+        for platform, loads in [("windows-x86_64", True), ("android-aarch64", True), ("web-wasm32", False)]:
+            self.assertEqual(notices.MUINDEX in notices.notices([platform]), loads, platform)
 
     def test_standard_library_notices_must_be_complete(self):
         source = Path(subprocess.run(["rustc", "--print", "sysroot"], capture_output=True, text=True, check=True)

@@ -59,7 +59,7 @@ A single line larger than the view limit shows its tail.
 
 ## Find text in the main console
 
-Choose **Find** above the log or press Ctrl+F (Command+F on macOS) from the command line
+Choose **Window → Find in console** or press Ctrl+F (Command+F on macOS) from the command line
 or log. In the command line, a game binding for that shortcut wins. Enter a phrase to find
 it literally, in upper or lower case. A match can span a colour change or link within one
 row. The search starts at the newest match. **Enter** and **Shift+Enter** move forward and
@@ -104,7 +104,8 @@ script labels that use the middle button keep it.
 Open **Log → Review output**. To open it with a key from the command line, set **Output
 review shortcut** under **Options → Preferences → Accessibility** to F7 or Ctrl+F7. It is
 Off by default. Profile key bindings take priority, and password prompts disable the
-shortcut.
+shortcut. [Screen reader mode](screen-reader.md) sets it to F7, and the key then opens the last 1,000
+lines as a text field instead.
 
 Use Up and Down to read lines, and Home and End for the first and latest loaded lines. For
 a certain line, choose **Go to line** or press **Ctrl+G**, enter a number in the displayed

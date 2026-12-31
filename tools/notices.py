@@ -198,6 +198,16 @@ def bundled(packages):
         yield title + " (in Mudlet's Lua library)", excerpt(ROOT / path, pattern)
 
 
+# Not shipped: the desktop program and the Android app load it when the player opens "Find games". The credit is MUIndex's own wording.
+MUINDEX = """\
+The games marked MUIndex under "Find games" come from
+MUIndex (https://github.com/SharpMUSH/MUIndex), https://mu-index.com,
+licensed under Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+Mist shows a selection of the games and of the details about each.
+MUIndex does not endorse Mist."""
+
+
 # The author's own terms for the icon (24-DEC-2026). README.md and brand/README.md say the same.
 ARTWORK = """\
 The M*st icon is not covered by the GNU General Public License.
@@ -209,7 +219,7 @@ def notices(platforms):
     packages = crates(platforms)
     users = {}
     lines = ["THIRD-PARTY NOTICES FOR MIST", "", "Platforms: " + ", ".join(platforms), "",
-             ARTWORK, "",
+             ARTWORK, "", *([] if all(p.startswith("web-") for p in platforms) else [MUINDEX, ""]),
              "Rust crates (build tools included). Their licence texts are at the end.", ""]
     for p in packages:
         lines.append(f"  {p['name']} {p['version']}: {p['license']}")
@@ -229,14 +239,24 @@ def notices(platforms):
     return "\n".join(lines) + "\n"
 
 
+def parts(platforms):
+    """The notices as titles and texts, with Mist's own licence first."""
+    first, *rest = re.split(r"\n={78}\n(.+)\n={78}\n", notices(platforms))
+    mist = ("Mist is free software under version 3 of the GNU General Public License, which follows. "
+            f"The other notices come after it.\n\nSource code of this version: {SOURCE_URL}\n\n{read(ROOT / 'COPYING')}")
+    return [("Mist: GNU General Public License", mist), ("What Mist contains", first),
+            *((title, text.strip("\n")) for title, text in zip(rest[::2], rest[1::2]))]
+
+
 def page(platforms, head):
-    """The notices as a web page, with Mist's own licence first."""
-    text = "\n\n".join([
-        "Mist is free software under version 3 of the GNU General Public License, which follows. "
-        f"The other notices come after it.\n\nSource code of this version: {SOURCE_URL}",
-        read(ROOT / "COPYING"), notices(platforms)])
+    """The notices as a web page."""
+    (_, mist), (_, contents), *others = parts(platforms)
+    # One block of all the text freezes TalkBack, so each part opens on its own.
+    body = f"<h1>Licences</h1><pre>{html.escape(mist)}\n\n{html.escape(contents)}</pre>" + "".join(
+        f"<details><summary>{html.escape(title)}</summary><pre>{html.escape(text)}</pre></details>"
+        for title, text in others)
     return ('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Licences</title>'
-            f'<meta name="viewport" content="width=device-width">{head}<pre>{html.escape(text)}</pre></html>\n')
+            f'<meta name="viewport" content="width=device-width">{head}{body}</html>\n')
 
 
 def main():

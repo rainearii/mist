@@ -862,6 +862,12 @@ canvas {
   overflow: hidden;
 }
 
+#game-text {position:fixed;inset:4rem 4vw 6rem;z-index:121;display:flex;flex-direction:column;gap:8px;padding:12px;color:var(--ink);background:var(--panel);border:1px solid var(--sea);border-radius:8px}
+#game-text[hidden] {display:none}
+#game-text textarea {flex:1;color:var(--console-fg,inherit);background:var(--console-bg,#000);font-family:var(--mono,monospace);font-size:18px;resize:none}
+#game-text h2,#game-text p {margin:0}
+#game-text h2 {font-size:1.1rem}
+
 #notifications {
   position: fixed;
   top: calc(3.75rem + var(--tab-gap,0px));
@@ -1200,6 +1206,7 @@ footer { flex-wrap: wrap; }
   gap:0; padding:0 4px; min-height:24px; border:0;
   background:#353535; color:#f6f6f6; font:13px "Segoe UI",system-ui,sans-serif;
 }
+#menus {display:contents}
 #menubar details {position:relative}
 /* An open menu covers the notepad and package commands. */
 #menubar:has(details[open]) {z-index:31}
@@ -1653,6 +1660,10 @@ body.less-motion *,body.less-motion *::before,body.less-motion *::after {
 @media (max-width:700px),(max-height:480px) {
   #toolbar {display:none}
 }
+/* A phone on its side with the keyboard open: the few lines left are for the game. */
+@media (max-height:140px) and (pointer:coarse) {
+  #menubar:not(:has(details[open])) {display:none}
+}
 /* Window units are not zoomed, so scale open menus back to fit. */
 #menubar details > div {
   z-index:1;width:max-content;min-width:min(225px,95vw / var(--icon-zoom,1));
@@ -1670,6 +1681,10 @@ body.menu-keys-off #menubar details button[data-shortcut]:not(#emergency)::after
 #panel-choices small {color:#aaa;margin-left:auto;padding-left:3px}
 #panels .userwindow:focus {outline:2px solid var(--sea);outline-offset:-2px}
 
+/* The toolbar has Map, and the Window menu has the other two. The way out of Console only stays in sight. */
+@media (min-width:701px) and (min-height:481px) {
+  #menubar:has(+ #toolbar:not([hidden])) > :is(#toggle,#find-open,#focus-log:not([aria-pressed=true])) {display:none}
+}
 /* The same controls are available in Window on small screens. */
 @media (max-width:560px) {
   #menubar > :is(#find-open,#focus-log) {display:none}
@@ -1857,3 +1872,20 @@ body.compact-input #console > #entry #line {line-height:1.1}
 :root[data-pane="active"]::after {border:2px solid var(--sea)}
 /* A script turned Mist's own map off. Views it docks in the sidebar stay. */
 body.no-own-map :is(#side > .bar,#second-map,#map-download,#chart,#map-details,#map-footer,#route,#perspective) {display:none}
+
+/* Color vision (color-vision.ts). Text keeps the game's color in its style, and copies take that one.
+   The values below are Mist's own colors that carry a meaning, shifted the same way. */
+:root[data-color-vision] .seen-fg {color:var(--seen-fg)!important}
+:root[data-color-vision] .seen-bg {background-color:var(--seen-bg)!important}
+:root[data-color-vision=protan] {--sea:#79e3dd;--gold:#f1c784}
+:root[data-color-vision=deutan] {--sea:#7ce6df;--gold:#f0c683}
+:root[data-color-vision=tritan] {--gold:#fad191}
+:root[data-theme=light][data-color-vision=protan] {--sea:#006f6e;--gold:#7f5000}
+:root[data-theme=light][data-color-vision=deutan] {--sea:#027272;--gold:#7d4e00}
+:root[data-theme=light][data-color-vision=tritan] {--sea:#00675d;--gold:#835207}
+:root:is([data-color-vision=protan],[data-color-vision=deutan]) #console-foot #foot-log {color:#8fd0ff}
+:root[data-theme=light]:is([data-color-vision=protan],[data-color-vision=deutan]) #console-foot #foot-log {color:#0b4f8a}
+
+#vision-samples {display:flex;flex-wrap:wrap;gap:12px}
+#vision-samples > div {flex:1 1 15em;min-width:0}
+#vision-samples pre {margin:4px 0 0;padding:10px;overflow:auto;font-family:var(--console-family,var(--mono));border:1px solid #555}

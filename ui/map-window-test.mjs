@@ -148,10 +148,10 @@ try {
   assert.ok(await inner.isVisible() && await drawn(inner));
   await page.locator(".panel-strip button", {hasText:"Split"}).click();
   // Console only hides it and gives the sidebar its map back.
-  await page.click("#focus-log");
+  await page.locator("#menu-console").evaluate(button=>button.click());
   assert.ok(!await inner.isVisible());
   assert.ok(await page.locator("#chart").evaluate(c => !c.hidden));
-  await page.click("#focus-log");
+  await page.locator("#menu-console").evaluate(button=>button.click());
   assert.ok(await inner.isVisible());
 
   // Out of the page and back.

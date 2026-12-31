@@ -12,3 +12,13 @@ Guards broken on purpose, one at a time, and the check in test.js that failed.
 - gateway.js pace() without the limit on answers to the game: a game that asks and never reads the answers has to wait
 - gateway.js pace() never pauses the game: a slow desktop client or game holds the other side up
 - server.js asks for the address only when games are limited: waiting sign-ins have a limit too when games have none
+
+Games listed with M*st (settings.js, gateway.js), 30-DEC-2026
+- settings.js offers them by default; takes any value; allows them with MIST_ONLY_GAME; lists a game of the host twice;
+  does not mark them; or gateway.js has no type for their badges: "the games listed with M*st are offered only when the
+  host asks for them"
+- tools/listings.py does not copy the badges: tools/test_listings.py
+- Same test, gateway.js outsideOnly(): not used, or not with TLS; without its ranges; without the server's own addresses, also written as ::ffff:,
+  or its neighbours; an error while it looks for them ends the server; all addresses are given on when Node asks for all;
+  without the prefixes that carry IPv4 addresses inside IPv6 (NAT64, 6to4);
+  refuses a name that also has an address outside; settings.js lists a bare IP address

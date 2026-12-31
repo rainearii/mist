@@ -656,9 +656,10 @@ text at the cursor or in place of the selection, and leave the rest of your draf
 They don't send anything either. Both need a single literal line.
 
 For named macros and conflicting bindings, use **Record shortcut** in the preview and
-choose a combination that neither your draft nor the incoming section uses. Unassigned
-macros are skipped. Empty key slots are counted as **unbound** and don't show in the
-skipped-rules filter.
+choose a combination that neither your draft nor the incoming section uses. Macros
+without one are left out and counted as **need a shortcut**. MUSHclient puts 17 of them
+(up, look, say, quit and so on) in every world, even if you never made any. Empty key
+slots are counted as **unbound** and don't show in the skipped-rules filter.
 
 In a M\*st key script, `return mistInsertText("example")` inserts text the same way. In
 the browser, the draft and cursor position stay local. The insertion is dropped if the

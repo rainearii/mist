@@ -24,7 +24,7 @@ the game connected. Use Disconnect to end the session.
   backwards. Escape then Tab moves focus away from a matching word.
 - Scroll back to pause the view. Scripts can also [scroll and show timestamps](scroll.md)
   in the main console and mini consoles.
-- **Console only** in the menu bar temporarily hides package panels.
+- **Window → Console only** temporarily hides package panels.
 - **Shift+Enter** lets you [review and send multiple commands](multiline.md).
 - [Console highlights](highlights.md) style selected text and share settings across groups
   of rules.

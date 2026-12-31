@@ -9,6 +9,7 @@ app is signed with a test key kept next to OUT.apk. Do not publish such an app:
 players could not update from it to one signed with the real key.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -20,7 +21,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from notices import page  # noqa: E402
+import listings  # noqa: E402
+from notices import parts  # noqa: E402
 
 MIN_SDK, TARGET_SDK = 26, 36
 MACHINES = {"arm64-v8a": 183, "x86_64": 62}
@@ -45,12 +47,8 @@ def check_client(abi, path):
 
 
 def licences(abis):
-    """The page behind Licences in the app."""
-    style = (
-        "<style>body{background:#0d151b;color:#dde5ea}"
-        "pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}</style>"
-    )
-    return page([PLATFORMS[abi] for abi in abis], style)
+    """What the app shows under Licences: titles and texts."""
+    return json.dumps(parts([PLATFORMS[abi] for abi in abis]), ensure_ascii=False)
 
 
 def newest(folder):
@@ -78,7 +76,8 @@ def build(out, version, clients, keystore=None, password=None):
         shutil.copy(ROOT / "brand/icon.png", resources / "drawable-nodpi/logo.png")
         assets = work / "assets"
         assets.mkdir()
-        (assets / "licences.html").write_text(licences(clients), encoding="utf-8")
+        (assets / "licences.json").write_text(licences(clients), encoding="utf-8")
+        listings.collect(assets)
         run(tools / "aapt2", "compile", "--dir", resources, "-o", work / "res.zip")
         run(
             tools / "aapt2", "link", "-o", work / "app.apk", "-I", platform, "--java", work / "gen",

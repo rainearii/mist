@@ -14,6 +14,8 @@ final class Game {
     static final String TLS = "tls", TELNET = "tcp", SSH = "ssh";
 
     String name = "", host = "", transport = TLS, user = "", key = "", subsystem = "";
+    /** The description and page of a game from {@link MuIndex}, if it came from there. */
+    String about = "", page = "";
     int port = 23;
 
     static List<Game> load(Context context) {
@@ -30,6 +32,8 @@ final class Game {
                 game.user = item.optString("user");
                 game.key = item.optString("key");
                 game.subsystem = item.optString("subsystem");
+                game.about = item.optString("about");
+                game.page = item.optString("page");
                 games.add(game);
             }
         } catch (JSONException error) {
@@ -56,11 +60,30 @@ final class Game {
                         .put("transport", game.transport)
                         .put("user", game.user)
                         .put("key", game.key)
-                        .put("subsystem", game.subsystem));
+                        .put("subsystem", game.subsystem)
+                        .put("about", game.about)
+                        .put("page", game.page));
         } catch (JSONException error) {
             throw new IllegalStateException(error);
         }
         preferences(context).edit().putString("games", saved.toString()).apply();
+    }
+
+    /** A name like {@code name} that a new game can have. */
+    static String freshName(Context context, String name) {
+        String base = name.replaceAll("[/\\\\:*?\"<>|\\p{Cntrl}\\p{Cf}]", " ").replaceAll("\\s+", " ").replaceFirst("^[-.\\s]+", "").trim();
+        if (base.length() > 55)
+            base = base.substring(0, Character.isHighSurrogate(base.charAt(54)) ? 54 : 55).trim();
+        if (base.isEmpty())
+            base = "New game";
+        List<Game> games = load(context);
+        String fresh = base;
+        for (int i = 2; ; i++) {
+            String wanted = fresh;
+            if (games.stream().noneMatch(game -> game.name.equalsIgnoreCase(wanted)))
+                return fresh;
+            fresh = base + " " + i;
+        }
     }
 
     private static SharedPreferences preferences(Context context) {
@@ -76,7 +99,11 @@ final class Game {
         if (name.isEmpty() || name.length() > 60 || name.startsWith("--") || name.equals(".") || name.equals("..")
                 || name.matches(".*[/\\\\:\\p{Cntrl}].*"))
             return "Choose a name without / \\ or :";
-        if (host.isEmpty() || host.length() > 255 || host.startsWith("-") || host.matches(".*[\\s\\[\\]*!?,#|@/\\\\\\p{Cntrl}].*"))
+        return serverProblem();
+    }
+
+    String serverProblem() {
+        if (host.isEmpty() || host.length() > 255 || host.startsWith("-") || host.matches("[^:]*:[^:]*") || host.matches(".*[\\s\\[\\]*!?,#|@/\\\\\\p{Cntrl}].*"))
             return "Enter the game's address, such as game.example";
         if (port < 1 || port > 65535)
             return "Enter a port from 1 to 65535";

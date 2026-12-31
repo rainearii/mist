@@ -1919,7 +1919,7 @@ dependencies = [
 
 [[package]]
 name = "mud-desktop"
-version = "0.6.4"
+version = "0.7.0"
 dependencies = [
  "getrandom 0.4.4",
  "gtk",

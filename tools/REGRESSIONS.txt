@@ -18,3 +18,7 @@ crates/mud-client/src/auto_login.rs a_login_read_at_the_start_*: the store asked
 tools/test_keyring.py, /proc/self/mem "shut": set_dumpable_behavior left out of main.rs (all modes that run the client failed)
 Not covered: a real GNOME Keyring or KWallet; the keyring here is a stand-in, libsecret is the real one.
 tools/test_keyring.py "keeps", 29-DEC-2026: the oldest login read first, or a refused removal failing the save
+mobile/android/test_build.py, 30-DEC-2026: the licences left as one block (one text of 900 KB froze TalkBack); the texts of the parts lost
+mobile/android/test_device.py (Android 15 emulator), 30-DEC-2026: an exception other than the parser's own let through (a damaged MUSHclient file closed the app); a file nested deeper than 32 read; an address holding its port ("game.example:99") taken; a MUIndex answer nested two million deep not caught (closed the app and its open game)
+By hand on that emulator, 30-DEC-2026: a tap on a listed game after Back (did nothing before notifyDataSetChanged in find()); the list in landscape with text at 200% (no game was visible)
+tools/test_notices.py, 30-DEC-2026: the MUIndex credit left out for Android
