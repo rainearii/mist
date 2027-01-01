@@ -1,0 +1,3 @@
+Faults that these tests were seen to catch.
+encrypted.rs, 01-JAN-2027: a command after a refused quit still counts as leaving
+stop_one_script.rs, 01-JAN-2027: a stopped timer leaves the timers inside it running

@@ -187,12 +187,12 @@ fn a_timer_switched_on_again_does_not_run_what_was_due_before() {
     within("inner timer", || {
         let (mut s, interrupt, _home) = session(
             "inner = 0
-             permTimer('spinner','',0.05,'spin()')
+             permTimer('spinner','',0.2,'spin()')
              permTimer('inner','spinner',0.01,'inner = inner + 1')
              enableTimer('spinner') enableTimer('inner')",
         );
         let press = stop_named(&interrupt);
-        thread::sleep(Duration::from_millis(80));
+        thread::sleep(Duration::from_millis(230));
         s.tick();
         let running = press.join().unwrap().expect("a name");
         assert_eq!(&*running.name, "spinner");
@@ -202,10 +202,14 @@ fn a_timer_switched_on_again_does_not_run_what_was_due_before() {
         s.tick();
         assert_eq!((number(&s, "ran"), number(&s, "inner")), (1, 0));
         // It still follows the next firing.
-        thread::sleep(Duration::from_millis(80));
-        s.tick();
-        thread::sleep(Duration::from_millis(30));
-        s.tick();
+        // Look often: after a long pause the outer timer is due again first, and starts the inner one anew.
+        for _ in 0..2000 {
+            s.tick();
+            if number(&s, "inner") > 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
         assert_eq!(number(&s, "inner"), 1);
     });
 }

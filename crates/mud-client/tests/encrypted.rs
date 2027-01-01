@@ -708,10 +708,11 @@ async fn comes_back(ssh: bool, ending: Ending) -> (bool, String) {
         // The first new try comes after five seconds.
         let early = timeout(Duration::from_secs(4), listener.accept()).await.is_ok();
         assert!(!early, "back too soon");
-        let back = timeout(Duration::from_secs(4), listener.accept()).await.is_ok();
+        // Kept open until the text is read: closing it would add a lost connection there.
+        let again = timeout(Duration::from_secs(4), listener.accept()).await;
         let lines = state(&client, base, token).await["lines"].to_string();
         post_input(&client, base, token, r#"{"type":"quit"}"#).await;
-        (back, lines)
+        (again.is_ok(), lines)
     })
     .await
     .unwrap()
