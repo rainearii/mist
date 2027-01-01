@@ -64,7 +64,8 @@ namespace NoteEditor {
   const SIGNS = /`([^`]+)`|\*\*(?=\S)(.+?)\*\*|(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\3(?![\w*])|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]*_]/g;
   function inline(node:HTMLElement, words:string, from:number, parts:Part[]) {
     let done = 0;
-    for (const match of words.matchAll(SIGNS)) {
+    // Looking for pairs of signs takes very long in a line this long, which nobody writes.
+    for (const match of words.length > 20_000 ? [] : words.matchAll(SIGNS)) {
       const at = match.index, whole = match[0];
       node.append(words.slice(done,at));
       done = at+whole.length;
@@ -75,7 +76,8 @@ namespace NoteEditor {
         element.href = match[6] ?? whole;
         element.title = `Open ${element.href}`;
       }
-      const before = whole.indexOf(body);
+      // Not a search for the words: in ____ or ***** they look like their signs.
+      const before = match[2] ? 2 : link === whole ? 0 : 1;
       if (before) element.append(make("span","sign",whole.slice(0,before)));
       if (match[2] || match[4]) inline(element,body,from+at+before,parts);
       else element.append(body);
@@ -167,6 +169,10 @@ namespace NoteEditor {
       root.addEventListener("beforeinput",event => this.input(event));
       root.addEventListener("input",() => { if (!this.composing) this.read(); });
       root.addEventListener("compositionstart",() => {
+        this.look();
+        // The browser would take the hidden signs of these lines with it, unseen.
+        const [from,to] = this.place;
+        if (this.at(from) !== this.at(to)) this.edit(from,to,"");
         this.composing = true;
         root.classList.remove("blank");
       });
@@ -194,6 +200,10 @@ namespace NoteEditor {
         const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing ? event.key.toLowerCase() : "";
         if (command === "z" || command === "y") this.back(command === "y" || event.shiftKey);
         else if (command === "enter") this.follow();
+        else if (command === "a" && !event.shiftKey && this.focused) {
+          this.place = [0,this.value.length];
+          this.select();
+        }
         else return;
         event.preventDefault();
         event.stopPropagation();
@@ -435,7 +445,26 @@ namespace NoteEditor {
       const chosen = getSelection();
       if (!chosen?.rangeCount || !this.focused || !this.root.contains(chosen.anchorNode) || !this.root.contains(chosen.focusNode)) return;
       const range = chosen.getRangeAt(0);
-      this.place = [this.offset(range.startContainer,range.startOffset),this.offset(range.endContainer,range.endOffset)];
+      let from = this.offset(range.startContainer,range.startOffset), to = this.offset(range.endContainer,range.endOffset);
+      const first = this.at(from), last = this.at(to);
+      if (first !== last) {
+        // Who chooses all they see of a line also means its hidden signs.
+        const start = this.starts[last], end = start+this.rows[last].line.length;
+        if (from < this.starts[first]+this.rows[first].line.length && this.hidden(first,this.starts[first],from)) from = this.starts[first];
+        if (to > start && this.hidden(last,to,end)) to = end;
+      }
+      this.place = [from,to];
+    }
+    /** Whether the player sees nothing of a part of a line. */
+    private hidden(row:number, from:number, to:number) {
+      const walk = document.createTreeWalker(this.rows[row].element,NodeFilter.SHOW_TEXT);
+      let at = this.starts[row];
+      for (let node; at < to && (node = walk.nextNode());) {
+        const end = at+node.textContent!.length;
+        if (end > from && (node.parentElement!.checkVisibility?.() ?? true)) return false;
+        at = end;
+      }
+      return true;
     }
     /** Puts the cursor of the page at the place. */
     private select() {

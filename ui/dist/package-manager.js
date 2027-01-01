@@ -311,7 +311,9 @@ var PackageManager;
         file.value = "";
         if (!archive)
             return;
-        const limit = /\.(mpackage|zip)$/i.test(archive.name) ? 768 : 48;
+        // The browser version holds less. Its page.js says how much.
+        const most = Number(document.documentElement.dataset.packageMebibytes) || 2048;
+        const limit = /\.(mpackage|zip)$/i.test(archive.name) ? most : 48;
         if (archive.size > limit * 1024 * 1024) {
             resetReview();
             render();

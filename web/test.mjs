@@ -192,6 +192,7 @@ try {
     assert.equal(await page.locator("#login-games").isVisible(), false);
 
     // Opens beside the game, not over it.
+    assert.equal(await frame.locator("html").getAttribute("data-package-mebibytes"), "768", "its client is a 32-bit program");
     assert.deepEqual(await frame.locator("#about-dialog a").evaluate((link) => [link.getAttribute("href"), link.target]), ["licences.html", "_blank"]);
 
     // Installing reloads the console, and the game stays connected.

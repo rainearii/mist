@@ -608,7 +608,7 @@ pub fn load(
             Ok(loaded) => loaded,
         };
         images.insert(pin.name.clone(), package.lazy.as_ref().map_or(0, |i| i.size()));
-        if images.values().sum::<usize>() > 1024 * 1024 * 1024 {
+        if images.values().sum::<usize>() as u64 > mud_package::MAX_LOCAL_TOTAL {
             return Err("Profile image limit exceeded.".into());
         }
         let expanded = size(&package, len);
@@ -954,7 +954,7 @@ impl Manager {
                 let mut images = self.images.clone();
                 images.retain(|name, _| other(name));
                 images.insert(review.pin.name.clone(), review.images);
-                if images.values().sum::<usize>() > 1024 * 1024 * 1024 {
+                if images.values().sum::<usize>() as u64 > mud_package::MAX_LOCAL_TOTAL {
                     return Err("Profile image limit exceeded.".into());
                 }
                 match review.source {

@@ -133,6 +133,14 @@ def smoke(binary, home):
                     time.sleep(1)
                     keyboard("key", "Return")
                     receive(alice, b"aliceDraft")
+                    for keys, peer, text in (("ctrl+Tab", bob, "tabOn"), ("ctrl+shift+Tab", alice, "tabBack"),
+                                             ("ctrl+shift+Tab", bob, "tabAround"), ("ctrl+Tab", alice, "tabHome")):
+                        keyboard("key", keys)
+                        time.sleep(1)
+                        keyboard("type", "--delay", "55", text)
+                        keyboard("key", "Return")
+                        picture(text)
+                        receive(peer, text.encode())
                     assert not select.select([server], [], [], .2)[0], "Unexpected reconnect"
                     # The other game ends by itself. The one on screen keeps the keyboard.
                     os.kill(client(app, "Bob"), signal.SIGTERM)

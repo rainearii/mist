@@ -47,7 +47,7 @@ namespace MapPins {
     ctx.restore();
   }
 
-  export function paint(ctx:CanvasRenderingContext2D,overlay:Overlay|null|undefined,lens:Lens) {
+  export function paint(ctx:CanvasRenderingContext2D,overlay:Overlay|null|undefined,lens:Lens,light=false) {
     if(!overlay) return;
     ctx.save();
     ctx.setLineDash([]);
@@ -66,7 +66,7 @@ namespace MapPins {
         ctx.lineTo(b[0],b[1]);
         [x,y]=b;
       }
-      ctx.strokeStyle=color;
+      ctx.strokeStyle=ColorVision.mapLine(color,light);
       ctx.lineWidth=width;
       ctx.stroke();
     }

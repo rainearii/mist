@@ -30,7 +30,8 @@ try {
   const paste = async value => { await page.evaluate(value => navigator.clipboard.writeText(value),value); await key("Control+v"); };
   await key("Alt+n");
   await page.waitForSelector("#notepad-note:focus:not([aria-readonly=true])");
-  assert.equal(await page.locator("#notepad-acts button:visible").allInnerTexts().then(all => all.join()),"Formatting,Find","one view, so no buttons for it");
+  assert.deepEqual(await page.locator("#notepad-acts button:visible").evaluateAll(all => all.map(b => [b.ariaLabel,b.title,b.innerText])),
+    [["Formatting","How to format a note","Aa"],["Find","Find",""]],"icons with names, and one view, so no buttons for it");
 
   // Written from the keyboard, letter by letter.
   await type("Ask **Mara** now");

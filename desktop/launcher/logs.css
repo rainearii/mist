@@ -1,5 +1,5 @@
 #logs-open {margin-bottom:8px}
-#logs-dialog {width:min(880px,96vw);max-width:96vw;height:min(840px,94vh);max-height:94vh;background:#101a22;color:inherit;border:1px solid var(--line);border-radius:12px;padding:16px}
+#logs-dialog {width:min(880px,96vw);max-width:96vw;height:min(840px,94vh);max-height:94vh;background:#303135;color:inherit;border:1px solid var(--line);border-radius:12px;padding:16px}
 #logs-dialog[open] {display:flex;flex-direction:column;gap:10px}
 #logs-dialog::backdrop {background:#030a10bf}
 #logs-dialog h2 {flex:1}
@@ -8,8 +8,8 @@
 #logs-dialog button:disabled {opacity:.45;cursor:default}
 #logs-dialog .row {gap:8px}
 #logs-count {white-space:nowrap}
-#logs-preview {flex:1;min-height:80px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;margin:0;padding:12px;background:#080f15;border-radius:6px;font:14px/1.5 monospace}
+#logs-preview {flex:1;min-height:80px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;margin:0;padding:12px;background:#1b1c1f;border-radius:6px;font:14px/1.5 monospace}
 #logs-preview mark {color:#101a22;background:var(--sea)}
-:root[data-theme="light"] #logs-dialog {background:#f8fafc}
+:root[data-theme="light"] #logs-dialog {background:#e7edf2}
 :root[data-theme="light"] #logs-preview {background:white}
 :root[data-theme="light"] #logs-preview mark {color:white}

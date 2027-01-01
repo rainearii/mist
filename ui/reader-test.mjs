@@ -7,7 +7,8 @@ import ts from "typescript";
 const source = readFileSync(new URL("reader.ts", import.meta.url), "utf8");
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
 try {
-  const page = await browser.newPage({viewport:{width:360,height:640}});
+  const page = await browser.newPage({viewport:{width:800,height:640}});
+  page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", error => errors.push(error));
   await page.setContent('<button id="review-output">Review output</button><input id="line">');
@@ -184,7 +185,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.escapedKeys), []);
   assert.equal(await page.locator("#line").inputValue(), "");
 
-  const bookmark = page.getByRole("button", {name:"Bookmark", exact:true});
+  const bookmark = page.getByRole("button", {name:/^(Add|Remove) bookmark$/});
   const copy = page.getByRole("button", {name:"Copy bookmarks", exact:true, includeHidden:true});
   await page.evaluate(() => {
     window.copied = [];
@@ -208,7 +209,7 @@ try {
     "Line 3. <b>"+"🐉".repeat(57)+"…"
   ]);
   assert.equal(await list.locator("b").count(),0);
-  assert.ok(await list.evaluate(el=>el.clientWidth<=el.parentElement.clientWidth));
+  assert.ok(await list.evaluate(el=>el.offsetWidth<=el.closest("section").clientWidth));
   assert.deepEqual(await page.evaluate(() => window.copied), []);
   await copy.click();
   assert.match(await status.textContent(), /^Copied 3 lines/);
@@ -228,6 +229,8 @@ try {
   await page.evaluate(() => window.blockCopy = false);
   await page.getByRole("button",{name:"Clear bookmarks"}).click();
   assert.ok(await copy.isDisabled());
+  assert.ok(await copy.isHidden());
+  assert.ok(await bookmark.evaluate(el=>el===document.activeElement));
   assert.equal(await choices.count(),1);
   await press("Escape");
   await closed();
@@ -236,7 +239,7 @@ try {
   await update(entries, 3);
   await open();
   await press("Control+b");
-  assert.equal(await bookmark.getAttribute("aria-pressed"),"true");
+  assert.equal(await bookmark.getAttribute("aria-label"),"Remove bookmark");
   await press("ArrowUp");
   await press("ArrowUp");
   await bookmark.click();
@@ -254,7 +257,7 @@ try {
   await page.getByRole("button", {name:"Previous bookmark"}).click();
   assert.match(await status.textContent(), /Bookmarked. Line 1/);
   await update([["reused"],["two"],["three"],["four"]],4);
-  assert.equal(await bookmark.getAttribute("aria-pressed"),"false");
+  assert.equal(await bookmark.getAttribute("aria-label"),"Add bookmark");
   await press("F2");
   assert.match(await status.textContent(), /^No bookmarks/);
   await bookmark.click();
@@ -328,6 +331,54 @@ try {
     await input.press(combo);
     await closed();
   }
+  // For the eye: the line without its number, where it is, and what just happened.
+  const line = page.locator("#review-line"), place = page.locator(".review-head span"), note = page.locator("#review-note");
+  await update(rows, 104);
+  await open();
+  assert.equal(await line.textContent(),"last");
+  assert.equal(await place.textContent(),"Line 104 of 104");
+  await press("Control+b");
+  assert.equal(await place.textContent(),"Line 104 of 104 · bookmarked");
+  await press("Control+b");
+  assert.equal(await note.textContent(),"Bookmark removed.");
+  await press("Home");
+  assert.equal(await line.textContent(),"red door");
+  assert.equal(await note.textContent(),"");
+  assert.equal(await page.getByRole("button",{name:"Next paragraph"}).innerText(),"NextCtrl+↓");
+  assert.ok(await page.locator("#review-more").isHidden());
+  await press("Escape");
+  await closed();
+  assert.equal(await line.textContent(),"");
+
+  // A small window has one row of buttons. The others are behind More, their keys work.
+  const more = page.locator("#review-more"), panel = page.locator("#console-review");
+  for (const [width, height] of [[360,640],[320,568],[800,360]]) {
+    await page.setViewportSize({width,height});
+    await update(rows, 104);
+    await open();
+    assert.ok(await find.isHidden());
+    const box = await panel.boundingBox();
+    assert.ok(box.height <= 140 && box.x >= 0 && box.x + box.width <= width, JSON.stringify([width,height,box]));
+    for (const [combo, field] of [["Control+f",query],["Control+g",number]]) {
+      await press(combo);
+      assert.ok(await field.evaluate(el=>el===document.activeElement));
+      await press("Escape");
+      assert.ok(await panel.isVisible());
+      assert.ok(await more.evaluate(el=>el===document.activeElement));
+    }
+    await more.click();
+    assert.equal(await more.getAttribute("aria-expanded"),"true");
+    await page.getByRole("button",{name:"Previous paragraph"}).click();
+    await update([[long]], 104);
+    await bookmark.click();
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.getByRole("button",{name:"Clear bookmarks"}).click();
+    await more.click();
+    assert.ok(await find.isHidden());
+    await press("Escape");
+    await closed();
+  }
+
   // In screen reader mode the key opens the text field instead.
   await update([["review"]],1,key("f7"));
   await page.evaluate(() => window.reading = true);

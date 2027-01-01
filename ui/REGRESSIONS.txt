@@ -81,3 +81,44 @@ launcher-find-test.mjs: saved MUIndex lists not used; kept longer than an hour; 
 package-manager-test.mjs: Mudlet's list asked for when the manager opens; an untested package without its mark
 
 Android, mobile/android/test_device.py, 31-DEC-2026: a MUIndex list kept for ever; pages of single games kept too
+
+Output review, 31-DEC-2026.
+reader-test.mjs: focus lost to a button that is put away, or as the last bookmark goes, which closes the panel; bookmark
+    buttons shown without bookmarks; Add not changing to Remove; no key on the buttons; the last event not shown; the old line
+    kept after closing; all rows, or two rows of buttons, in a small window; a long bookmark widening the panel
+review-look-test.mjs: the line without the console's colors; old colors kept after the theme changes
+
+Escape twice, 31-DEC-2026. The browser closes a dialog on the second Escape in a row without asking the page.
+escape-twice-test.mjs: the client before the fix: the editor closed with its unsaved change gone
+
+Panels in both themes, 31-DEC-2026.
+panel-look-test.mjs: seen failing before each fix: the tour card, Highlights, the font block, shortcut keys, the find panel;
+    a panel that closed again before it was looked at
+launcher-panels-test.mjs: the messages under Web links and Troubleshooting pale on white; Transcripts in the game page's colors
+map-theme-test.mjs: marks for a dark ground kept in the side map or the atlas; a pale label left pale in either; a label
+    with a background of its own changed too; the side map or the atlas not painted anew after a theme change
+map-theme-test.mjs: a pale exit line left pale in the side map or the atlas; a pale path; a pale color of all exits;
+    lines made darker in the dark theme too
+launcher-panels-test.mjs: one Escape closing the dialog and the list of games
+package-manager-test.mjs: 2048 MiB allowed in the browser version
+notepad-live-test.mjs: the word instead of Aa; Find without a name
+Not tested: Android's Back button in a dialog with unsaved changes; terrain dialogs; package and map offers; the replay bar.
+sent-command-test.mjs: the light color not set; a color vision correction made from the black box; picked colors replaced too
+chat-panel-test.mjs: the frame in the old blue-green (#12212c)
+
+My games, Ctrl+Tab and larger packages, 31-DEC-2026.
+launcher-look-test.mjs: the badge over the player's own picture; an address with capitals without its badge; no badge until the
+    list is drawn again; no badge in the light theme
+desktop-tabs-test.mjs: Ctrl+Shift+Tab going forward (not seen with two tabs, so the test has three); no step from the last tab to the first
+package-manager-test.mjs: the limit of 768 MiB. MIST_LARGE_PACKAGE=full installs 1.8 GB.
+
+What was written in notes, 01-JAN-2027. Each seen failing in notepad-keep-test.mjs (PARTS=signs,... runs single parts).
+signs: where the words of ____ or ***** begin found by a search
+all: no Ctrl+A of its own; hidden signs at the edge of a selection left out
+compose: a word composed over several lines taking their hidden signs along
+load: an answer of the host over words written since
+texts, long: the plain field read for a tab that it does not show; an empty text in a field that is already empty
+long: a shortened note opened again with the editor's words from before
+close: no last save while another one is on its way
+crates/mud-client/src/notepad.rs: a closing page refused as another window; the copy of a damaged note shown as a note
+Not tested: the real keyboards of Android and Windows, only the browser's own composing.

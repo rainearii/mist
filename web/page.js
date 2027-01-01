@@ -13,6 +13,8 @@ else {
         configurable: true,
         value: { token: "0".repeat(64), packages: history.state?.packages === true },
     });
+    // The most a package may have here: MAX_LOCAL_ARCHIVE of mud-package on 32 bits.
+    document.documentElement.dataset.packageMebibytes = "768";
     history.replaceState(null, "", location.pathname);
     const network = window.fetch.bind(window);
     window.fetch = async (input, init) => {

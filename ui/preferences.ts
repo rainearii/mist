@@ -298,7 +298,7 @@ namespace Preferences {
   const colors = [...consoleColors,...chatColors,...commandColors,...editorColors] as const;
   const defaults = {foreground:"#dce7e9",background:"#000000",chatForeground:"#dce7e9",chatBackground:"#000000",inputForeground:"#dce7e9",inputBackground:"#000000",
     inputCaret:"#dce7e9",inputSelection:"#2454a6",inputSelected:"#ffffff",
-    luaText:"#e1ebed",luaBackground:"#191919",luaGutter:"#96a6b8",luaKeyword:"#ce9aff",
+    luaText:"#e1ebed",luaBackground:"#1a1c20",luaGutter:"#96a6b8",luaKeyword:"#ce9aff",
     luaString:"#f3c585",luaNumber:"#9ddcff",luaCall:"#6de0d6",luaComment:"#92bc84"};
   const lightDefaults = {...defaults,...lightEditor,foreground:"#192934",background:"#ffffff",
     chatForeground:"#192934",chatBackground:"#ffffff",
@@ -739,7 +739,9 @@ namespace Preferences {
     const stamp = theme+JSON.stringify(settings);
     if (stamp === applied) return;
     applied = stamp;
+    const turned = document.documentElement.dataset.theme!==theme;
     document.documentElement.dataset.theme=theme;
+    if (turned) queueMicrotask(() => { drawMap(); Atlas.repaint(); });
     MenuLanguage.apply(settings.menuLanguage);
     renderProgress();
     inherited.textContent = MenuLanguage.text("Launcher default")+" ("+

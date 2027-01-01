@@ -1,7 +1,9 @@
-/* Client chrome only. Game runs, package widgets, artwork and map canvases
-   keep their own colors. Console defaults come from the profile renderer. */
+/* Client chrome only. Game runs, package widgets, artwork, 3D scenes and a map
+   with a background of its own keep their colors. Console defaults come from the profile renderer. */
 :root[data-theme=light] {
   color-scheme:light;
+  --map-ground:#fff;
+  --map-dot:#c3d0d8;
   --ink:#192934;
   --muted:#4c6170;
   --line:#b5c5ce;
@@ -66,7 +68,8 @@
 :root[data-theme=light] #display #pref-nav button[aria-pressed=true] {
   background:var(--selected);color:var(--accent);border-left-color:var(--accent);
 }
-:root[data-theme=light] #display :is(fieldset>p,#mcp-controls p,#pref-profile,small,.protocol-head,#font-count,#settings-connection span) {color:var(--muted)}
+:root[data-theme=light] #display :is(fieldset>p,#mcp-controls p,#pref-profile,small,.protocol-head,#settings-connection span,#font-library #font-count) {color:var(--muted)}
+:root[data-theme=light] #display :is(#font-actions a,#font-progress,#pref-keys dd) {color:var(--accent)}
 :root[data-theme=light] #display :is(input:not([type=checkbox],[type=color]),select,#settings-mcp code),
 :root[data-theme=light] :is(#palette-query,#palette-key,#error-list,#pm-search,#pm-results,#pm-info,#link-menu,.pm-choice select,#mk-rules,#mk-contents pre,#mk-about :is(input:not([type=file]),textarea)) {
   background:#fff;color:var(--ink);border-color:var(--line);
@@ -95,4 +98,15 @@
 :root[data-theme=light] #menubar #transport.plain {background:#ffedd3;color:#763504;border-color:#a75812}
 :root[data-theme=light] #console :is(#link-menu,#link-menu button,#latest) {background:var(--panel);color:var(--ink)}
 :root[data-theme=light] :is(#widgets,#panels) {--bar:#e5edf2;--bar-ink:var(--ink);--bar-line:var(--line);--bar-field:#fff;--bar-on:#fff}
-:root[data-theme=light] #panels .userwindow > .commandline {color:#dce7e9}
+#panels .userwindow > .commandline {color:#dce7e9}
+:root[data-theme=light] #hl-preview {background:var(--bg);border:1px solid var(--line)}
+:root[data-theme=light] :is(#hl-delete,#remove-apply,#room-removal summary) {color:#a12a23}
+:root[data-theme=light] #game-security {color:var(--gold)}
+:root[data-theme=light] #find-dock #find-panel {background:var(--panel);border-color:var(--line)}
+:root[data-theme=light] #find-dock #find-panel button {color:var(--ink)}
+:root[data-theme=light] #find-dock #find-panel button[aria-pressed=true] {background:var(--selected);color:var(--accent);border-color:var(--accent)}
+:root[data-theme=light] #find-count {color:var(--ink)}
+:root[data-theme=light] #panel-placement button[type=submit] {background:var(--accent);color:white}
+:root[data-theme=light] #tour {box-shadow:0 8px 30px #0003}
+:root[data-theme=light] :is(#highlights,#record-dialog,#room-inspector,#backups,#atlas-dialog,#atlas-dialog input,#atlas-dialog select,#atlas-list) {border-color:var(--line)}
+:root[data-theme=light] #notepad {--bar:#e5edf2;--edge:var(--line);--key:#e5edf2;--on:var(--selected);--held:var(--hover);--mark:#ffe08a;--now:#ffb93c;--warn:#fff1d6;box-shadow:0 8px 30px #0003}

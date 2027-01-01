@@ -14,7 +14,8 @@ import { readability } from "./readability.mjs";
 const binary = process.env.MUD_CLIENT ?? path.join(import.meta.dirname,"../target/debug/mist-client");
 const home = fs.mkdtempSync(path.join(os.tmpdir(),"mist-pm-"));
 // Opt in to a Tideglass-sized local archive without distributing any artwork.
-const large = ["1","compact"].includes(process.env.MIST_LARGE_PACKAGE);
+// "1" is 640 MB, "full" 1.8 GB, near the limit.
+const large = ["1","compact","full"].includes(process.env.MIST_LARGE_PACKAGE);
 const archive = path.join(home,"Harbour.mpackage");
 if (large) execFileSync("python3",["-c",String.raw`
 import sys,zipfile
@@ -30,7 +31,7 @@ tempExactMatchTrigger("Check package",function() send("package-working",false) e
         z.writestr("art/%d.png"%i, str(i).encode().ljust(int(sys.argv[2]),b"x"))
     for i in range(109):
         z.writestr("scripts/%d.lua"%i,b"-- sample")
-`,archive,process.env.MIST_LARGE_PACKAGE==="compact"?"9700":"121300"]);
+`,archive,{compact:"9700",full:"345000"}[process.env.MIST_LARGE_PACKAGE] ?? "121300"]);
 // Mudlet's list as another game saved it today, so that this test asks nobody.
 const today = Math.floor(Date.now()/1000);
 fs.writeFileSync(path.join(home,"explore-packages.json"),JSON.stringify({next:today+80000,etag:"",packages:[
@@ -168,14 +169,20 @@ try {
         await file.setInputFiles(unused);
         await page.check("#pm-trust");
         // Report the oversized selection without allocating a large browser buffer.
-        await file.evaluate(input=>{
+        const choose=mebibytes=>file.evaluate((input,mebibytes)=>{
           const dt=new DataTransfer();
           dt.items.add(new File(["x"],"TooBig.mpackage"));
           input.files=dt.files;
-          Object.defineProperty(input.files[0],"size",{value:769*1024*1024});
+          Object.defineProperty(input.files[0],"size",{value:mebibytes*1024*1024});
           input.dispatchEvent(new Event("change"));
-        });
-        assert.match(await page.innerText("#pm-message"),/768 MiB/);
+        },mebibytes);
+        // The browser version says that it holds less.
+        await page.evaluate(()=>document.documentElement.dataset.packageMebibytes="768");
+        await choose(769);
+        assert.match(await page.innerText("#pm-message"),/at most 768 MiB/);
+        await page.evaluate(()=>delete document.documentElement.dataset.packageMebibytes);
+        await choose(2049);
+        assert.match(await page.innerText("#pm-message"),/2048 MiB/);
         assert.ok(await page.isHidden("#pm-install"));
         assert.ok(!await page.isChecked("#pm-trust"));
       }

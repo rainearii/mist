@@ -121,7 +121,7 @@ General**. Replays open separately.
 
 #### Switch, move and close tabs
 
-Click a tab, or press Ctrl+Page Up and Ctrl+Page Down. Drag tabs to reorder them, or into
+Click a tab, or press Ctrl+Tab and Ctrl+Shift+Tab (also Ctrl+Page Down and Ctrl+Page Up). Drag tabs to reorder them, or into
 another window's tab strip.
 
 Right-click a tab or select its arrow for a menu with **Show beside**, **Detach to new
@@ -309,7 +309,7 @@ work. M\*st keeps a small PNG copy and does not change your file.
 
 As an **Icon**, the picture takes the place of the letter. As a **Background**, it fills
 the tile behind the name, and its edges are cut off where the shape differs. **Remove
-picture** brings the letter back, and **Auto** the usual colour.
+picture** brings back the letter, or the badge of a listed game, and **Auto** the usual colour.
 
 Both move along when you rename the game. Its other files stay in the old folder.
 
@@ -773,12 +773,12 @@ packages** before connecting. This option appears only on profiles with legacy p
 
 ### Package size limits
 
-Local ZIP and mpackage files can be up to 768 MiB. Above 48 MiB, M*st streams the upload
+Local ZIP and mpackage files can be up to 2 GiB (768 MiB in the browser version). Above 48 MiB, M*st streams the upload
 to temporary storage and reads PNG images from the installed archive when they are needed.
 Allow space for a temporary copy and a profile copy.
 
-Such files can have 12,000 entries, 1 GiB expanded and 64 MiB of non-PNG files. Each
-profile has a 1 GiB budget for these images. Catalogue downloads and command-line installs
+Such files can have 12,000 entries, 4 GiB expanded and 64 MiB of non-PNG files. Each
+profile has a 4 GiB budget for these images. In the browser version both are 1 GiB. Catalogue downloads and command-line installs
 keep their existing limits.
 
 ### From the command line

@@ -15,7 +15,7 @@ namespace Notepad {
     saved:string; value:string; seen:string;
     /** Loaded, so that `value` is worth saving. */
     ready:boolean;
-    status:[string,boolean?]; timer:number; since:number; saving?:Promise<void>; sent?:string;
+    status:[string,boolean?]; timer:number; since:number; saving?:Promise<void>; sent?:string; loading?:number;
     /** Unsaved words from before a reload of the page. */
     draft?:string; place:[number,number,number];
     /** A note too long to show formatted, and the edits of the others. */
@@ -32,6 +32,9 @@ namespace Notepad {
   const PAUSE = 3000, LONGEST = 30_000;
   let notes:Tab[] = [], texts:Tab[] = [], tab:Tab|undefined, deleted:string|null = null;
   let heard = "", first = true;
+  /** Names this page and the order of its saves, for the host. */
+  const me = Math.random().toString(36).slice(2);
+  let order = 0;
 
   const all = () => [...notes,...texts];
   const dirty = (t:Tab) => t.ready && t.value !== t.saved;
@@ -61,12 +64,13 @@ namespace Notepad {
   // Notes are shown formatted. The texts of packages and very long notes are plain.
   const plain = (t:Tab) => !!t.text || !!t.long;
   const editor = new NoteEditor.Editor(note,() => edited());
-  /** The tab whose words the editor has. */
-  let shown:Tab|undefined;
+  /** The tabs whose words the editor and the plain field have. */
+  let shown:Tab|undefined, painted:Tab|undefined;
   // The words on the screen belong to the open tab.
   function grab() {
     if (tab?.ready) {
       if (plain(tab)) {
+        if (painted !== tab) return;
         // The browser may normalize line endings. That alone is not an edit.
         if (text.value !== tab.value) tab.value = text.value;
         tab.place = [text.selectionStart,text.selectionEnd,text.scrollTop];
@@ -78,10 +82,10 @@ namespace Notepad {
   }
   async function write(t:Tab) {
     while (dirty(t)) {
-      const value = t.value;
+      const value = t.sent = t.value;
       say(t,"Saving…");
       try {
-        t.seen = (await ask<{version:string}>({do:"save",id:t.key,seen:t.seen,text:value})).version;
+        t.seen = (await ask<{version:string}>({do:"save",id:t.key,seen:t.seen,by:[me,++order],text:value})).version;
         t.saved = value;
         say(t,"Saved");
       } catch (error) {
@@ -118,23 +122,25 @@ namespace Notepad {
   /** Reads a tab from the host, but never over words that are not saved. */
   async function load(t:Tab) {
     if (dirty(t) || t.saving) return;
-    t.ready = false;
+    const turn = t.loading = (t.loading ?? 0)+1, {value,saved,seen} = t;
     say(t,"Opening…");
     try {
-      if (t.text) {
-        const reply = await ask<{text:string}>({do:"readText",text:t.text.id});
-        t.saved = tidy(reply.text);
-      } else {
-        const reply = await ask<{text:string; version:string}>({do:"read",id:t.key});
-        t.saved = tidy(reply.text);
-        t.seen = reply.version;
-      }
+      const reply = await ask<{text:string; version?:string}>(t.text ? {do:"readText",text:t.text.id} : {do:"read",id:t.key});
+      // The player may go on writing in a tab that was open before. Then this answer is too old.
+      if (t === tab) grab();
+      if (t.loading !== turn || t.value !== value || t.saved !== saved || t.seen !== seen) return;
+      t.saved = tidy(reply.text);
+      t.seen = reply.version ?? "";
       t.value = t.draft ?? t.saved;
       t.draft = undefined;
+      const long = !NoteEditor.fits(t.value);
+      if (!t.ready || t.value !== value || t.long !== long) {
+        t.long = long;
+        t.past = {done:[],undone:[]};
+        if (shown === t) shown = undefined;
+        if (painted === t) painted = undefined;
+      }
       t.ready = true;
-      t.long = !NoteEditor.fits(t.value);
-      t.past = {done:[],undone:[]};
-      if (shown === t) shown = undefined;
       say(t,!t.text ? "Saved" : dirty(t) ? "Not saved" : by(t),false);
     } catch (error) {
       say(t,words(error,"Notes unavailable. Close the notepad and try again."));
@@ -229,11 +235,14 @@ namespace Notepad {
     if (t.ready && !t.long && !NoteEditor.fits(t.value)) t.long = true;
     const rich = !plain(t), typing = document.activeElement === (rich ? text : note);
     // The words come first: a change of the focus saves what is on the screen.
-    const fresh = rich ? shown !== t || editor.value !== t.value : text.value !== t.value;
+    const fresh = rich ? shown !== t || editor.value !== t.value : painted !== t || text.value !== t.value;
     if (fresh && rich) {
       shown = t;
       editor.set(t.value,[t.place[0],t.place[1]],t.past);
-    } else if (fresh) text.value = t.value;
+    } else if (fresh) {
+      painted = t;
+      text.value = t.value;
+    }
     paper.hidden = rich;
     note.hidden = !rich;
     lines.hidden = !t.text;
@@ -585,7 +594,8 @@ namespace Notepad {
   // Closing the window skips the pause before a save.
   addEventListener("pagehide",() => {
     grab();
-    for (const t of notes) if (dirty(t) && !t.saving) void ask({do:"save",id:t.key,seen:t.seen,text:t.value}).catch(() => {});
+    for (const t of notes) if (dirty(t) && !(t.saving && t.sent === t.value))
+      void ask({do:"save",id:t.key,seen:t.seen,by:[me,++order],text:t.value}).catch(() => {});
     try {
       const kept = texts.filter(dirty).map(t => ({title:t.name,from:t.text!.from,value:t.value}));
       if (kept.length) sessionStorage.setItem(drafts,JSON.stringify(kept));

@@ -330,12 +330,17 @@ async function loadLook({name}) {
   showLook(name);
   if (old) URL.revokeObjectURL(old);
 }
+// The badges of listed games, by address. find-games.js loads them.
+const badges = new Map();
 function showLook(name) {
   const look = looks.get(name) ?? {colour:""}, tile = tiles.get(name);
   if (tile) {
+    // The player's own picture comes first, so wait until it is known whether there is one.
+    const badge = looks.has(name) ? badges.get(saved.find(game => game.name === name)?.host.toLowerCase()) : null;
+    const picture = look.picture ?? badge;
     tile.dataset.colour = look.colour;
-    tile.dataset.picture = look.picture ? look.layout : "";
-    tile.style.setProperty("--picture", look.picture ? 'url("' + look.picture + '")' : "none");
+    tile.dataset.picture = look.picture ? look.layout : badge ? "badge" : "";
+    tile.style.setProperty("--picture", picture ? 'url("' + picture + '")' : "none");
   }
   if (name === current?.name) showCurrentLook();
 }
@@ -1533,7 +1538,7 @@ function showProfiles(open) {
 profilesToggle.onclick = () => showProfiles(profilesToggle.getAttribute("aria-expanded") !== "true");
 matchMedia("(max-width:740px)").addEventListener("change", () => showProfiles(false));
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && byId("editor").inert && !document.querySelector("dialog[open]")) {
+  if (event.key === "Escape" && !event.defaultPrevented && byId("editor").inert && !document.querySelector("dialog[open]")) {
     showProfiles(false);
     profilesToggle.focus();
   }

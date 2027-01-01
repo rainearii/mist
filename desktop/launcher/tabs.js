@@ -137,6 +137,13 @@ document.onkeydown = event => {
     }
     return;
   }
+  if (finder.hidden && event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "Tab" || event.code === "Tab")) {
+    event.preventDefault();
+    const index = state.tabs.findIndex(tab => tab.id === state.active), count = state.tabs.length;
+    if (index >= 0 && count > 1 && !event.repeat)
+      invoke("select", state.tabs[(index + (event.shiftKey ? count - 1 : 1)) % count].id);
+    return;
+  }
   if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "f") {
     event.preventDefault();
     if (finder.hidden) showFinder(event.shiftKey);

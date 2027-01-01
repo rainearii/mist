@@ -57,7 +57,7 @@ try {
     { stdio: ["ignore", "ignore", "pipe"] });
   child.stderr.on("data", bytes => diagnostics += bytes.toString());
   await until(() => socket && /Console: .*#[0-9a-f]{64}/.test(diagnostics), "the client");
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1180, height: 760 } });
+  const page = await browser.newPage({ colorScheme: "dark", deviceScaleFactor: 2, viewport: { width: 1180, height: 760 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error));
   page.setDefaultTimeout(5000);

@@ -63,6 +63,16 @@ try {
   assert.equal(await recent.getAttribute("aria-label"),"Return to <b>Beta</b>");
   await page.keyboard.press("Control+Shift+Space");
   await check("select","b");
+  // Ctrl+Tab goes on from the last tab to the first, and with Shift back. Two tabs would not show the direction.
+  const count = number => page.waitForFunction(number => document.querySelectorAll(".tab").length === number,number);
+  await page.evaluate(() => { model.tabs.push({id:"c",name:"Third",connected:true}); });
+  await count(3);
+  for (const [keys,id] of [["Control+Tab","c"],["Control+Tab","a"],["Control+Shift+Tab","c"],["Control+Shift+Tab","b"]]) {
+    await page.keyboard.press(keys);
+    await check("select",id);
+  }
+  await page.evaluate(() => { model.tabs.pop(); });
+  await count(2);
   await beta.focus();
   for (const [key, button] of [
     ["Home", alpha], ["ArrowLeft", beta], ["ArrowRight", alpha],

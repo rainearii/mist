@@ -369,6 +369,7 @@
     image.src = URL.createObjectURL(new Blob([data], {type:"image/png"}));
     await image.decode();
     game.picture = image.src;
+    badges.set(game.host.toLowerCase(), game.picture);
   }
   async function load() {
     games = await invoke("listed_games") ?? [];
@@ -376,6 +377,7 @@
     games.sort((a, b) => a.name.localeCompare(b.name));
     // A game whose badge does not load is listed like one without a badge.
     await Promise.allSettled(games.filter(game => game.badge).map(picture));
+    for (const name of tiles.keys()) showLook(name);
     list();
     gameTabs[1].hidden = false;
   }

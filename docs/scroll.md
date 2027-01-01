@@ -107,6 +107,9 @@ Off by default. Profile key bindings take priority, and password prompts disable
 shortcut. [Screen reader mode](screen-reader.md) sets it to F7, and the key then opens the last 1,000
 lines as a text field instead.
 
+Each button shows its key, and the line has the colors it has in the console. A small window
+shows only the buttons for lines. **More** shows the others, and their keys always work.
+
 Use Up and Down to read lines, and Home and End for the first and latest loaded lines. For
 a certain line, choose **Go to line** or press **Ctrl+G**, enter a number in the displayed
 range and press Enter. Escape cancels. The range follows the loaded page as output
@@ -115,13 +118,13 @@ your command draft.
 
 ### Bookmarks
 
-Press **Ctrl+B** with a review button focused or click **Bookmark** to mark or unmark the
-current line. **F2** goes to the next bookmark and **Shift+F2** to the previous one. Both
+Press **Ctrl+B** with a review button focused or click **Add** or **Remove** in the
+**Bookmarks** row to mark or unmark the current line. **F2** goes to the next bookmark and **Shift+F2** to the previous one. Both
 wrap around. The reader announces marked lines and when it wraps.
 
 **Jump to bookmark** lists the marked lines in reading order, each with its line number
 and a short text preview. Selecting one reads the full line and moves focus to
-**Bookmark**, so you can unmark it or continue with the arrow keys. **Clear bookmarks**
+**Remove**, so you can unmark it or continue with the arrow keys. **Clear**
 removes all.
 
 **Copy bookmarks** puts the full marked lines on the system clipboard in reading order.

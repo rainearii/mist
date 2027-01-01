@@ -64,13 +64,13 @@ namespace ExitLines {
       [x - dx * size + dy * wide, y - dy * size - dx * wide]]};
   }
 
-  export function paint(ctx: CanvasRenderingContext2D, lines: Line[], here: {x:number; y:number}, step: number, diameter = step * 0.5, round = false) {
+  export function paint(ctx: CanvasRenderingContext2D, lines: Line[], here: {x:number; y:number}, step: number, diameter = step * 0.5, round = false, light = false) {
     if (!lines.length || step <= 0) return;
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     for (const line of lines) {
-      ctx.strokeStyle = ctx.fillStyle = line.color;
+      ctx.strokeStyle = ctx.fillStyle = ColorVision.mapLine(line.color, light);
       ctx.globalAlpha = line.alpha / 255;
       ctx.setLineDash(patterns[line.style]);
       ctx.beginPath();

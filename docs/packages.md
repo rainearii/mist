@@ -4,7 +4,9 @@ Once connected, open [Package Manager](../desktop/README.md#manage-startup-packa
 **Toolbox** or press **Alt+O**.
 
 - **Explore** has 242 pinned packages.
-- **Install from file** reviews a local archive or XML export.
+- **Install from file** reviews a local archive or XML export. A `.zip` or `.mpackage` can be up to 2 GiB,
+  and up to 4 GiB unpacked, with 12,000 files of 16 MiB at most. Everything in it that is not a PNG
+  picture can take 64 MiB in all. The browser version takes files of up to 768 MiB, or 1 GiB unpacked.
 - **Installed** lists this profile’s packages, also disabled ones, marked Disabled.
   **Enable** reviews one and turns it on again.
 - **Updates** lists available changes.
@@ -33,7 +35,7 @@ In a source build use `target/debug/mist-client` instead of `mist --terminal`.
 
 Inspect a package without running its scripts or opening a connection. The report counts
 active scripts, aliases, triggers and timers, and identifies unsupported trigger and timer
-definitions. It reads local archives up to 768 MiB with the Package Manager’s indexed PNG
+definitions. It reads local archives up to 2 GiB with the Package Manager’s indexed PNG
 reader. Startup `--package` stops at 48 MiB. Install larger archives through **Toolbox →
 Package Manager**.
 

@@ -482,7 +482,7 @@ namespace Atlas {
 
   function paintPath(ctx:CanvasRenderingContext2D,r:RoomPoint,line:Stroke) {
     ctx.save();
-    ctx.strokeStyle=ctx.fillStyle=line.color;
+    ctx.strokeStyle=ctx.fillStyle=ColorVision.mapLine(line.color,ColorVision.lightGround());
     ctx.lineWidth=2;
     ctx.setLineDash([[],[7,4],[2,4],[7,3,2,3],[7,3,2,3,2,3]][line.style]);
     let last=pixel(r),angle=0;
@@ -614,7 +614,7 @@ namespace Atlas {
       if (x+width<0 || y+height<0 || x>canvas.clientWidth || y>canvas.clientHeight) return;
       ctx.fillStyle=f.bg+f.alpha.toString(16).padStart(2,"0");
       ctx.fillRect(x,y,width,height);
-      ctx.fillStyle=f.fg;
+      ctx.fillStyle=ColorVision.mapHides(f.fg,"rgba(0,0,0,"+f.alpha/255+")",ColorVision.lightGround()) ? ColorVision.mapMark("#dbebec",true) : f.fg;
       lines.forEach((line,i)=>ctx.fillText(line,x+3,y+font*(1+i*1.2)));
       if (preview) {ctx.strokeStyle="#68e2c6";ctx.strokeRect(x,y,width,height);}
     };
@@ -638,6 +638,7 @@ namespace Atlas {
   }
   // Scripts move markers without a new survey.
   let pinned="";
+  export function repaint() { if(dialog.open) draw(); }
   export function repin() {
     if(!dialog.open) return;
     const now=JSON.stringify([current?.overlay,current?.map?.marker]);
@@ -882,6 +883,7 @@ namespace Atlas {
     ctx.clearRect(0,0,width,height);
     ctx.scale(ratio,ratio);
     ctx.lineWidth=1;
+    const ink=(color:string)=>ColorVision.mapMark(color,ColorVision.lightGround());
     // Mudlet's limit. An outline would cover the colour of a room this small.
     const tiny=camera.step<4;
     const size=Math.max(2,Math.min(23,camera.step*.54));
@@ -928,12 +930,12 @@ namespace Atlas {
       }
       ctx.fillStyle=r.color;
       ctx.fillRect(x-size/2,y-size/2,size,size);
-      ctx.strokeStyle=ColorVision.mark(r.locked?"#ff9777":"#91b8c2");
+      ctx.strokeStyle=ink(r.locked?"#ff9777":"#91b8c2");
       if(r.locked && ColorVision.on()) ctx.setLineDash([3,2]); // Not by its color alone.
       ctx.strokeRect(x-size/2,y-size/2,size,size);
       ctx.setLineDash([]);
       if (camera.step>=46) {
-        ctx.fillStyle="#dbebec";
+        ctx.fillStyle=ink("#dbebec");
         ctx.fillText("#"+r.id,x,y+size/2+13,camera.step-3);
       }
     }
@@ -952,11 +954,11 @@ namespace Atlas {
     if(look && own && own.z===shownZ) {
       const {x,y}=pixel(own);
       MapPins.player(ctx,x,y,size,look);
-    } else mark(context?.from,3,ColorVision.mark("#fbd695"));
-    mark(selected?.id,7,ColorVision.mark("#68e2c6"));
+    } else mark(context?.from,3,ink("#fbd695"));
+    mark(selected?.id,7,ink("#68e2c6"));
     paintLabels(ctx,true);
     MapPins.paint(ctx,current?.overlay,MapPins.floor(viewed,shownZ,
-      centerX-camera.x*camera.step,centerY+camera.y*camera.step,camera.step));
+      centerX-camera.x*camera.step,centerY+camera.y*camera.step,camera.step),ColorVision.lightGround());
     // Not at load time: app.js, which owns these, runs after this script.
     roomTests.set(canvas,at=>roomUnder(at.offsetX,at.offsetY)?.id);
     repaintedMap(canvas);

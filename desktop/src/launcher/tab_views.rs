@@ -484,13 +484,16 @@ pub fn attach(app: &AppHandle, group: &str, id: &str, url: Url, data: Option<Pat
         .initialization_script(
             r#"
             window.addEventListener("keydown", event => {
+                // WebKitGTK has another name for Tab while Shift is down.
+                const name = event.code === "Tab" ? "Tab" : event.key;
                 if (!event.isTrusted || event.isComposing || event.repeat ||
                     !event.ctrlKey || event.altKey || event.metaKey ||
-                    (event.shiftKey ? event.key !== "F6" : !["PageUp","PageDown"].includes(event.key)) ||
+                    !(event.shiftKey ? ["F6","Tab"] : ["PageUp","PageDown","Tab"]).includes(name) ||
                     document.querySelector("dialog[open],input[type=password]:focus")) return;
                 event.stopImmediatePropagation();
                 event.preventDefault();
-                window.open("about:blank#mist-" + event.key, "_blank");
+                const key = name !== "Tab" ? name : event.shiftKey ? "PageUp" : "PageDown";
+                window.open("about:blank#mist-" + key, "_blank");
             }, true);
         "#,
         )

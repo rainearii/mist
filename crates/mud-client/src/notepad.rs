@@ -28,6 +28,8 @@ struct Note {
     /// None while the file cannot be used.
     file: Option<Storage>,
     text: String,
+    /// Which page saved it last, and the number of that save.
+    by: Option<(String, u64)>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -71,7 +73,12 @@ fn allowed(id: &str) -> bool {
             .strip_prefix("notes/")
             .and_then(|file| file.strip_suffix(".md"))
             .is_some_and(|name| {
-                !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', ':']) && clean(name).is_some()
+                // A copy of a note that could not be read stays aside.
+                !name.contains(".damaged-")
+                    && !name.is_empty()
+                    && !name.starts_with('.')
+                    && !name.contains(['/', '\\', ':'])
+                    && clean(name).is_some()
             })
 }
 
@@ -134,6 +141,7 @@ pub fn register(session: &Session, home: &Path) -> crate::Result<()> {
                 label,
                 file,
                 text: text.unwrap_or_default(),
+                by: None,
             }
         })
         .collect();
@@ -206,6 +214,7 @@ impl Notes {
             label: Label { id: id.clone(), name },
             file: Some(file),
             text,
+            by: None,
         });
         if let Err(why) = self.keep() {
             if let Some(mut file) = self.notes.pop().and_then(|note| note.file) {
@@ -216,20 +225,23 @@ impl Notes {
         Ok(id)
     }
 
-    fn save(&mut self, id: &str, seen: &str, text: String) -> Result<Value, String> {
+    fn save(&mut self, id: &str, seen: &str, by: Option<(String, u64)>, text: String) -> Result<Value, String> {
         let at = self.at(id)?;
         if text.len() > LIMIT {
             return Err("Notes are limited to 1 MiB. Shorten them to save.".into());
         }
         let note = &mut self.notes[at];
         let file = note.file.as_mut().ok_or(UNAVAILABLE)?;
-        if seen != version(&note.text) {
+        // A page that closes sends its last words without waiting for the save before them.
+        let next = matches!((&note.by, &by), (Some(last), Some(now)) if last.0 == now.0 && last.1 < now.1);
+        if seen != version(&note.text) && !next {
             return Err("Notes changed in another window. Copy your text, then reopen the notepad.".into());
         }
         if text != note.text {
             file.save(text.as_bytes()).map_err(|_| NOT_SAVED)?;
             note.text = text;
         }
+        note.by = by;
         Ok(json!({"version": version(&note.text)}))
     }
 
@@ -295,6 +307,8 @@ pub enum Request {
     Save {
         id: String,
         seen: String,
+        /// The page that saves, and a number that grows with each of its saves.
+        by: Option<(String, u64)>,
         text: String,
     },
     New {
@@ -349,7 +363,7 @@ impl Request {
                 }
                 return Ok(json!({"version": version(&note.text), "text": note.text}));
             }
-            Self::Save { id, seen, text } => return notes.save(&id, &seen, text),
+            Self::Save { id, seen, by, text } => return notes.save(&id, &seen, by, text),
             Self::New { name, text } => opened = Some(notes.add(&name, text)?),
             Self::Rename { id, name } => {
                 let name = clean(&name).ok_or("A name has 1 to 60 characters.")?;
@@ -450,6 +464,30 @@ mod tests {
         open(home.path());
         let copy = format!("notes.damaged-{}.txt", crate::backups::today());
         assert_eq!(fs::read(home.path().join(copy)).unwrap(), [0xff]);
+        // The copy of a note in the folder is no note of its own.
+        fs::create_dir_all(home.path().join(FOLDER)).unwrap();
+        fs::write(home.path().join("notes/Old.md"), [0xff]).unwrap();
+        for _ in 0..3 {
+            assert!(!names(&open(home.path())).iter().any(|name| name.contains("damaged")));
+        }
+        let copies = fs::read_dir(home.path().join(FOLDER)).unwrap().flatten();
+        let names = copies.filter_map(|file| file.file_name().into_string().ok());
+        let copies: Vec<_> = names.filter(|name| name.contains("damaged")).collect();
+        assert_eq!(copies, [format!("Old.damaged-{}.md", crate::backups::today())]);
+    }
+
+    #[test]
+    fn a_page_that_closes_saves_over_its_own_save_only() {
+        let home = tempfile::tempdir().unwrap();
+        let s = open(home.path());
+        let seen = ask(&s, json!({"do":"read","id":FIRST})).unwrap()["version"].clone();
+        let save = |by: Value, text: &str| ask(&s, json!({"do":"save","id":FIRST,"seen":seen,"by":by,"text":text}));
+        save(json!(["a", 1]), "one").unwrap();
+        save(json!(["a", 3]), "one two").unwrap();
+        assert!(save(json!(["a", 2]), "late").is_err(), "an older save that comes late");
+        assert!(save(json!(["b", 9]), "other").is_err(), "another window");
+        assert!(save(Value::Null, "other").is_err());
+        assert_eq!(read(&s, FIRST), "one two");
     }
 
     #[test]

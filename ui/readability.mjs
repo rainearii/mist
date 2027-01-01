@@ -2,8 +2,10 @@
 // With `all`, also of every other element with text of its own. Pass it to locator.evaluate().
 export function readability(root,all=false) {
   const parse = text=>{
+    // A mixed color is written as color(srgb 0.7 0.8 0.8).
+    const scale = text.startsWith("color(") ? 255 : 1;
     const [r,g,b,a=1] = text.match(/[\d.]+/g).map(Number);
-    return [r,g,b,a];
+    return [r*scale,g*scale,b*scale,a];
   };
   const over = (top,under)=>under.map((v,i)=>i===3 ? 1 : top[i]*top[3]+v*(1-top[3]));
   const luminance = ([r,g,b])=>[r,g,b].reduce((sum,v,i)=>{
@@ -23,4 +25,16 @@ export function readability(root,all=false) {
       const ratio = (Math.max(text,base)+.05)/(Math.min(text,base)+.05);
       return [button.id || button.innerText.trim(),Math.round(ratio*100)/100];
     });
+}
+// The larger areas that are dark in the light theme or light in the dark one. Filled buttons and
+// color samples have colors of their own, as has what matches `own`. Pass it to locator.evaluate().
+export function offTheme(root,{theme,own}) {
+  const found = [root,...root.querySelectorAll("*")].filter(node=>{
+    if (!node.checkVisibility() || node.closest("button,input[type=color]"+(own ? ","+own : ""))) return false;
+    const color = getComputedStyle(node).backgroundColor;
+    const [r,g,b,a=1] = color.match(/[\d.]+/g).map(Number);
+    const box = node.getBoundingClientRect(), light = (r*.3+g*.59+b*.11)/(color.startsWith("color(") ? 1 : 255);
+    return a>.5 && box.width*box.height>1500 && (theme==="light" ? light<.5 : light>.5);
+  }).map(node=>(node.id ? "#"+node.id : node.tagName.toLowerCase()+"."+node.className)+" "+getComputedStyle(node).backgroundColor);
+  return [...new Set(found)].slice(0,8);
 }

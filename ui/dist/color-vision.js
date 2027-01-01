@@ -119,6 +119,10 @@ var ColorVision;
         return plain(color) ? hex(move(parse(color), kind, strength)) : color;
     }
     ColorVision.shift = shift;
+    /** A sent command in the colors it has until the player or a script picks others (print_command in console.rs). */
+    ColorVision.isSent = (run) => run.fg === "#717100" && run.bg === "#000000" && !run.defaultFg && !run.defaultBg;
+    /** On a light console it has no black box, and this color. */
+    ColorVision.lightSent = "#6b5b00";
     /** The text color without a correction, as consoleColor picks it. */
     function normal(run, view) {
         const at = Preferences.ansi.indexOf(run.fg);
@@ -128,6 +132,8 @@ var ColorVision;
     ColorVision.normal = normal;
     /** What to draw for a piece of text. Nothing for a color that stays as it is. */
     function text(run, view, kind, strength) {
+        if (view.light && ColorVision.isSent(run))
+            run = { fg: ColorVision.lightSent, bg: view.bg, defaultBg: true };
         const at = Preferences.ansi.indexOf(run.fg), under = Preferences.ansi.indexOf(run.bg);
         const own = run.defaultBg || view.ansi[under] ? undefined : shift(run.bg, kind, strength);
         const before = run.defaultBg ? view.bg : view.ansi[under] || run.bg, bg = own ?? before;
@@ -193,6 +199,45 @@ var ColorVision;
         return shifted;
     }
     ColorVision.mark = mark;
+    // The marks of a map were chosen for a dark ground. These replace them on a light one.
+    const onLight = {
+        "#fbd695": "#a86400", "#ffd182": "#a86400", "#7cdeca": "#007a6c", "#75dfce": "#007a6c", "#68e2c6": "#007a6c",
+        "#77b6bd": "#47727a", "#91b8c2": "#47727a", "#ff8585": "#b8322a", "#ff9777": "#b8322a", "#7be3aa": "#187a43",
+        "#ff91e0": "#a8218a", "#dbebec": "#192934",
+    };
+    /** Whether a map without a background of its own has a light ground. */
+    ColorVision.lightGround = () => document.documentElement.dataset.theme === "light";
+    function mapMark(color, light) {
+        return mark(light ? onLight[color] ?? color : color);
+    }
+    ColorVision.mapMark = mapMark;
+    // Red, green, blue up to 255 and opacity up to 1.
+    function channels(color) {
+        const parts = color.startsWith("#") ? color.slice(1).match(/../g).map((v, i) => parseInt(v, 16) / (i === 3 ? 255 : 1))
+            : (color.match(/[\d.]+/g) ?? []).map(Number);
+        return parts.length > 3 ? parts : [...parts, 1];
+    }
+    /** Whether a light ground would hide this map label. One with a background of its own stays as it is. */
+    function mapHides(color, background, light) {
+        if (!light || channels(background)[3] >= .5)
+            return false;
+        return luminance(channels(color)) > PALEST;
+    }
+    ColorVision.mapHides = mapHides;
+    // 3 to 1 against white.
+    const PALEST = .3;
+    const luminance = ([r, g, b]) => [r, g, b].reduce((sum, v, i) => sum + (v / 255) ** 2.2 * [.2126, .7152, .0722][i], 0);
+    /** A line of the map or a script: in a darker shade when a light ground would hide it. */
+    function mapLine(color, light) {
+        if (!light)
+            return color;
+        const [r, g, b, a] = channels(color), found = luminance([r, g, b]);
+        if (!(found > PALEST))
+            return color;
+        const darker = [r, g, b].map(v => Math.floor(v * (PALEST / found) ** (1 / 2.2)));
+        return a < 1 ? `rgba(${darker.join()},${a})` : "#" + darker.map(v => v.toString(16).padStart(2, "0")).join("");
+    }
+    ColorVision.mapLine = mapLine;
     /** Give a node with the game's colors the ones to show. The stylesheet uses them only while a correction is on. */
     function paint(node, view, run) {
         if (!kind)

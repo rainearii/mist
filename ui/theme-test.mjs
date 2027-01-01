@@ -64,7 +64,7 @@ try {
       await page.emulateMedia({colorScheme:"dark"});
       await check("dark");
       assert.equal(await color("#log"),"rgb(0, 0, 0)");
-      assert.equal(await page.inputValue("[name=luaBackground]"),"#191919");
+      assert.equal(await page.inputValue("[name=luaBackground]"),"#1a1c20");
       await page.emulateMedia({colorScheme:"light"});
       await check("light");
       const changes = page.locator("#pref-changes");

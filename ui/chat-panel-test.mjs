@@ -99,7 +99,7 @@ try {
   await tab("").click();
   assert.equal((await rows()).length, 5);
 
-  // Every colour of the frame is a grey, and the text area is the console's.
+  // Every colour of the frame is a grey, at most a little cool, and the text area is the console's.
   const looks = () => chat.evaluate(node => {
     const css = (part, name) => getComputedStyle(part)[name];
     const bar = node.querySelector(".panel-bar"), output = node.querySelector(".miniconsole"), log = document.querySelector("#log");
@@ -112,7 +112,7 @@ try {
   const dark = await looks();
   for (const color of dark.frame) {
     const [r, g, b] = color.match(/[\d.]+/g).map(Number);
-    assert(Math.max(r, g, b) - Math.min(r, g, b) <= 6, "a grey frame: " + color);
+    assert(Math.max(r, g, b) - Math.min(r, g, b) <= 12, "a grey frame: " + color);
   }
   assert.equal(dark.text, dark.logText);
   assert.equal(dark.back, dark.logBack);

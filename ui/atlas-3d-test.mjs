@@ -272,6 +272,8 @@ try {
       if (pixels[i] === 17 && pixels[i + 1] === 249 && pixels[i + 2] === 123 && pixels[i + 3]) return true;
     return false;
   });
+  // On the light ground a path this pale is drawn darker, which map-theme-test.mjs checks.
+  await page.emulateMedia({ colorScheme: "dark" });
   socket.write("pins\r\n");
   for (const canvas of [sidebar, flat]) {
     await until(async () => Number.isFinite(await watchX(canvas)));
@@ -334,6 +336,7 @@ try {
   assert.equal(await pins.evaluate(el => getComputedStyle(el).pointerEvents), "none");
   assert.ok(await trail(pins), "missing 3D path");
   await onTrail(solid, await project({ min: [0, 0, 0], max: [2, 0, 0] }, [1, 0, 0]));
+  await page.emulateMedia({ colorScheme: "light" });
   const oldX = await watchX(pins);
   assert.ok(Number.isFinite(oldX));
   socket.write("move-pin\r\n");

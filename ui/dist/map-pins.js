@@ -32,7 +32,7 @@ var MapPins;
         ctx.restore();
     }
     MapPins.player = player;
-    function paint(ctx, overlay, lens) {
+    function paint(ctx, overlay, lens, light = false) {
         if (!overlay)
             return;
         ctx.save();
@@ -54,7 +54,7 @@ var MapPins;
                 ctx.lineTo(b[0], b[1]);
                 [x, y] = b;
             }
-            ctx.strokeStyle = color;
+            ctx.strokeStyle = ColorVision.mapLine(color, light);
             ctx.lineWidth = width;
             ctx.stroke();
         }

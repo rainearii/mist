@@ -157,5 +157,38 @@ try {
   assert.ok(await page.isDisabled("#choose-picture") && await page.isDisabled("[name=tile-colour][value=red]"));
   assert.match(await page.textContent("#look-note"),/^Save this game first/);
   assert.deepEqual(problems,[]);
+
+  // A saved game that M*st lists shows the badge of the game, until the player gives it a picture.
+  await page.addInitScript(badge => {
+    window.saved = [["Listed","listed.example",4000],["Second","LISTED.example",23],["Own","listed.example",4000],["Other","other.example",4000]]
+      .map(([name,host,port]) => ({...window.saved[0],name,host,port}));
+    window.icons.Own = badge;
+    const before = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = async (name,args) =>
+      name === "listed_games" ? [{id:"listed",name:"Listed",host:"listed.example",port:4000,tls:true,badge:true,website:"",about:"",language:"English"}] :
+      name === "listed_badge" ? new Uint8Array(badge).buffer : before(name,args);
+  },await picture(240,60));
+  await page.reload();
+  await has("Listed","picture","badge");
+  await has("Second","picture","badge");
+  await has("Own","picture","icon");
+  await has("Other","picture","");
+  for (const theme of ["dark","light"]) {
+    const [blob,ratio,above] = await tile("Listed").evaluate((b,theme) => {
+      document.documentElement.dataset.theme = theme;
+      const style = getComputedStyle(b,"::before"), name = document.createRange();
+      name.selectNodeContents(b);
+      return [style.backgroundImage.includes("blob:"),parseFloat(style.width)/parseFloat(style.height),
+        name.getBoundingClientRect().top - b.getBoundingClientRect().top >= parseFloat(style.height)];
+    },theme);
+    assert.ok(blob && Math.abs(ratio-4) < .05 && above,[theme,blob,ratio,above].join(" "));
+  }
+  await page.getByRole("button",{name:"Listed",exact:true}).click();
+  await page.keyboard.press("Control+2");
+  await page.setInputFiles("#picture-file",{name:"picture",mimeType:"image/png",buffer:Buffer.from(await picture(64,64))});
+  await has("Listed","picture","icon");
+  await page.click("#remove-picture");
+  await has("Listed","picture","badge");
+  assert.deepEqual(problems,[]);
   console.log("launcher look: ok");
 } finally { await browser.close(); }

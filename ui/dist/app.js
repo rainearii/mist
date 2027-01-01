@@ -1864,6 +1864,8 @@ function paintConsole(view, settings) {
     const foreground = settings?.foreground || (light ? "#192934" : "#dce7e9");
     const background = settings?.background || (light ? "#ffffff" : "#000000");
     Preferences.ansi.forEach((_, i) => view.style.setProperty("--console-base-" + i, light ? Preferences.lightAnsi[i] : ""));
+    view.style.setProperty("--console-sent", light ? ColorVision.lightSent : "");
+    view.style.setProperty("--console-sent-bg", light ? "transparent" : "");
     view.style.setProperty("--console-fg", foreground);
     view.style.setProperty("--console-bg", background);
     Preferences.ansi.forEach((_, i) => view.style.setProperty("--console-ansi-" + i, settings?.ansi?.[i] || ""));
@@ -1962,6 +1964,36 @@ function renderLog(lines) {
     }
     logView.scrollTop = logView.scrollHeight;
 }
+function dressRun(node, run) {
+    const sent = ColorVision.isSent(run);
+    node.style.color = run.defaultFg ? "var(--console-fg)" : sent ? `var(--console-sent, ${run.fg})` :
+        consoleColor(run.fg, run.bg === "#000000" ? (darkPalette[run.fg] ?? run.fg) : run.fg, run.defaultBg);
+    if (sent)
+        node.style.backgroundColor = `var(--console-sent-bg, ${consoleColor(run.bg)})`;
+    else if (!run.defaultBg)
+        node.style.backgroundColor = consoleColor(run.bg);
+    ColorVision.paint(node, "console", run);
+    if (run.bold)
+        node.style.fontWeight = "bold";
+    if (run.italic)
+        node.style.fontStyle = "italic";
+    if (run.blink)
+        node.classList.add("blink-" + run.blink);
+    node.style.textDecoration = [run.underline || run.link || run.suggestion ? "underline" : "", run.strike ? "line-through" : ""].join(" ");
+}
+// Output review shows its line as the console does.
+ConsoleReview.paint = (box, line) => {
+    box.removeAttribute("style");
+    for (const name of logView.style)
+        if (name.startsWith("--console-"))
+            box.style.setProperty(name, logView.style.getPropertyValue(name));
+    box.replaceChildren(...line.map(run => {
+        const node = document.createElement("span");
+        node.textContent = run.text;
+        dressRun(node, run);
+        return node;
+    }));
+};
 // Rows without links or anything else to click.
 const plainRows = new WeakSet();
 function drawRows(view, lines, gone) {
@@ -2018,18 +2050,7 @@ function drawRows(view, lines, gone) {
                 text.data = run.text;
             else
                 node.textContent = run.text;
-            node.style.color = run.defaultFg ? "var(--console-fg)" :
-                consoleColor(run.fg, run.bg === "#000000" ? (darkPalette[run.fg] ?? run.fg) : run.fg, run.defaultBg);
-            if (!run.defaultBg)
-                node.style.backgroundColor = consoleColor(run.bg);
-            ColorVision.paint(node, "console", run);
-            if (run.bold)
-                node.style.fontWeight = "bold";
-            if (run.italic)
-                node.style.fontStyle = "italic";
-            if (run.blink)
-                node.classList.add("blink-" + run.blink);
-            node.style.textDecoration = [run.underline || run.link || run.suggestion ? "underline" : "", run.strike ? "line-through" : ""].join(" ");
+            dressRun(node, run);
             if (look)
                 LinkLooks.apply(node, look, run);
             if (!before)
@@ -4205,6 +4226,9 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
         el("room").textContent = roomLabel(here.name) || "Room " + here.id;
     }
     const ctx = canvas.getContext("2d");
+    // A map that a package places in the console keeps its dark ground.
+    const light = canvas !== embedded && !chart.background && ColorVision.lightGround();
+    const mark = (color) => ColorVision.mapMark(color, light);
     ctx.scale(scale, scale);
     if (chart.background) {
         ctx.fillStyle = chart.background;
@@ -4259,10 +4283,11 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.fillRect(x, y, width + 4, font * 1.2 * rows.length + 2);
             ctx.lineWidth = Math.max(1, font / 10);
             ctx.strokeStyle = label.outline;
-            ctx.fillStyle = label.fg;
+            const hidden = ColorVision.mapHides(label.fg, label.bg, light);
+            ctx.fillStyle = hidden ? mark("#dbebec") : label.fg;
             rows.forEach((row, i) => {
                 const baseline = y + 1 + i * font * 1.2;
-                if (label.outline !== label.fg)
+                if (label.outline !== label.fg && !hidden)
                     ctx.strokeText(row, x + 2, baseline);
                 ctx.fillText(row, x + 2, baseline);
             });
@@ -4303,7 +4328,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
     roomTests.set(canvas, at => hit(at)?.id);
     repaintedMap(canvas);
     ctx.lineWidth = (appearance?.exits ?? 10) / 5;
-    ctx.strokeStyle = chart.exitColor || "#64838c";
+    ctx.strokeStyle = ColorVision.mapLine(chart.exitColor || "#64838c", light);
     for (const [from, to] of chart.edges) {
         ctx.beginPath();
         ctx.moveTo(...points.get(from));
@@ -4335,7 +4360,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
     ctx.restore();
     // A short outward arrow leads off this floor or into another area.
     ctx.save();
-    ctx.strokeStyle = ColorVision.mark("#75dfce");
+    ctx.strokeStyle = mark("#75dfce");
     ctx.lineWidth = Math.min(2, step / 10);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -4381,10 +4406,10 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
         }
     }
     ctx.restore();
-    ExitLines.paint(ctx, chart.customLines ?? [], here, step, d, appearance?.round);
+    ExitLines.paint(ctx, chart.customLines ?? [], here, step, d, appearance?.round, light);
     const plan = camera ? current?.walk : null;
     const route = plan && (plan.status === "preview" || plan.status === "walking") ? plan.rooms.slice(plan.completed) : [];
-    ctx.strokeStyle = ColorVision.mark("#7cdeca");
+    ctx.strokeStyle = mark("#7cdeca");
     ctx.lineWidth = 3;
     for (let i = 1; i < route.length; i++) {
         const a = points.get(route[i - 1]);
@@ -4410,7 +4435,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.arc(x, y, d / 2, 0, Math.PI * 2);
         else
             ctx.roundRect(x - d / 2, y - d / 2, d, d, Math.min(3, d / 4));
-        ctx.strokeStyle = ColorVision.mark(ringed ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd");
+        ctx.strokeStyle = mark(ringed ? "#fbd695" : onRoute ? "#7cdeca" : "#77b6bd");
         ctx.fillStyle = r.color;
         ctx.globalAlpha = r.alpha / 255;
         ctx.fill();
@@ -4428,7 +4453,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
         }
         if ((r.up || r.down) && step >= 12) {
             ctx.save();
-            ctx.fillStyle = ColorVision.mark("#75dfce");
+            ctx.fillStyle = mark("#75dfce");
             ctx.strokeStyle = "#0b1925";
             ctx.lineWidth = 1;
             const size = Math.min(4.5, step * 0.14);
@@ -4453,7 +4478,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.lineTo(x - 5, y - d / 2 - 8);
             ctx.lineTo(x + 5, y - d / 2 - 8);
             ctx.closePath();
-            ctx.fillStyle = ColorVision.mark("#fbd695");
+            ctx.fillStyle = mark("#fbd695");
             ctx.fill();
             ctx.restore();
         }
@@ -4462,7 +4487,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(x, y, Math.max(2.5, d * 0.28), 0, Math.PI * 2);
-            ctx.fillStyle = ColorVision.mark("#ff5a4f");
+            ctx.fillStyle = mark("#ff5a4f");
             ctx.strokeStyle = "#fff";
             ctx.lineWidth = 1.5;
             ctx.fill();
@@ -4492,7 +4517,7 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
             ctx.save();
             ctx.translate(x + dx * offset, y + dy * offset);
             ctx.rotate(Math.atan2(dy, dx));
-            ctx.strokeStyle = ColorVision.mark(locked || door === 3 ? "#ff8585" : door === 2 ? "#ffd182" : "#7be3aa");
+            ctx.strokeStyle = mark(locked || door === 3 ? "#ff8585" : door === 2 ? "#ffd182" : "#7be3aa");
             ctx.lineWidth = Math.max(2, Math.min(2.5, step * 0.09));
             ctx.beginPath();
             ctx.moveTo(0, -half);
@@ -4511,14 +4536,14 @@ function paintMap(canvas, chart, zoom = 100, secondary = false) {
     }
     ctx.restore();
     labels(true);
-    MapPins.paint(ctx, current?.overlay, MapPins.floor(chart.areaId, chart.z, -here.x * step, here.y * step, step));
+    MapPins.paint(ctx, current?.overlay, MapPins.floor(chart.areaId, chart.z, -here.x * step, here.y * step, step), light);
     for (const id of chart.selected) {
         const point = points.get(id);
         if (!point)
             continue;
         const [x, y] = point;
         const side = step * 0.84;
-        ctx.strokeStyle = ColorVision.mark("#ff91e0");
+        ctx.strokeStyle = mark("#ff91e0");
         ctx.lineWidth = 2;
         ctx.strokeRect(x - side / 2, y - side / 2, side, side);
     }

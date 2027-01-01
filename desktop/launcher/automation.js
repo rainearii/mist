@@ -11,6 +11,18 @@
 //
 // Work on the versioned definitions only. The host validates and writes them.
 // No source, names, paths or diagnostics from the file are interpreted as markup.
+// Both pages load this file, so this is here for every dialog that asks before it closes.
+// A browser lets a page keep a dialog open for one Escape. The next one in a row closes
+// the dialog and drops its changes, so take each Escape before the browser does.
+document.addEventListener("keydown",event => {
+  const from = event.target;
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  const dialog = from === document.body ? [...document.querySelectorAll("dialog:modal")].at(-1) : from.closest?.("dialog[open]");
+  // Escape empties a search field first.
+  if (!dialog?.oncancel || (from.type === "search" && from.value)) return;
+  event.preventDefault();
+  if (!event.repeat && dialog.dispatchEvent(new Event("cancel",{cancelable:true}))) dialog.close();
+});
 window.AutomationEditor = (() => {
   const types = {
     aliases: ["Aliases", "alias", () => "^my alias$", () => null],

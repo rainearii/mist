@@ -1,5 +1,30 @@
 # Changes
 
+## 0.7.2 (January 2027)
+
+- Pressing Escape twice in the script editor, Highlights or Variables no longer closes it without asking. Until now
+  that could lose changes you had not saved.
+- [Output review](docs/scroll.md#bookmark-lines-in-output-review): each button shows its key, buttons that belong
+  together stand together, and lines have the colors of the console. A small window shows one row of buttons.
+- Every panel now follows the theme. In the light theme the map, the atlas, Highlights, the notepad, Room data and
+  the recording window were partly dark, or had text that was hard to read. A map label too pale for a
+  white map is shown dark, and so are pale exit lines and paths.
+- In the dark theme every panel, the script editor and the Package Manager now have the dark grey of Preferences.
+  Some were blue-green and some a lighter grey. Transcripts and the sign-in questions match the connection manager.
+- In the light theme a command you send is dark text on the normal background, not olive on a black box. Colors you
+  or a script picked stay.
+- **My games** shows the badge of a listed game, until you give the game a picture of your own.
+- Ctrl+Tab and Ctrl+Shift+Tab switch between the games in a window. Scripts can no longer use these keys there.
+- You can install packages of up to 2 GiB, or 4 GiB unpacked. The limit was 768 MiB, and still is
+  in the browser version.
+- Notepad: 0.7.1 could mix up or delete words in a note with signs in a row, such as `____` or `*****`. Fixed.
+- Notepad: words could also be lost if you wrote while a note opened, closed the window during a save, or wrote with
+  a phone's or Japanese keyboard over a selection of several lines. A text that a script opened could show, and
+  save, the words of another tab. All fixed.
+- Notepad: Ctrl+A also copies the Markdown signs at the start of a note, and a note file that M\*st cannot read is set
+  aside only once.
+- Notepad: the formatting help is always the **Aa** button, and Find is always the magnifying glass.
+
 ## 0.7.1 (December 2026)
 
 - [Notepad](docs/notepad.md) with tabs: keep several notes for a game, name, sort and search them,

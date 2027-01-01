@@ -113,8 +113,8 @@ end)
 Open [**Log → Review output**](scroll.md) to navigate the lines currently loaded in the console.
 Use **Ctrl+Up** to return to the start of the current paragraph, or to the
 previous paragraph when already at its start. **Ctrl+Down** jumps to the
-start of the next paragraph. The panel also has **Previous paragraph** and
-**Next paragraph** buttons. Empty rows, whitespace and rows containing only
+start of the next paragraph. The panel also has **Previous** and
+**Next** buttons for paragraphs. Empty rows, whitespace and rows containing only
 a timestamp separate paragraphs.
 
 **Page Up** and **Page Down** move ten lines at a time, stopping at the first

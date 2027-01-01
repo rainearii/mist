@@ -106,11 +106,11 @@
 }
 :is(#widgets,#panels) {
   /* The menu bar's colours. Script windows can be styled over them. */
-  --bar: #353535;
+  --bar: #313439;
   --bar-ink: #f6f6f6;
-  --bar-line: #606060;
-  --bar-field: #282828;
-  --bar-on: #515151;
+  --bar-line: #5b5f67;
+  --bar-field: #26282c;
+  --bar-on: #4b4f56;
 }
 #panels .userwindow {
   pointer-events: auto;
@@ -161,7 +161,7 @@
 #panels .userwindow > .commandline {
   position: absolute;
   inset: auto 0 0;
-  background: #1c1c1c;
+  background: #1a1c20;
   height: 28px;
 }
 #panels .userwindow:has(> .commandline:not([hidden])) > .miniconsole { bottom: 28px; }
@@ -179,7 +179,7 @@
 :is(#widgets,#panels) .textedit {
   pointer-events: auto;
   font: 14px var(--mono);
-  background-color: #1c1c1c;
+  background-color: #1a1c20;
 }
 :is(#widgets,#panels) .textedit textarea {
   display: block;
@@ -271,7 +271,7 @@
   overflow: hidden;
 }
 :is(#widgets,#panels) .mini-field > div { min-height: 0; min-width: 0; }
-:is(#widgets,#panels) .mini-field > .commandline { background: #132630; }
+:is(#widgets,#panels) .mini-field > .commandline { background: #1a1c20; }
 
 #panel-placement { max-height:90dvh; overflow:auto; overflow-wrap:anywhere }
 #panel-placement .placement-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; text-align:left }

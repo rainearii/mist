@@ -10,20 +10,17 @@ namespace ConsoleReview {
     return line.map(span => span.text).join("");
   }
   let controls: ReturnType<typeof create> | undefined;
+  // The page draws a line in the console's own colors.
+  export let paint = (box: HTMLElement, line: Span[]) => { box.textContent = lineText(line); };
 
   function create(toggle: HTMLButtonElement) {
     const panel = document.createElement("section");
     panel.id = "console-review";
     panel.hidden = true;
     panel.setAttribute("aria-label", "Output review");
-    Object.assign(panel.style, {
-      position:"fixed", bottom:"5rem", left:"50%", transform:"translateX(-50%)",
-      width:"min(36rem, 95vw)", maxHeight:"60vh", overflow:"auto", zIndex:"121",
-      background:"var(--panel, Canvas)", color:"var(--ink, CanvasText)",
-      border:"1px solid var(--sea, currentColor)", borderRadius:"8px", padding:"0.75rem"
-    });
     const hint = document.createElement("div");
     hint.id = "review-keys";
+    hint.className = "screen-reader-only";
     hint.textContent = "Output review · Up and Down move by line · Ctrl+Up and Ctrl+Down move by paragraph · Page Up and Page Down move ten lines · Home and End jump to first and latest · Ctrl+G goes to a line · Ctrl+F searches · Ctrl+B toggles a bookmark · F2 or Shift+F2 jumps between bookmarks · Esc closes";
     const search = document.createElement("div");
     search.id = "review-search";
@@ -43,11 +40,20 @@ namespace ConsoleReview {
     output.setAttribute("role", "status");
     output.setAttribute("aria-live", "polite");
     output.setAttribute("aria-atomic", "true");
-    Object.assign(output.style, {
-      whiteSpace:"pre-wrap", overflowWrap:"anywhere", maxHeight:"25vh", overflow:"auto",
-      margin:"0.6rem 0", fontFamily:"var(--mono, monospace)"
-    });
-    panel.append(hint, search, output);
+    output.className = "screen-reader-only";
+    // What the status says, for the eye.
+    const head = document.createElement("div");
+    head.className = "review-head";
+    const title = document.createElement("b");
+    title.textContent = "Output review";
+    const place = document.createElement("span");
+    head.append(title, place);
+    const shown = document.createElement("div");
+    shown.id = "review-line";
+    const note = document.createElement("div");
+    note.id = "review-note";
+    head.ariaHidden = shown.ariaHidden = note.ariaHidden = "true";
+    panel.append(hint, head, shown, note, search, output);
     document.body.append(panel);
     toggle.setAttribute("aria-controls", panel.id);
     toggle.setAttribute("aria-expanded", "false");
@@ -74,8 +80,9 @@ namespace ConsoleReview {
       panel.hidden = true;
       clearSearch();
       output.textContent = "";
-      mark.removeAttribute("aria-pressed");
+      shown.textContent = note.textContent = place.textContent = "";
       list.replaceChildren();
+      marks.hidden = true;
       copyRevision++;
       copy.disabled = true;
       cursor = 0;
@@ -90,8 +97,8 @@ namespace ConsoleReview {
     }
     function updateList() {
       copyRevision++;
-      if (!bookmarks.size && document.activeElement === copy) mark.focus();
-      copy.disabled = !bookmarks.size;
+      if (!bookmarks.size && marks.contains(document.activeElement)) mark.focus();
+      copy.disabled = marks.hidden = !bookmarks.size;
       const entries = [new Option("Jump to bookmark (" + bookmarks.size + ")", "")];
       for (const row of orderedRows()) {
         // Plain text only. Bound by code point so a cut never splits a surrogate pair.
@@ -122,11 +129,18 @@ namespace ConsoleReview {
       feedback = cursor === row ? message : "";
       const text = lineText(lines[cursor - start]);
       const marked = bookmarks.has(cursor);
-      if (mark.getAttribute("aria-pressed") !== String(marked)) mark.setAttribute("aria-pressed", String(marked));
+      if (markWord.data !== (marked ? "Remove" : "Add")) {
+        markWord.data = marked ? "Remove" : "Add";
+        mark.setAttribute("aria-label", markWord.data + " bookmark");
+      }
+      const where = "Line " + (cursor + 1) + " of " + (start + lines.length) + (marked ? " · bookmarked" : "");
+      if (place.textContent !== where) place.textContent = where;
+      if (note.textContent !== feedback.trim()) note.textContent = feedback.trim();
       const label = feedback + (marked ? "Bookmarked. " : "") + "Line " + (cursor + 1) + ". " + (text.trim() ? text : "Blank line");
       if (output.textContent !== label) {
         output.textContent = label;
-        output.scrollTop = 0;
+        paint(shown, lines[cursor - start]);
+        shown.scrollTop = 0;
       }
     }
     function paragraph(backward: boolean) {
@@ -168,7 +182,7 @@ namespace ConsoleReview {
         query.select();
         return select(cursor, lineRange() + " ");
       }
-      go.focus();
+      back(go);
       clearSearch();
       select(target);
     }
@@ -187,46 +201,87 @@ namespace ConsoleReview {
       select(matches[index], (next < 0 ? "Wrapped. " : "") +
         "Match " + (index + 1) + " of " + matches.length + ". ");
     }
-    function button(name: string, key: string, action: () => void) {
+    // A small window keeps all rows but the first behind More.
+    const extra = document.createElement("div");
+    extra.id = "review-extra";
+    function row(name: string, parent: HTMLElement) {
+      const line = document.createElement("div");
+      line.className = "review-row";
+      const label = document.createElement("span");
+      label.textContent = name;
+      label.ariaHidden = "true";
+      const group = document.createElement("div");
+      line.append(label, group);
+      parent.append(line);
+      return group;
+    }
+    function button(parent: HTMLElement, word: string, name: string, key: string, action: () => void) {
       const control = document.createElement("button");
       control.type = "button";
-      control.textContent = name;
-      if (key) control.setAttribute("aria-keyshortcuts", key);
+      control.textContent = word;
+      control.setAttribute("aria-label", name);
+      if (key) {
+        control.setAttribute("aria-keyshortcuts", key);
+        const cap = document.createElement("kbd");
+        cap.textContent = key.replace("Control", "Ctrl").replace("ArrowUp", "↑").replace("ArrowDown", "↓")
+          .replace("Escape", "Esc").replace(/\+([a-z])$/, (_, letter) => "+" + letter.toUpperCase());
+        control.append(cap);
+      }
       control.onclick = action;
-      panel.append(control);
+      parent.append(control);
       return control;
     }
-    const previous = button("Previous", "ArrowUp", () => select(cursor - 1));
+    // Its row can be put away. Focus must not leave the panel then, which would close it.
+    function back(control: HTMLElement) {
+      (control.checkVisibility() ? control : more).focus();
+    }
+    const first = row("Line", panel);
+    const previous = button(first, "Previous", "Previous", "ArrowUp", () => select(cursor - 1));
     previous.setAttribute("aria-describedby", hint.id);
-    button("Next", "ArrowDown", () => select(cursor + 1));
+    button(first, "Next", "Next", "ArrowDown", () => select(cursor + 1));
     const latest = () => select(start + lines.length - 1);
-    button("Latest", "End", latest);
-    button("Previous paragraph", "Control+ArrowUp", () => paragraph(true));
-    button("Next paragraph", "Control+ArrowDown", () => paragraph(false));
-    const go = button("Go to line", "Control+g", () => openSearch(true));
-    go.setAttribute("aria-controls", search.id);
-    go.setAttribute("aria-expanded", "false");
-    const find = button("Find", "Control+f", () => openSearch());
+    button(first, "Latest", "Latest", "End", latest);
+    const more = button(first, "More", "More", "", () => {
+      more.setAttribute("aria-expanded", String(panel.toggleAttribute("data-more")));
+    });
+    more.id = "review-more";
+    more.setAttribute("aria-controls", extra.id);
+    more.setAttribute("aria-expanded", "false");
+    panel.append(extra);
+    const paragraphs = row("Paragraph", extra);
+    button(paragraphs, "Previous", "Previous paragraph", "Control+ArrowUp", () => paragraph(true));
+    button(paragraphs, "Next", "Next paragraph", "Control+ArrowDown", () => paragraph(false));
+    const searches = row("Search", extra);
+    const find = button(searches, "Find", "Find", "Control+f", () => openSearch());
     find.setAttribute("aria-controls", search.id);
     find.setAttribute("aria-expanded", "false");
-    const mark = button("Bookmark", "Control+b", toggleBookmark);
-    button("Previous bookmark", "Shift+F2", () => jump(true));
-    button("Next bookmark", "F2", () => jump(false));
+    const go = button(searches, "Go to line", "Go to line", "Control+g", () => openSearch(true));
+    go.setAttribute("aria-controls", search.id);
+    go.setAttribute("aria-expanded", "false");
+    const saved = row("Bookmarks", extra);
+    const mark = button(saved, "Add", "Add bookmark", "Control+b", toggleBookmark);
+    const markWord = mark.firstChild as Text;
+    // Of no use before the first bookmark.
+    const marks = document.createElement("span");
+    marks.id = "review-marks";
+    marks.hidden = true;
+    saved.append(marks);
+    button(marks, "Previous", "Previous bookmark", "Shift+F2", () => jump(true));
+    button(marks, "Next", "Next bookmark", "F2", () => jump(false));
     const list = document.createElement("select");
     list.setAttribute("aria-label", "Jump to bookmark");
-    Object.assign(list.style, {maxWidth:"100%", color:"inherit", background:"var(--panel, Canvas)"});
     list.onchange = () => {
       if (!list.value || panel.hidden) return;
-      const row = Number(list.value);
-      if (!bookmarks.has(row)) return;
+      const target = Number(list.value);
+      if (!bookmarks.has(target)) return;
       list.selectedIndex = 0;
-      select(row);
+      select(target);
       mark.focus();
     };
-    panel.append(list);
-    const copy = button("Copy bookmarks", "", async () => {
+    marks.append(list);
+    const copy = button(marks, "Copy", "Copy bookmarks", "", async () => {
       if (panel.hidden || !bookmarks.size) return;
-      const revision = ++copyRevision, row = cursor;
+      const revision = ++copyRevision, at = cursor;
       const rows = orderedRows();
       let message;
       try {
@@ -236,16 +291,22 @@ namespace ConsoleReview {
         message = "Could not copy bookmarks to the clipboard. ";
       }
       // Clipboard permission prompts can outlive this review or session.
-      if (revision === copyRevision && row === cursor) select(cursor, message);
+      if (revision === copyRevision && at === cursor) select(cursor, message);
     });
     copy.disabled = true;
     copy.title = "Copy the full marked lines to the clipboard in reading order";
-    button("Clear bookmarks", "", () => {
+    button(marks, "Clear", "Clear bookmarks", "", () => {
       bookmarks.clear();
       updateList();
       select(cursor, "Bookmarks cleared. ");
     });
-    button("Close", "Escape", dismiss);
+    const keys = document.createElement("div");
+    keys.id = "review-foot";
+    keys.ariaHidden = "true";
+    keys.innerHTML = "<span><kbd>Page Up</kbd> <kbd>Page Down</kbd> ten lines</span> <span><kbd>Home</kbd> first line</span>";
+    extra.append(keys);
+    const shut = button(panel, "Close", "Close", "Escape", dismiss);
+    shut.id = "review-close";
     toggle.onclick = () => {
       if (toggle.disabled) return;
       if (!panel.hidden) return dismiss();
@@ -288,7 +349,7 @@ namespace ConsoleReview {
         if (byNumber) goToLine();
         else findMatch(event.shiftKey);
       } else if (!event.shiftKey && event.key === "Escape" && !search.hidden) {
-        (byNumber ? go : find).focus();
+        back(byNumber ? go : find);
         clearSearch();
         select(cursor);
       } else {

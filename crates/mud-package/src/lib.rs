@@ -20,8 +20,10 @@ use zip::ZipArchive;
 /// Local installs, including startup lists and module reloads.
 pub const MAX_ARCHIVE: u64 = 48 * 1024 * 1024;
 /// Only applies to explicitly selected, file-backed local packages.
-pub const MAX_LOCAL_ARCHIVE: u64 = 768 * 1024 * 1024;
-const MAX_LOCAL_TOTAL: u64 = 1024 * 1024 * 1024;
+/// The browser version keeps files in its 32-bit memory, so it stops earlier.
+pub const MAX_LOCAL_ARCHIVE: u64 = if cfg!(target_pointer_width = "32") { 768 } else { 2048 } * 1024 * 1024;
+/// Unpacked size of one package, and of the PNG images of all packages in a profile.
+pub const MAX_LOCAL_TOTAL: u64 = if cfg!(target_pointer_width = "32") { 1024 } else { 4096 } * 1024 * 1024;
 const MAX_LOCAL_ENTRIES: usize = 12_000;
 const MAX_DATABASE: u64 = 24 * 1024 * 1024;
 const MAX_FILE: u64 = 16 * 1024 * 1024;
@@ -288,7 +290,10 @@ impl Package {
     fn from_file(file: File, check: bool) -> io::Result<Self> {
         let meta = file.metadata()?;
         if !meta.is_file() || meta.len() > MAX_LOCAL_ARCHIVE {
-            return Err(invalid("expected a local archive up to 768 MiB"));
+            return Err(invalid(format!(
+                "expected a local archive up to {} MiB",
+                MAX_LOCAL_ARCHIVE >> 20
+            )));
         }
         let mut zip = ZipArchive::new(file).map_err(invalid)?;
         let (mut package, images) = Self::parse_zip(&mut zip, true, check)?;
@@ -323,7 +328,7 @@ impl Package {
             let size = entry.size();
             total = total
                 .checked_sub(size)
-                .ok_or_else(|| invalid("expanded package exceeds 1 GiB"))?;
+                .ok_or_else(|| invalid(format!("expanded package exceeds {} GiB", MAX_LOCAL_TOTAL >> 30)))?;
             if local
                 && name
                     .rsplit_once('.')
@@ -1295,6 +1300,23 @@ mod tests {
             "corrupt image CRC must fail on use"
         );
         assert!(load(&archive(&[("Demo.xml", b"<MudletPackage/>"), ("../escape.png", b"")])).is_err());
+    }
+
+    #[test]
+    fn a_local_archive_may_have_two_gibibytes() {
+        // Zeros without room on the disk. Only the size is looked at before the content.
+        let refused = |size| {
+            let path = std::env::temp_dir().join(format!("mud-size-{}.zip", std::process::id()));
+            let mut options = File::options();
+            let file = options.create_new(true).read(true).write(true).open(&path).unwrap();
+            file.set_len(size).unwrap();
+            let result = Package::from_reviewed(file).unwrap_err().to_string();
+            std::fs::remove_file(path).unwrap();
+            result
+        };
+        let message = "expected a local archive up to 2048 MiB";
+        assert_ne!(refused(2048 << 20), message);
+        assert_eq!(refused((2048 << 20) + 1), message);
     }
 
     #[test]

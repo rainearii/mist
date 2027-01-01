@@ -292,7 +292,10 @@ pub(super) async fn upload(
         {
             return (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                "Choose a .zip or .mpackage up to 768 MiB.",
+                format!(
+                    "Choose a .zip or .mpackage up to {} MiB.",
+                    mud_package::MAX_LOCAL_ARCHIVE >> 20
+                ),
             )
                 .into_response();
         }
