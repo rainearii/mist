@@ -11,6 +11,7 @@ players could not update from it to one signed with the real key.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,8 @@ import listings  # noqa: E402
 from notices import parts  # noqa: E402
 
 MIN_SDK, TARGET_SDK = 26, 36
+# An app that updates itself needs these. The stores want an app without them.
+UPDATE_PERMISSIONS = ["ACCESS_NETWORK_STATE", "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"]
 MACHINES = {"arm64-v8a": 183, "x86_64": 62}
 PLATFORMS = {"arm64-v8a": "android-aarch64", "x86_64": "android-x86_64"}
 
@@ -58,7 +61,20 @@ def newest(folder):
     return max(versions, key=lambda p: [int(n) for n in p.name.split("-")[-1].split(".") if n.isdigit()])
 
 
-def build(out, version, clients, keystore=None, password=None):
+def manifest(updates):
+    text = (HERE / "AndroidManifest.xml").read_text(encoding="utf-8")
+    mark = "  <!-- updates -->\n"
+    if text.count(mark) != 1:
+        raise SystemExit("AndroidManifest.xml has lost its place for the permissions of updates")
+    receiver = re.compile(r"    <!-- with updates -->\n(.*?)    <!-- end -->\n", re.S)
+    if len(receiver.findall(text)) != 1:
+        raise SystemExit("AndroidManifest.xml has lost the receiver of updates")
+    text = receiver.sub(r"\1" if updates else "", text)
+    names = UPDATE_PERMISSIONS if updates else []
+    return text.replace(mark, "".join(f'  <uses-permission android:name="android.permission.{name}" />\n' for name in names))
+
+
+def build(out, version, clients, keystore=None, password=None, updates=None):
     sdk, jdk = (Path(os.environ[name]) for name in ("ANDROID_HOME", "JAVA_HOME"))
     tools, platform = newest(sdk / "build-tools"), sdk / f"platforms/android-{TARGET_SDK}/android.jar"
     env = {**os.environ, "PATH": f"{jdk / 'bin'}{os.pathsep}{os.environ['PATH']}"}
@@ -78,10 +94,13 @@ def build(out, version, clients, keystore=None, password=None):
         assets.mkdir()
         (assets / "licences.json").write_text(licences(clients), encoding="utf-8")
         listings.collect(assets)
+        if updates:
+            (assets / "updates.json").write_text(json.dumps(updates), encoding="utf-8")
+        (work / "AndroidManifest.xml").write_text(manifest(updates), encoding="utf-8")
         run(tools / "aapt2", "compile", "--dir", resources, "-o", work / "res.zip")
         run(
             tools / "aapt2", "link", "-o", work / "app.apk", "-I", platform, "--java", work / "gen",
-            "--manifest", HERE / "AndroidManifest.xml", "-A", assets,
+            "--manifest", work / "AndroidManifest.xml", "-A", assets,
             "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
             "--version-code", version, "--version-name", version, work / "res.zip",
         )  # fmt: skip
@@ -117,10 +136,15 @@ def main():
     parser.add_argument("--version", type=int, required=True)
     parser.add_argument("--client", action="append", required=True, metavar="ABI=FILE")
     parser.add_argument("--keystore", type=Path, help="the release key; its password is read from standard input")
+    parser.add_argument(
+        "--updates", type=Path, metavar="FILE", help="let the app update itself from the feed in FILE, such as tools/updates.json"
+    )
     options = parser.parse_args()
+    updates = json.loads(options.updates.read_bytes()) if options.updates else None
+    updates = updates and {name: updates[name] for name in ("feed", "public_key")}
     clients = {abi: Path(path) for abi, _, path in (item.partition("=") for item in options.client)}
     password = sys.stdin.readline().rstrip("\n") if options.keystore else None
-    build(options.out.resolve(), options.version, clients, options.keystore, password)
+    build(options.out.resolve(), options.version, clients, options.keystore, password, updates)
 
 
 if __name__ == "__main__":

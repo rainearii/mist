@@ -4,6 +4,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- updates -->
   <!-- extractNativeLibs: the client is a program, and Android only runs programs from the
        folder where it unpacks an app's libraries. No backup: the files hold private keys. -->
   <application
@@ -32,6 +33,13 @@
         android:launchMode="singleTop"
         android:windowSoftInputMode="adjustResize"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale" />
+    <!-- with updates -->
+    <receiver android:name=".Updates$Receiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+    <!-- end -->
     <service android:name=".Session" android:exported="false" android:foregroundServiceType="specialUse">
       <property
           android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

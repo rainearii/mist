@@ -626,11 +626,17 @@ impl Launcher {
         Ok(profiles)
     }
 
+    /// Tells the page that a game started or ended.
+    fn changed(&self) {
+        self.changes.fetch_add(1, Ordering::SeqCst);
+        pulse::ring();
+    }
+
     /// Notes what became of a started profile.
     fn session(&self, name: String, state: Option<bool>) {
         let mut sessions = self.sessions.lock().unwrap();
         sessions.insert(name, state);
-        self.changes.fetch_add(1, Ordering::SeqCst);
+        self.changed();
     }
 
     fn settings(&self, filename: &str) -> Result<BTreeMap<String, Profile>> {
@@ -1026,7 +1032,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
     if grouped {
         cmd.arg("--web");
         active.insert(name.clone(), None);
-        state.changes.fetch_add(1, Ordering::SeqCst);
+        state.changed();
         drop(active);
         if let Err(e) = tabs::start(app, cmd, name.clone(), asks) {
             state.session(name, Some(false));
@@ -1048,7 +1054,7 @@ fn launch_session(app: tauri::AppHandle, state: State<Launcher>, args: LaunchArg
     };
     crate::debug("Session process started");
     active.insert(name.clone(), None);
-    state.changes.fetch_add(1, Ordering::SeqCst);
+    state.changed();
     std::thread::spawn(move || {
         let ok = child.wait().is_ok_and(|s| s.success());
         crate::debug(if ok {

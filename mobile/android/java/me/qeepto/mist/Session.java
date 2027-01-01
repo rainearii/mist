@@ -50,6 +50,8 @@ public final class Session extends Service {
     /** Everything below belongs to the main thread. */
     static final class State {
         String game, console, error;
+        /** Whether the player has seen {@link #error}, or there is none. */
+        boolean seen = true;
         Prompt prompt;
         boolean stopping;
     }
@@ -82,6 +84,7 @@ public final class Session extends Service {
     static void start(Context context, String game) {
         state.game = game;
         state.console = state.error = null;
+        state.seen = true;
         state.prompt = null;
         state.stopping = false;
         context.startForegroundService(new Intent(context, Session.class).setAction(START));
@@ -204,17 +207,20 @@ public final class Session extends Service {
             throw new IllegalStateException(error);
         }
         String text = String.join("\n", last);
-        main.post(() -> finished(code == 0 || state.stopping ? null : text.isEmpty() ? "The client stopped (code " + code + ")." : text));
+        // Above 128 something else ended it, and its last words are about something else.
+        main.post(() -> finished(code == 0 || state.stopping ? null : text.isEmpty() || code > 128 ? "The client stopped (code " + code + ")." : text));
     }
 
     private void finished(String error) {
         state.game = state.console = null;
         state.prompt = null;
         state.error = error;
+        state.seen = error == null;
         process = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         changed.run();
+        Updates.rest(this);
     }
 
     /** The client asks about SSH host keys and key passphrases here. Other output is ignored. */

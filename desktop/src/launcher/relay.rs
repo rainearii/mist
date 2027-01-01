@@ -2,6 +2,7 @@
 //! routing table so one blocked profile cannot stall other profiles.
 #[path = "../../../crates/mud-client/src/profile_protocol.rs"]
 mod protocol;
+use super::pulse;
 use protocol::{Incoming, Request, LIMIT};
 use std::{
     collections::BTreeMap,
@@ -53,9 +54,11 @@ impl Hub {
                 let peer = self.0.get_mut(name).unwrap();
                 peer.asks = false;
                 peer.prompt = None;
+                pulse::ring();
             }
             Ok(Request::Ssh(prompt)) if self.0[name].asks => {
                 self.0.get_mut(name).unwrap().prompt = Some(prompt);
+                pulse::ring();
             }
             Ok(Request::Broadcast(event, args)) if args.len() <= 128 && !event.is_empty() => {
                 self.send(Incoming::Event(name.into(), event, args), |other| other != name);
@@ -64,6 +67,7 @@ impl Hub {
                 if !target.is_empty() && target.len() <= 120 && !self.0.contains_key(&target) && self.1.is_none() =>
             {
                 self.1 = Some((name.to_owned(), target));
+                pulse::ring();
             }
             Ok(Request::Focus(target)) => self.send(Incoming::Focus, |other| other == target),
             _ => {}
@@ -83,6 +87,7 @@ impl Hub {
         line.push(b'\n');
         peer.sender.try_send(line).map_err(|_| "SSH reply unavailable.")?;
         peer.prompt = None;
+        pulse::ring();
         Ok(())
     }
     fn detach(&mut self, name: &str, key: &str) {
@@ -92,6 +97,7 @@ impl Hub {
                 self.1 = None;
             }
             self.notify();
+            pulse::ring();
         }
     }
 }

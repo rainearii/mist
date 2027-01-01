@@ -1,18 +1,13 @@
 //! The feed can only supply two programs at fixed names. Verify the original
 //! manifest bytes before decoding, then stream both files into a fresh folder.
 use super::*;
-use ed25519_dalek::{Signature, VerifyingKey};
-use reqwest::{blocking::Client, redirect::Policy, Url};
-use sha2::{Digest, Sha256};
+use mud_feed::{bounded, install, regular, Program, Source, MAX_META};
 use std::{
-    io::{Read, Seek},
     sync::{mpsc, Arc, Mutex},
     thread,
     time::Duration,
 };
 
-const MAX_META: u64 = 16384;
-const MAX_PROGRAM: u64 = 512 * 1024 * 1024;
 /// How long the starter waits for a running automatic update once the player
 /// has closed the desktop program, and once that program failed. A release
 /// that does not start must still be able to get its successor.
@@ -38,13 +33,6 @@ struct Manifest {
     loader: Option<Program>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Program {
-    bytes: u64,
-    sha256: String,
-}
-
 /// Writes `updates.json`. A feed and key can only be set once: with `feed` an existing file is kept and this
 /// fails, without it only `automatic` changes.
 pub(super) fn configure(root: &Path, feed: Option<(String, String)>, automatic: bool) -> Result<()> {
@@ -62,11 +50,8 @@ pub(super) fn configure(root: &Path, feed: Option<(String, String)>, automatic: 
         },
     };
     if automatic || create {
-        Source::new(&config.feed)?;
-        let key = VerifyingKey::from_bytes(&unhex(&config.public_key)?)?;
-        if key.is_weak() {
-            return Err("invalid update verification key".into());
-        }
+        source(&config.feed)?;
+        mud_feed::key(&config.public_key)?;
     }
     let mut file = tempfile::NamedTempFile::new_in(root)?;
     let bytes = serde_json::to_vec_pretty(&config)?;
@@ -109,221 +94,25 @@ pub(super) fn persist(mut file: tempfile::NamedTempFile, path: &Path, create: bo
     }
 }
 
-fn bounded(reader: impl Read) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    reader.take(MAX_META + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_META {
-        return Err("update metadata too large".into());
-    }
-    Ok(bytes)
-}
-
-fn regular(path: &Path) -> Result<fs::File> {
-    if !path.symlink_metadata()?.is_file() {
-        return Err("expected a regular file".into());
-    }
-    Ok(fs::File::open(path)?)
-}
-
 /// Reads a regular file of at most 16 KiB. Links are refused.
 pub(super) fn small(path: &Path) -> Result<Vec<u8>> {
     bounded(regular(path)?)
 }
 
-fn unhex<const N: usize>(s: &str) -> Result<[u8; N]> {
-    if s.len() != N * 2 || !s.is_ascii() {
-        return Err("invalid hex length".into());
-    }
-    let mut result = [0; N];
-    for (i, out) in result.iter_mut().enumerate() {
-        *out = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16)?;
-    }
-    Ok(result)
+fn source(feed: &str) -> Result<Source> {
+    Source::new(feed, |builder| builder)
 }
 
-enum Source {
-    Directory(PathBuf),
-    Https { client: Client, url: Url, github: bool },
+fn manifest(source: &Source, public_key: &str, platform: &str) -> Result<Manifest> {
+    let manifest: Manifest = serde_json::from_slice(&source.signed(public_key, platform)?)?;
+    if manifest.platform != platform || manifest.sequence == 0 {
+        return Err("wrong platform or invalid release number".into());
+    }
+    Ok(manifest)
 }
 
-/// `/OWNER/REPO/releases/`, the only GitHub path accepted as a feed.
-fn releases(path: &str) -> bool {
-    let parts: Vec<_> = path.split('/').collect();
-    matches!(parts[..], ["", owner, repo, "releases", ""] if !owner.is_empty() && !repo.is_empty())
-}
-
-/// GitHub answers a release download with a redirect to the tag and then to
-/// its file server. Follow only those two steps. `previous` starts with the
-/// requested address.
-fn follow(feed: &Url, previous: &[Url], next: &Url) -> bool {
-    let files = |url: &Url| {
-        matches!(
-            url.host_str(),
-            Some("release-assets.githubusercontent.com" | "objects.githubusercontent.com")
-        )
-    };
-    let tagged = format!("{}download/", feed.path());
-    next.scheme() == "https"
-        && next.port().is_none()
-        && next.username().is_empty()
-        && next.password().is_none()
-        && previous.len() <= 2
-        && !previous.iter().any(files)
-        && (files(next) || (next.host_str() == Some("github.com") && next.path().starts_with(&tagged)))
-}
-
-impl Source {
-    fn new(feed: &str) -> Result<Self> {
-        if Path::new(feed).is_absolute() {
-            return Ok(Self::Directory(feed.into()));
-        }
-        let url = Url::parse(feed)?;
-        if url.scheme() != "https"
-            || !url.path().ends_with('/')
-            || !url.username().is_empty()
-            || url.password().is_some()
-            || url.query().is_some()
-            || url.fragment().is_some()
-        {
-            return Err("feed must be an absolute directory or HTTPS base URL ending with /".into());
-        }
-        let github = url.host_str() == Some("github.com");
-        if github && (url.port().is_some() || !releases(url.path())) {
-            return Err("a GitHub feed must be https://github.com/OWNER/REPO/releases/".into());
-        }
-        let redirects = if github {
-            let feed = url.clone();
-            Policy::custom(move |attempt| {
-                if follow(&feed, attempt.previous(), attempt.url()) {
-                    attempt.follow()
-                } else {
-                    attempt.error("GitHub sent the download to an unexpected address")
-                }
-            })
-        } else {
-            Policy::none()
-        };
-        let client = Client::builder()
-            .https_only(true)
-            .connect_timeout(Duration::from_secs(5))
-            .referer(false)
-            .redirect(redirects)
-            .build()?;
-        Ok(Self::Https { client, url, github })
-    }
-
-    /// GitHub keeps every file of a release in one flat list, so the platform
-    /// is part of each name there.
-    fn metadata(&self, platform: &str, kind: &str) -> String {
-        match self {
-            Self::Https { github: true, .. } => format!("latest/download/{platform}.{kind}"),
-            _ => format!("latest.{kind}"),
-        }
-    }
-
-    fn program(&self, manifest: &Manifest, name: &str) -> String {
-        let (n, platform) = (manifest.sequence, &manifest.platform);
-        match self {
-            Self::Https { github: true, .. } => format!("download/build-{n}/{platform}-{name}"),
-            _ => format!("{n}/{name}"),
-        }
-    }
-
-    fn open(&self, path: &str) -> Result<Box<dyn Read>> {
-        match self {
-            Self::Directory(dir) => {
-                // Verbatim Windows paths (including canonicalized USB drives)
-                // require native separators, whereas a feed URL uses slashes.
-                let file = path.split('/').fold(dir.clone(), |base, part| base.join(part));
-                Ok(Box::new(regular(&file)?))
-            }
-            Self::Https { client, url, .. } => {
-                let small = path.ends_with(".json") || path.ends_with(".sig");
-                let response = client
-                    .get(url.join(path)?)
-                    .timeout(Duration::from_secs(if small { 10 } else { 180 }))
-                    .send()?;
-                if !response.status().is_success() {
-                    return Err(format!("update request failed: {}", response.status()).into());
-                }
-                Ok(Box::new(response))
-            }
-        }
-    }
-
-    fn manifest(&self, public_key: &str, platform: &str) -> Result<Manifest> {
-        let key = VerifyingKey::from_bytes(&unhex(public_key)?)?;
-        let bytes = bounded(self.open(&self.metadata(platform, "json"))?)?;
-        let sig = Signature::from_slice(&bounded(self.open(&self.metadata(platform, "sig"))?)?)?;
-        key.verify_strict(&bytes, &sig)?;
-        let manifest: Manifest = serde_json::from_slice(&bytes)?;
-        if manifest.platform != platform || manifest.sequence == 0 {
-            return Err("wrong platform or invalid release number".into());
-        }
-        Ok(manifest)
-    }
-}
-
-fn install(source: &Source, remote: &str, spec: &Program, path: &Path) -> Result<()> {
-    download(
-        || source.open(remote),
-        !matches!(source, Source::Directory(_)),
-        spec,
-        path,
-    )
-}
-
-fn download(
-    mut open: impl FnMut() -> Result<Box<dyn Read>>,
-    mut retry_partial: bool,
-    spec: &Program,
-    path: &Path,
-) -> Result<()> {
-    if !(1..=MAX_PROGRAM).contains(&spec.bytes) {
-        return Err("invalid program size".into());
-    }
-    let expected = unhex::<32>(&spec.sha256)?;
-    let mut out = fs::File::create_new(path)?;
-    let mut buf = [0u8; 65536];
-    loop {
-        let mut input = open()?;
-        let mut hasher = Sha256::new();
-        let mut total = 0;
-        loop {
-            let n = match input.read(&mut buf) {
-                Ok(0) => break,
-                Ok(n) => n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(_) if retry_partial && total > 0 && total < spec.bytes => break,
-                Err(e) => return Err(e.into()),
-            };
-            total += n as u64;
-            if total > spec.bytes {
-                return Err("program exceeds signed size".into());
-            }
-            hasher.update(&buf[..n]);
-            out.write_all(&buf[..n])?;
-        }
-        // Restart only a truncated network body. Reuse the private staging
-        // file, never a prefix of its contents or a different manifest.
-        if retry_partial && total > 0 && total < spec.bytes {
-            retry_partial = false;
-            out.set_len(0)?;
-            out.rewind()?;
-            continue;
-        }
-        if total != spec.bytes || hasher.finalize()[..] != expected {
-            return Err("release integrity check failed".into());
-        }
-        break;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        out.set_permissions(fs::Permissions::from_mode(0o755))?;
-    }
-    out.sync_all()?;
-    Ok(())
+fn program(source: &Source, manifest: &Manifest, name: &str) -> String {
+    source.program(manifest.sequence, name, &format!("{}-{name}", manifest.platform))
 }
 
 fn read_config(root: &Path) -> Result<Config> {
@@ -332,9 +121,9 @@ fn read_config(root: &Path) -> Result<Config> {
 
 /// Reads the feed's signed description of its newest release.
 fn newest(config: &Config) -> Result<(Source, Manifest)> {
-    let source = Source::new(&config.feed)?;
+    let source = source(&config.feed)?;
     let platform = format!("{}-{}", env::consts::OS, env::consts::ARCH);
-    let manifest = source.manifest(&config.public_key, &platform)?;
+    let manifest = manifest(&source, &config.public_key, &platform)?;
     Ok((source, manifest))
 }
 
@@ -345,14 +134,14 @@ fn stage(root: &Path, source: &Source, manifest: &Manifest) -> Result<tempfile::
         .tempdir_in(root.join("versions"))?;
     for (name, spec) in [("mist-client", &manifest.client), ("mist-desktop", &manifest.desktop)] {
         let name = executable(name);
-        install(source, &source.program(manifest, &name), spec, &dir.path().join(&name))?;
+        install(source, &program(source, manifest, &name), spec, &dir.path().join(&name))?;
     }
     if let Some(loader) = &manifest.loader {
         if !cfg!(windows) {
             return Err("unexpected Windows loader for this platform".into());
         }
         const NAME: &str = "WebView2Loader.dll";
-        install(source, &source.program(manifest, NAME), loader, &dir.path().join(NAME))?;
+        install(source, &program(source, manifest, NAME), loader, &dir.path().join(NAME))?;
     }
     Ok(dir)
 }
@@ -497,6 +286,7 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     use serde_json::json;
+    use sha2::{Digest, Sha256};
 
     #[test]
     #[ignore = "downloads the signed Windows release from the GitHub feed in MIST_GITHUB_FEED"]
@@ -505,8 +295,8 @@ mod tests {
     }
 
     fn windows_download(feed: &str) -> Result<()> {
-        let source = Source::new(feed)?;
-        let manifest = source.manifest(&env::var("MUD_UPDATE_PUBLIC_KEY")?, "windows-x86_64")?;
+        let source = source(feed)?;
+        let manifest = manifest(&source, &env::var("MUD_UPDATE_PUBLIC_KEY")?, "windows-x86_64")?;
         let temp = tempfile::tempdir()?;
         for (name, spec) in [
             ("mist-client.exe", Some(&manifest.client)),
@@ -514,181 +304,15 @@ mod tests {
             ("WebView2Loader.dll", manifest.loader.as_ref()),
         ] {
             if let Some(spec) = spec {
-                install(&source, &source.program(&manifest, name), spec, &temp.path().join(name))?;
+                install(
+                    &source,
+                    &program(&source, &manifest, name),
+                    spec,
+                    &temp.path().join(name),
+                )?;
             }
         }
         Ok(())
-    }
-
-    /// A small file from a public release that is not ours. It shows that the
-    /// client really follows the redirects of GitHub and that a feed cannot
-    /// be led into another repository.
-    #[test]
-    #[ignore = "asks github.com"]
-    fn github_redirects_are_followed_only_for_the_feed() -> Result<()> {
-        let source = Source::new("https://github.com/cli/cli/releases/")?;
-        let mut text = String::new();
-        source
-            .open("download/v2.0.0/gh_2.0.0_checksums.txt")?
-            .read_to_string(&mut text)?;
-        assert!(text.contains("gh_2.0.0_windows_amd64.zip"));
-        // The newest release has no file of ours: the first redirect works, then 404.
-        let error = source.open("latest/download/windows-x86_64.json").err().unwrap();
-        assert!(error.to_string().contains("404"), "{error}");
-
-        let Source::Https { client, .. } = Source::new("https://github.com/cli/other/releases/")? else {
-            panic!("expected an HTTPS feed");
-        };
-        let error = client
-            .get("https://github.com/cli/cli/releases/latest/download/windows-x86_64.json")
-            .send()
-            .unwrap_err();
-        assert!(error.is_redirect(), "{error}");
-        // Every other feed still refuses all redirects.
-        let Source::Https { client, .. } = Source::new("https://example.org/feed/")? else {
-            panic!("expected an HTTPS feed");
-        };
-        let reply = client
-            .get("https://github.com/cli/cli/releases/download/v2.0.0/gh_2.0.0_checksums.txt")
-            .send()?;
-        assert!(reply.status().is_redirection());
-        Ok(())
-    }
-
-    #[test]
-    fn github_feed_names_and_redirects() -> Result<()> {
-        for bad in [
-            "https://github.com/",
-            "https://github.com/owner/mist/",
-            "https://github.com/owner/mist/releases/download/",
-            "https://github.com//mist/releases/",
-            "https://github.com/owner//releases/",
-            "https://github.com:8443/owner/mist/releases/",
-        ] {
-            assert!(Source::new(bad).is_err(), "{bad}");
-        }
-        let feed = "https://github.com/owner/mist/releases/";
-        let source = Source::new(feed)?;
-        let spec = || Program {
-            bytes: 1,
-            sha256: String::new(),
-        };
-        let manifest = Manifest {
-            sequence: 9,
-            platform: "linux-x86_64".into(),
-            client: spec(),
-            desktop: spec(),
-            loader: None,
-        };
-        assert_eq!(
-            source.metadata("linux-x86_64", "sig"),
-            "latest/download/linux-x86_64.sig"
-        );
-        assert_eq!(
-            source.program(&manifest, "mist-client"),
-            "download/build-9/linux-x86_64-mist-client"
-        );
-        let plain = Source::new("https://example.org/feed/")?;
-        assert_eq!(plain.metadata("linux-x86_64", "sig"), "latest.sig");
-        assert_eq!(plain.program(&manifest, "mist-client"), "9/mist-client");
-
-        let feed = Url::parse(feed)?;
-        let url = |text: &str| Url::parse(text).unwrap();
-        let start = url("https://github.com/owner/mist/releases/latest/download/linux-x86_64.json");
-        let tag = url("https://github.com/owner/mist/releases/download/build-9/linux-x86_64.json");
-        let file = url("https://release-assets.githubusercontent.com/a/b?sig=c");
-        assert!(follow(&feed, std::slice::from_ref(&start), &tag));
-        assert!(follow(&feed, std::slice::from_ref(&tag), &file));
-        assert!(follow(&feed, &[start.clone(), tag.clone()], &file));
-        assert!(follow(
-            &feed,
-            std::slice::from_ref(&tag),
-            &url("https://objects.githubusercontent.com/a")
-        ));
-        // At most two steps, and the file server is the last one.
-        assert!(!follow(&feed, &[start.clone(), tag.clone(), tag.clone()], &file));
-        assert!(!follow(&feed, std::slice::from_ref(&file), &file));
-        assert!(!follow(&feed, std::slice::from_ref(&file), &tag));
-        for bad in [
-            "http://release-assets.githubusercontent.com/a",
-            "https://release-assets.githubusercontent.com:8443/a",
-            "https://user@release-assets.githubusercontent.com/a",
-            "https://:pass@release-assets.githubusercontent.com/a",
-            "https://release-assets.githubusercontent.com.example.org/a",
-            "https://raw.githubusercontent.com/owner/mist/a",
-            "https://example.org/owner/mist/releases/download/build-9/a",
-            "https://github.com/owner/other/releases/download/build-9/a",
-            "https://github.com/owner/mist/releases/download/../../other/a",
-            "https://github.com/owner/mist/archive/a",
-            "https://github.com/login",
-        ] {
-            assert!(!follow(&feed, std::slice::from_ref(&start), &url(bad)), "{bad}");
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn partial_network_body_restarts_once_from_zero() -> Result<()> {
-        struct Broken;
-        impl Read for Broken {
-            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-                Err(io::Error::other("incomplete body"))
-            }
-        }
-        let tmp = tempfile::tempdir()?;
-        let spec = Program {
-            bytes: 4,
-            sha256: Sha256::digest(b"good").iter().map(|b| format!("{b:02x}")).collect(),
-        };
-        for (i, (first, second, network, tries, success)) in [
-            ("x", "good", true, 2, true),
-            ("bad", "good", true, 2, true),
-            ("bad", "x", true, 2, false),
-            ("bad", "fake", true, 2, false),
-            ("fake", "good", true, 1, false),
-            ("oversize", "good", true, 1, false),
-            ("bad", "good", false, 1, false),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let mut calls = 0;
-            let path = tmp.path().join(i.to_string());
-            let result = download(
-                || {
-                    calls += 1;
-                    if calls == 1 && first == "x" {
-                        return Ok(Box::new(first.as_bytes().chain(Broken)));
-                    }
-                    Ok(Box::new(if calls == 1 { first } else { second }.as_bytes()))
-                },
-                network,
-                &spec,
-                &path,
-            );
-            assert_eq!(calls, tries);
-            assert_eq!(result.is_ok(), success);
-            if success {
-                assert_eq!(fs::read(path)?, b"good");
-            }
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn feed_policy_and_limits() {
-        for bad in [
-            "http://localhost/",
-            "https://user@server/",
-            "https://server/file",
-            "relative",
-            "https://server/?key=bad",
-        ] {
-            assert!(Source::new(bad).is_err());
-        }
-        assert!(Source::new("https://example.invalid/mud/").is_ok());
-        assert!(bounded(io::repeat(1)).is_err());
-        assert!(unhex::<32>("aa").is_err());
     }
 
     #[test]

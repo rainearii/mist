@@ -15,6 +15,7 @@ import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.MetricAffectingSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.URLSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -26,9 +27,11 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.function.Consumer;
 
 /** The parts that the screens of {@link MainActivity} are made of. */
 final class Views {
@@ -166,6 +169,50 @@ final class Views {
                     info.getExtras().putCharSequence("AccessibilityNodeInfo.roleDescription", name);
             }
         });
+    }
+
+    /** A switch with an explanation, which a screen reader reads with it. */
+    Switch toggle(String label, String about, boolean on, Consumer<Boolean> action) {
+        SpannableString text = new SpannableString(about.isEmpty() ? label : label + "\n" + about);
+        if (!about.isEmpty()) {
+            text.setSpan(new RelativeSizeSpan(.875f), label.length(), text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new ForegroundColorSpan(QUIET), label.length(), text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        Switch view = new Switch(activity);
+        view.setText(text);
+        if (about.contains("M*st"))
+            view.setContentDescription(text.toString().replace("M*st", "Mist"));
+        view.setTextSize(16);
+        view.setMinHeight(size(56));
+        view.setPadding(size(4), 0, size(4), 0);
+        view.setSwitchPadding(size(12));
+        view.setChecked(on);
+        view.setOnCheckedChangeListener((any, now) -> action.accept(now));
+        return view;
+    }
+
+    /** A framed part of a page that says something new. */
+    LinearLayout card(String title) {
+        LinearLayout card = column();
+        GradientDrawable frame = new GradientDrawable();
+        frame.setColor(0xff13272b);
+        frame.setStroke(Math.max(1, size(1)), MAIN);
+        frame.setCornerRadius(size(8));
+        card.setBackground(frame);
+        card.setPadding(size(14), size(12), size(14), size(10));
+        card.addView(heading(title, 16));
+        LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(FILL, WRAP);
+        space.topMargin = size(14);
+        card.setLayoutParams(space);
+        return card;
+    }
+
+    /** Two buttons beside each other, the first one is the usual choice. */
+    View pair(String first, Runnable yes, String second, Runnable no) {
+        LinearLayout pair = new LinearLayout(activity);
+        pair.addView(wide(first, MAIN, yes), new LinearLayout.LayoutParams(0, WRAP, 1));
+        pair.addView(wide(second, OTHER, no), new LinearLayout.LayoutParams(0, WRAP, 1));
+        return pair;
     }
 
     /** A line that opens another page. */

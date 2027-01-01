@@ -247,6 +247,11 @@ python3 tools/github_release.py --feed target/windows-feed --feed target/linux-f
   --output target/github-129 target/dist-129/* target/setup-129/* target/linux-dist-129/*
 ```
 
+The Android app has a feed of its own. Put the signed app into a folder as
+`mist-android-129.apk`, run `tools/portable.py publish --target android` with that folder as
+`--bin`, and add the result as another `--feed`. Build the app with `--updates`
+[first](../mobile/android/README.md#build), and give it the release number as `--version`.
+
 This checks every signature, size, hash and builder path and copies the
 files under their release names. It uploads nothing. Create a draft release
 with the tag `build-129`, attach all the files and publish it when the upload

@@ -20,6 +20,7 @@ use std::{
     process::{Child, Command, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
+        mpsc::{sync_channel, RecvTimeoutError},
         Arc, Mutex, OnceLock,
     },
     thread,
@@ -741,6 +742,7 @@ fn watch(
     let requests = pending.clone();
     let focus = Arc::new(AtomicBool::new(false));
     let focus_request = focus.clone();
+    let (wake, woken) = sync_channel(1);
     thread::spawn(move || {
         for bytes in stderr.split(b'\n').map_while(Result::ok) {
             let text = String::from_utf8_lossy(&bytes);
@@ -748,10 +750,12 @@ fn watch(
             if let Some(id) = line.strip_prefix("MudFocus: ") {
                 if id == key {
                     focus_request.store(true, Ordering::Release);
+                    let _ = wake.try_send(());
                 }
             } else if line.starts_with("MudWindow:") {
                 if let Some(delta) = resize_delta(line, &key) {
                     *requests.lock().unwrap() = Some(delta);
+                    let _ = wake.try_send(());
                 }
             } else if !line.contains(&key) && !line.contains(&token) {
                 diagnostic(&mut io::stderr(), line);
@@ -759,7 +763,6 @@ fn watch(
         }
     });
     loop {
-        // Bound the rate even if a script repeatedly requests sizes.
         if focus.swap(false, Ordering::AcqRel) {
             let _ = window.unminimize();
             let _ = window.set_focus();
@@ -772,7 +775,14 @@ fn watch(
         }
         let result = child.lock().unwrap().try_wait();
         match result {
-            Ok(None) => thread::sleep(Duration::from_millis(200)),
+            Ok(None) => {
+                // The end of its output tells that the client is gone. Looking is only for a client
+                // whose output a descendant keeps open, so it can be rare.
+                if woken.recv_timeout(Duration::from_secs(1)) != Err(RecvTimeoutError::Timeout) {
+                    // Bound the rate even if a script repeatedly requests sizes.
+                    thread::sleep(Duration::from_millis(200));
+                }
+            }
             Ok(Some(status)) => return status.code().unwrap_or(1),
             Err(_) => return 1,
         }

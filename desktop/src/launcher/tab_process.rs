@@ -101,19 +101,19 @@ pub fn start(
 impl Monitor {
     fn run(&self, rx: Receiver<Result<Event, ()>>, callback: &impl Fn(Event)) -> bool {
         let mut ready = false;
-        let interval = Duration::from_millis(100);
         loop {
-            match rx.recv_timeout(interval) {
+            // The end of its output tells that the client is gone. Looking is only for a client whose
+            // output a descendant keeps open, so it can be rare: each look wakes this process.
+            match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Ok(event)) => {
                     ready |= matches!(event, Event::Ready(_));
                     callback(event);
                 }
                 Ok(Err(())) => return false,
                 Err(RecvTimeoutError::Disconnected) if !ready => return false,
-                Err(RecvTimeoutError::Disconnected) => thread::sleep(interval),
+                Err(RecvTimeoutError::Disconnected) => thread::sleep(Duration::from_millis(100)),
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            // A descendant can keep stderr open after the game host exits.
             match self.session.child.lock().unwrap().try_wait() {
                 Ok(Some(status)) => return ready && status.success(),
                 Ok(None) => {}
@@ -170,6 +170,35 @@ mod tests {
     use super::*;
     use crate::QUIT_TIME;
     use std::time::Instant;
+
+    #[test]
+    fn the_end_of_a_client_is_noticed_at_once_and_soon_if_its_output_stays_open() {
+        for (script, limit) in [
+            ("sleep 0.3", 700),
+            // The sleeping descendant keeps the output open.
+            ("sleep 3 & sleep 0.3", 1900),
+        ] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let began = Instant::now();
+            let mut cmd = Command::new("sh");
+            // Without an open console the end of the output is enough.
+            let ready = format!("echo 'Console: http://127.0.0.1:9/#{}' >&2; {script}", "cd".repeat(32));
+            cmd.args(["-c", &ready]);
+            let _tab = start(cmd, "test".into(), false, move |event| {
+                let _ = tx.send(match event {
+                    Event::Ready(_) => "ready",
+                    Event::Exit(true) => "ended well",
+                    _ => "something else",
+                });
+            })
+            .unwrap();
+            for want in ["ready", "ended well"] {
+                assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), want);
+            }
+            let took = began.elapsed();
+            assert!(took < Duration::from_millis(limit), "{script}: {took:?}");
+        }
+    }
 
     #[test]
     fn a_tab_that_closes_never_waits_for_its_client() {

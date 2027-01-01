@@ -643,6 +643,9 @@ const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 /// its browser part work. The page gives up on a client after 6 seconds.
 const REST: std::time::Duration = std::time::Duration::from_secs(4);
 
+/// How often to look while a page rests. Every look wakes this process and reads a file.
+const LOOK: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// A browser opens 6 connections to one address for all its pages. If resting pages held them all,
 /// a command would wait for one of them. More pages than this are answered after [`HOLD`].
 const RESTING: usize = 3;
@@ -675,8 +678,9 @@ async fn next_news(
     shared: &Arc<SharedTheme>,
 ) {
     let began = std::time::Instant::now();
+    let mut look = HOLD;
     loop {
-        let quiet = tokio::time::timeout(HOLD, async {
+        let quiet = tokio::time::timeout(look, async {
             if rx.changed().await.is_err() {
                 // The session is over. An answer at once would only be asked again.
                 std::future::pending::<()>().await;
@@ -691,6 +695,7 @@ async fn next_news(
         if interrupt.busy_for() >= BUSY || shared_theme(shared).await.is_some_and(|theme| shown != theme.name()) {
             return;
         }
+        look = LOOK;
     }
 }
 
@@ -2129,7 +2134,7 @@ mod tests {
             },
         );
         assert!(news >= late && news < late + HOLD / 2, "news took {news:?}");
-        assert!(theme >= late && theme < late + 3 * HOLD, "a theme took {theme:?}");
+        assert!(theme >= late && theme < late + LOOK + HOLD, "a theme took {theme:?}");
     }
 
     #[tokio::test]

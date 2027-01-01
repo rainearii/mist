@@ -1,6 +1,6 @@
 //! The strip only gets opaque IDs and display names. No game URL crosses its IPC boundary.
 use super::{
-    tab_menu,
+    pulse, tab_menu,
     tab_model::Model,
     tab_process::{self, Event, Handle},
     tab_views as views, Launcher, Result,
@@ -11,7 +11,7 @@ use std::{
     process::Command,
     sync::{
         atomic::{AtomicUsize, Ordering},
-        Mutex,
+        Mutex, MutexGuard,
     },
     time::{Duration, Instant},
 };
@@ -38,6 +38,13 @@ struct Desk {
 }
 
 impl Tabs {
+    /// For reading and changing. The look around that this rings for waits for the lock, so it sees the change.
+    fn change(&self) -> MutexGuard<'_, Desk> {
+        let desk = self.inner.lock().unwrap();
+        pulse::ring();
+        desk
+    }
+
     /// The windows whose strip shows something else than it should.
     pub(super) fn stale(&self, app: &AppHandle) -> Vec<String> {
         let desk = self.inner.lock().unwrap();
@@ -75,7 +82,7 @@ fn create(app: &AppHandle, group: &str) -> Result<()> {
     let name = group.to_owned();
     views::create(app, group, move || {
         let tabs = handle.state::<Tabs>();
-        let mut desk = tabs.inner.lock().unwrap();
+        let mut desk = tabs.change();
         let ids = desk.model.ids(&name);
         if ids.len() > 1 {
             desk.confirming.insert(name.clone());
@@ -92,12 +99,12 @@ pub fn start(app: AppHandle, cmd: Command, name: String, asks: bool) -> Result<(
     let id = unique()?;
     let key = id.clone();
     let tabs = app.state::<Tabs>();
-    let mut desk = tabs.inner.lock().unwrap();
+    let mut desk = tabs.change();
     let handle = app.clone();
     let profile = name.clone();
     let child = tab_process::start(cmd, name, asks, move |event| {
         let tabs = handle.state::<Tabs>();
-        let mut desk = tabs.inner.lock().unwrap();
+        let mut desk = tabs.change();
         match event {
             Event::Exit(ok) => {
                 let open = desk.processes.contains_key(&key);
@@ -151,7 +158,7 @@ pub(super) fn close_all(app: &AppHandle, limit: Duration) -> bool {
     let end = Instant::now() + limit;
     loop {
         {
-            let mut desk = tabs.inner.lock().unwrap();
+            let mut desk = tabs.change();
             for id in desk.processes.keys().cloned().collect::<Vec<_>>() {
                 desk.close(app, &id);
             }
@@ -169,7 +176,7 @@ pub(super) fn close_all(app: &AppHandle, limit: Duration) -> bool {
 /// A console page is ready to hear about its window.
 pub(super) fn loaded(app: &AppHandle, id: &str) {
     let tabs = app.state::<Tabs>();
-    let desk = tabs.inner.lock().unwrap();
+    let desk = tabs.change();
     if let Some(group) = desk.model.group(id) {
         desk.tell(app, &group);
     }
@@ -178,7 +185,7 @@ pub(super) fn loaded(app: &AppHandle, id: &str) {
 /// The window came to a display with another scale, so its strip has another height.
 pub(super) fn rescaled(app: &AppHandle, group: &str) {
     let tabs = app.state::<Tabs>();
-    let desk = tabs.inner.lock().unwrap();
+    let desk = tabs.change();
     desk.tell(app, group);
 }
 
@@ -186,7 +193,7 @@ pub(super) fn rescaled(app: &AppHandle, group: &str) {
 /// one, or the window menu. All but the click are obeyed from the active tab only.
 pub(super) fn shortcut(app: &AppHandle, id: &str, key: &str) {
     let tabs = app.state::<Tabs>();
-    let mut desk = tabs.inner.lock().unwrap();
+    let mut desk = tabs.change();
     let Some(group) = desk.model.group(id) else { return };
     if key == "mist-Pane" {
         // The click already gave it the keyboard. A late one must not bring back
@@ -486,7 +493,7 @@ pub async fn profile_tabs(
         .to_owned();
     tauri::async_runtime::spawn_blocking(move || {
         let tabs = app.state::<Tabs>();
-        let mut desk = tabs.inner.lock().unwrap();
+        let mut desk = tabs.change();
         if action != "menu" {
             return desk.action(&app, &group, &action, &id, &target);
         }

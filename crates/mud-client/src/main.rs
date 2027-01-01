@@ -1,5 +1,7 @@
 //! Telnet, TLS and SSH terminal host. Only the main thread owns Lua and the session.
 #![cfg_attr(target_os = "emscripten", allow(dead_code, unused))]
+#[cfg(any(target_os = "android", test))]
+mod app_update;
 mod area_graph;
 mod art;
 mod assets;
@@ -2377,6 +2379,22 @@ async fn main() -> ExitCode {
     // the code of the client itself. It also stops core dumps.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let _ = rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable);
+    #[cfg(target_os = "android")]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == app_update::SWITCH) {
+        // Its downloads wait, which this runtime's own thread must not.
+        let update = std::thread::spawn(|| {
+            let args: Vec<_> = std::env::args_os().skip(2).collect();
+            app_update::run(&args, io::stdout()).map_err(|error| error.to_string())
+        });
+        return match update.join() {
+            Ok(Ok(())) => ExitCode::SUCCESS,
+            Ok(Err(error)) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
 
 import build
 from notices import page as build_page
@@ -48,6 +49,16 @@ class Build(unittest.TestCase):
             for name in ("9.0.0", "36.1.0", "35.0.1"):
                 (Path(folder) / name).mkdir()
             self.assertEqual(build.newest(Path(folder)).name, "36.1.0")
+
+    def test_only_an_app_with_updates_may_install_apps(self):
+        plain, updating = build.manifest(None), build.manifest(Path("updates.json"))
+        for name in ("REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"):
+            self.assertNotIn(name, plain)
+            self.assertIn(f'<uses-permission android:name="android.permission.{name}" />', updating)
+        self.assertNotIn("<receiver", plain)
+        self.assertIn("<receiver", updating)
+        ElementTree.fromstring(plain)
+        ElementTree.fromstring(updating)
 
     def test_licences_name_every_part_and_stay_text(self):
         with mock.patch("notices.notices", return_value="A <b>notice</b>\n" + "\n".join(["", "=" * 78, "part <1>", "=" * 78, "", "Its text"])) as notices:

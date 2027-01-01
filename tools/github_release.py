@@ -2,7 +2,7 @@
 
 The updater reads https://github.com/OWNER/REPO/releases/ and expects the tag
 build-N, one PLATFORM.json with its PLATFORM.sig for each platform, and the
-programs as PLATFORM-NAME. Every feed comes from "portable.py publish".
+programs as PLATFORM-NAME, except mist-android-N.apk. Every feed comes from "portable.py publish".
 """
 import argparse
 import json
@@ -30,6 +30,10 @@ def collect(feeds, extra, output, key):
         meta, checked = verified(feed, key)
         numbers.add(meta["sequence"])
         for path in checked:
+            # Players also download the app by hand, so it has one name for both.
+            if path.suffix == ".apk":
+                add(path.name, path)
+                continue
             add(meta["platform"] + (path.suffix if path.stem == "latest" else f"-{path.name}"), path)
     if len(numbers) != 1:
         raise ValueError("all platforms need the same release number")

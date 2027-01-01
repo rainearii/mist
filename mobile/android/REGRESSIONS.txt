@@ -1,0 +1,5 @@
+Seen failing with the fault, passing without it.
+test_build.py, 01-JAN-2027: the permissions of updates in every app; its receiver in every app
+By hand in an emulator with Android 15, 01-JAN-2027: an update installs by itself after one tap; it waits for an open game, for a half filled form and while the app is on screen; an app with another key, a changed app, a changed list and no list are refused with the reason. Also: Later holds with automatic updates on; a downloaded build gives way to a newer one and goes when it is withdrawn, but stays when a look fails; an unread error keeps the update back; the setting stays closed during a game. None of these was seen failing with a fault put in.
+By hand on a phone with Android 17, 01-JAN-2027, a test app from a real GitHub release: an update installs by itself after one tap and the permission step; with automatic updates it waits while a game is open, installs when the game is closed and the app left, and keeps the games.
+Not tested: Android 8 to 14, 16, a download over a slow or limited connection.

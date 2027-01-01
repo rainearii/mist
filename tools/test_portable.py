@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
@@ -189,6 +190,32 @@ class PortableTest(unittest.TestCase):
         self.helper("publish", 3, *self.signing, success=False)
         actual = {p.relative_to(self.feed): p.read_bytes() for p in self.feed.rglob("*") if p.is_file()}
         self.assertEqual(actual, expected)
+
+    def test_android_app_has_its_own_signed_list(self):
+        app = self.programs / "mist-android-7.apk"
+        publish = ("publish", 7, "--target", "android", *self.signing)
+        self.helper(*publish, success=False)
+        app.write_bytes(b"no app")
+        self.helper(*publish, success=False)
+        for program in ("/home/builder/.cargo/registry/src/a.rs", "program"):
+            with zipfile.ZipFile(app, "w", zipfile.ZIP_DEFLATED) as apk:
+                apk.writestr("AndroidManifest.xml", "x")
+                apk.writestr("lib/arm64-v8a/libmist.so", program)
+            if program != "program":
+                self.helper(*publish, success=False)
+        self.helper(*publish)
+        self.assertEqual(json.loads((self.feed / "latest.json").read_bytes()), {
+            "sequence": 7, "platform": "android",
+            "app": {"bytes": app.stat().st_size, "sha256": hashlib.sha256(app.read_bytes()).hexdigest()},
+        })
+        der = subprocess.run(["openssl", "pkey", "-in", self.key, "-pubout", "-outform", "DER"], check=True, capture_output=True).stdout
+        out = self.feed.parent / "github"
+        collect = [sys.executable, ROOT / "tools/github_release.py", "--feed", self.feed, "--output", out, "--public-key", der[-32:].hex()]
+        subprocess.run(collect, check=True, capture_output=True)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["android.json", "android.sig", "mist-android-7.apk"])
+        shutil.rmtree(out)
+        (self.feed / "7" / app.name).write_bytes(b"swapped")
+        self.assertNotEqual(subprocess.run(collect, capture_output=True).returncode, 0)
 
 
 if __name__ == "__main__":

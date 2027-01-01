@@ -91,7 +91,7 @@ cover bundled native libraries, vendored Lua and shipped assets.
 
 Rows include target-specific, build and test dependencies. The users
 column groups direct parents by letter. A is mud-client, C mud-core,
-D mud-desktop, L mud-lua, N mud-net, P mud-package, T mist-properties
+D mud-desktop, F mud-feed, L mud-lua, N mud-net, P mud-package, T mist-properties
 and U mud-portable.
 
 Maintenance shows the saved RustSec unmaintained warnings. Clear means
@@ -111,7 +111,7 @@ through callers. Neither column establishes runtime safety.
 | `base64` 0.23.1 | A | MIT or Apache-2.0 | hit | Clear | Encodes and decodes byte buffers. |
 | `bitflags` 2.13.2 | C | MIT or Apache-2.0 | hit | Clear | Flag sets for core state. |
 | `dirs` 7.0.0 | A | MIT or Apache-2.0 | – | Clear | Resolves user directories from system settings. |
-| `ed25519-dalek` 3.0.0 | U | BSD-3-Clause | – | Clear | Verifies update signatures in memory. |
+| `ed25519-dalek` 3.0.0 | AFU | BSD-3-Clause | – | Clear | Verifies update signatures in memory. |
 | `embed-resource` 3.0.12 | U | MIT | – | Clear | Build only. Invokes Windows resource tools on local files. |
 | `encoding_rs` 0.8.44 | C | (Apache-2.0 OR MIT) AND BSD-3-Clause | hit | Clear | Converts server bytes and text in memory. |
 | `flate2` 1.1.11 | ANPT | MIT or Apache-2.0 | hit | Clear | Compression streams for wire traffic, archives and tests. |
@@ -127,31 +127,32 @@ through callers. Neither column establishes runtime safety.
 | `jsonwebtoken` 12.0.0 | A | MIT | – | Clear | Checks the signature and expiry of ID tokens for `--oidc`, in memory. |
 | `mio` 1.2.6 | L | MIT | hit | Clear | Connects and polls TCP streams for Lua sockets. |
 | `mlua` 0.12.3 | ALT | MIT | hit | Clear | Embeds Lua 5.1. File and socket access depend on exposed libraries and host callbacks. |
-| `mud-core` 0.7.2 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
-| `mud-lua` 0.7.2 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
-| `mud-net` 0.7.2 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
-| `mud-package` 0.7.2 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
+| `mud-core` 0.7.3 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
+| `mud-feed` 0.7.3 | AU | GPL-3.0-or-later | – | Local | Fetches and checks the signed release list and its downloads. |
+| `mud-lua` 0.7.3 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
+| `mud-net` 0.7.3 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
+| `mud-package` 0.7.3 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
 | `pcre2` 0.2.11 | C | Unlicense OR MIT | hit | Clear | Native regular expression matching on supplied text. |
 | `pcre2-sys` 0.2.10 | L | Unlicense OR MIT | hit | Clear | Native PCRE2 bindings for Lua patterns. |
 | `png` 0.18.1 | CDT | MIT or Apache-2.0 | – | Clear | Decodes images and writes map exports to supplied streams. |
 | `proptest` 1.12.0 | T | MIT or Apache-2.0 | hit | Clear | Test input generation. No server required. |
 | `rcgen` 0.14.12 | A | MIT or Apache-2.0 | – | Clear | Test only. Generates local TLS certificates. |
-| `reqwest` 0.13.5 | AU | MIT or Apache-2.0 | hit | Clear | HTTP downloads for the client and portable updater. |
+| `reqwest` 0.13.5 | AF | MIT or Apache-2.0 | hit | Clear | HTTP downloads for the client and the updaters. |
 | `roxmltree` 0.21.3 | CLP | MIT or Apache-2.0 | – | Clear | Parses supplied XML text. |
 | `rpassword` 7.5.5 | A | Apache-2.0 | hit | Clear | Reads SSH credentials from a terminal. |
 | `rusqlite` 0.41.1 | L | MIT | hit | Clear | Bundled SQLite opens local database files. |
 | `russh` 0.66.2 | A | Apache-2.0 | – | Clear | SSH sessions over TCP, using host and client key material. |
 | `rustix` 1.1.6 | AD | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | hit | Clear | Unix file descriptors, terminal controls and process APIs. |
-| `serde` 1.0.230 | ACDLTU | MIT or Apache-2.0 | hit | Clear | Converts typed values through supplied serializers. |
+| `serde` 1.0.230 | ACDFLTU | MIT or Apache-2.0 | hit | Clear | Converts typed values through supplied serializers. |
 | `serde_json` 1.0.157 | ACDLPTU | MIT or Apache-2.0 | hit | Clear | Parses and writes JSON buffers and streams. |
-| `sha2` 0.11.3 | ADTU | MIT or Apache-2.0 | hit | Clear | Hashes supplied data, including update payloads. |
+| `sha2` 0.11.3 | ADFTU | MIT or Apache-2.0 | hit | Clear | Hashes supplied data, including update payloads. |
 | `spellbook` 0.4.2 | A | MPL-2.0 | hit | Clear | Checks text using dictionaries loaded by the client. |
 | `ssh-key` 0.7.0 | D | MIT or Apache-2.0 | – | Clear | Generates and serializes desktop SSH keys. The launcher writes key files. |
 | `subtle` 2.6.1 | A | BSD-3-Clause | hit | Clear | Compares secrets in constant time. |
 | `tar` 0.4.47 | PT | MIT or Apache-2.0 | hit | Clear | Reads archive entries from a supplied stream. |
 | `tauri` 2.13.1 | D | MIT or Apache-2.0 | hit | Clear | Desktop webview, local assets and native command bridge. |
 | `tauri-build` 2.8.1 | D | MIT or Apache-2.0 | hit | Clear | Build only. Reads desktop configuration and prepares resources. |
-| `tempfile` 3.27.0 | ACDLTU | MIT or Apache-2.0 | hit | Clear | Creates temporary files and directories. |
+| `tempfile` 3.27.0 | ACDFLTU | MIT or Apache-2.0 | hit | Clear | Creates temporary files and directories. |
 | `time` 0.3.55 | L | MIT or Apache-2.0 | hit | Clear | Date and time conversions for Lua. |
 | `tokio` 1.54.2 | A | MIT | hit | Clear | Asynchronous sockets, local files and subprocesses. |
 | `tokio-rustls` 0.26.6 | A | MIT or Apache-2.0 | – | Clear | TLS over supplied streams. |

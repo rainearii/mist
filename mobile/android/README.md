@@ -11,8 +11,22 @@ It runs on Android 8 or later, on 64-bit ARM (phones) and x86-64 (emulators).
 
 Download the `.apk` file from the [releases](https://github.com/rainearii/mist/releases)
 and open it on the phone. Android asks whether your browser or file manager may install
-apps. The app is not in a store, and it does not look for updates: install the `.apk` of
-a newer release over the old one. Your games stay.
+apps. The app is not in a store.
+
+## Updates
+
+The app asks GitHub at most once a day, when you open it, whether there is a newer
+release. **My games** then shows it, and you choose **Update** or **Later**. The first time, Android
+asks you to allow M\*st to install apps. Your games stay.
+
+Under **My games → Updates** you can turn this off, or let updates install by
+themselves. They then download only on a connection without a data limit, and install when
+no game is open and you have left the app. Before Android 12, Android asks you to
+confirm each one.
+
+The app checks the signature, size and SHA-256 of every download, and Android refuses an
+app with another key. Releases up to 0.7.2 do not look for updates: install a newer
+`.apk` over them once.
 
 An app that you built yourself has another key. Remove it first, which also removes its
 games, scripts and maps.
@@ -35,6 +49,7 @@ Compile the client. For x86-64, use that name in place of `aarch64`:
     export CXX_aarch64_linux_android=$BIN/aarch64-linux-android26-clang++
     export AR_aarch64_linux_android=$BIN/llvm-ar
     export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CC_aarch64_linux_android
+    export RUSTFLAGS="--remap-path-prefix=$HOME=/builder" CFLAGS="-ffile-prefix-map=$HOME=/builder" CXXFLAGS="-ffile-prefix-map=$HOME=/builder"
     cargo build --locked --release -p mud-client --bin mist-client --target aarch64-linux-android
     $BIN/llvm-strip -o mist-arm64 target/aarch64-linux-android/release/mist-client
 
@@ -44,6 +59,11 @@ Then make the app:
 
 Repeat `--client` to put both processors in one file. Raise `--version` for every
 build that players should be able to install as an update.
+
+This app does not look for updates and cannot install anything, which is what a store
+wants. `--updates tools/updates.json` adds the updater and its permissions. The
+file names the feed and its public key, see
+[Updates from GitHub](../../docs/portable.md#updates-from-github).
 
 Without `--keystore`, the app is signed with a test key. A published app needs a
 release key, whose password `build.py` reads from standard input. Players can only

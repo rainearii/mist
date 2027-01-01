@@ -122,3 +122,7 @@ long: a shortened note opened again with the editor's words from before
 close: no last save while another one is on its way
 crates/mud-client/src/notepad.rs: a closing page refused as another window; the copy of a damaged note shown as a note
 Not tested: the real keyboards of Android and Windows, only the browser's own composing.
+crates/mud-client/src/app_update.rs, 01-JAN-2027, each alone: a list for another system taken; the same build offered again; the file left after a failed download; the signature not checked; the hash not checked (the last two in crates/mud-feed/src/lib.rs)
+tools/test_portable.py: any file published as the Android app
+tools/test_portable.py, 01-JAN-2027: an Android app whose client names the home folder of the builder
+crates/mud-client/src/bridge.rs: a look at the theme file only every 3 s

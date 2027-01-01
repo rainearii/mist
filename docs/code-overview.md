@@ -33,6 +33,7 @@ commands run elsewhere and send their results to it.
 | `crates/mud-package` | reads Mudlet packages and XML without running their scripts |
 | `crates/mud-client` | the `mist-client` program: connections, session, packages, replay, MCP and the local page server |
 | `crates/mud-portable` | the `mist` program in the download: starts the right version, updates and rolls back |
+| `crates/mud-feed` | reads a signed list of releases and downloads the programs in it, for `mist` and the Android app |
 | `desktop/` | the connection manager and game windows (Tauri). It is a separate Cargo workspace |
 | `ui/` | the game console in TypeScript, and its browser tests |
 | `web/` | the page and worker of the [browser version](browser.md) |
@@ -81,7 +82,7 @@ generated.
 | web pages opened from the portable version | `crates/mud-client/src/user_environment.rs`, `browser.rs` |
 | tabs in the desktop window | `desktop/src/launcher/tabs.rs`, `desktop/launcher/tabs.js` |
 | games side by side and the gaps between them | `desktop/src/launcher/tab_panes.rs` for the sizes, `tab_views.rs`, `desktop/launcher/tabs.js` |
-| updates | `crates/mud-portable/src/update.rs`, `desktop/src/launcher/old_versions.rs` for removing old versions |
+| updates | `crates/mud-feed`, `crates/mud-portable/src/update.rs`, `crates/mud-client/src/app_update.rs` and `Updates.java` for Android, `desktop/src/launcher/old_versions.rs` for removing old versions |
 
 ## Rules that hold everywhere
 

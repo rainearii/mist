@@ -66,6 +66,7 @@ public final class ConsoleActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        Updates.opened(this);
         Session.changed = update;
         update();
     }
@@ -76,6 +77,7 @@ public final class ConsoleActivity extends Activity {
         if (Session.changed == update)
             Session.changed = () -> {};
         closeQuestion();
+        Updates.left(this);
     }
 
     @Override
@@ -169,10 +171,12 @@ public final class ConsoleActivity extends Activity {
             byte[] data = Base64.decode(base64, Base64.DEFAULT);
             runOnUiThread(() -> {
                 saving = data;
+                Updates.unfinished = true;
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name), SAVE_FILE);
                 } catch (ActivityNotFoundException error) {
+                    Updates.unfinished = false;
                     Toast.makeText(ConsoleActivity.this, "No app can save files here", Toast.LENGTH_LONG).show();
                 }
             });
@@ -213,8 +217,10 @@ public final class ConsoleActivity extends Activity {
             else
                 Toast.makeText(this, "The file was not saved. Try again", Toast.LENGTH_LONG).show();
         }
-        if (request == SAVE_FILE)
+        if (request == SAVE_FILE) {
             saving = null;
+            Updates.unfinished = false;
+        }
     }
 
     private void ask(Session.Prompt prompt) {

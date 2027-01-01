@@ -191,6 +191,7 @@ fn plan(window: &Window, area: Area, count: usize) -> Plan {
     let mut screen = state.0.lock().unwrap();
     let plan = screen.sizes.entry(window.label().into()).or_default().plan(area, count);
     screen.plans.insert(window.label().into(), plan.clone());
+    super::pulse::ring(); // The strip shows the dividers.
     plan
 }
 

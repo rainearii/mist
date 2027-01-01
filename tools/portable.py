@@ -25,6 +25,26 @@ MAX_META = 16384
 PROGRAMS = {"client": "mist-client", "desktop": "mist-desktop"}
 
 
+def program_names(target, sequence):
+    """What a signed list names, and the file of each."""
+    if target == "android":
+        return {"app": f"mist-android-{sequence}.apk"}
+    return {field: executable(name, target) for field, name in PROGRAMS.items()}
+
+
+def check_android(path):
+    # Android itself checks the signature of the app. This only catches a wrong file.
+    if not zipfile.is_zipfile(path) or "AndroidManifest.xml" not in zipfile.ZipFile(path).namelist():
+        raise ValueError(f"expected an Android app at {path}")
+    # The app is compressed, so the check of the file itself sees nothing of its programs.
+    with zipfile.ZipFile(path) as app, tempfile.TemporaryDirectory() as tmp:
+        for name in app.namelist():
+            if name.endswith(".so"):
+                program = Path(tmp) / Path(name).name
+                program.write_bytes(app.read(name))
+                check_builder_paths(program)
+
+
 def native_platform():
     # Rust std::env::consts::{OS, ARCH}, used by mist.
     system = {"darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
@@ -36,8 +56,8 @@ def native_platform():
     return f"{system}-{arch}"
 
 
-def executable(name):
-    return name + (".exe" if os.name == "nt" else "")
+def executable(name, target=None):
+    return name + (".exe" if (target or native_platform()).startswith("windows") else "")
 
 
 def openssl(*args):
@@ -122,8 +142,7 @@ def check_windows_x64(path, *, dll=False):
     raise ValueError(f"expected a Windows x64 executable at {path}")
 
 
-def copy_program(source, dest, name, target):
-    filename = name + ".exe" if target == "windows-x86_64" else executable(name)
+def copy_program(source, dest, filename, target):
     src = source / filename
     if not src.is_file() or not 1 <= src.stat().st_size <= MAX_PROGRAM:
         raise ValueError(f"expected a nonempty program up to 512 MiB at {src}")
@@ -132,6 +151,8 @@ def copy_program(source, dest, name, target):
     if (target or native_platform()) == "windows-x86_64":
         check_windows_x64(out)
         check_builder_paths(out)
+    elif target == "android":
+        check_android(out)
     out.chmod(0o755)
     return out
 
@@ -199,9 +220,9 @@ def pack(args):
         release = root / "versions" / str(args.sequence)
         release.mkdir(parents=True)
         (root / "data").mkdir()
-        copy_program(args.bin, root, "mist", args.target)
+        copy_program(args.bin, root, executable("mist", args.target), args.target)
         for name in PROGRAMS.values():
-            copy_program(args.bin, release, name, args.target)
+            copy_program(args.bin, release, executable(name, args.target), args.target)
         include_loader(args, release)
         docs = {"docs/portable.md": "PORTABLE.md"}
         if (args.target or native_platform()) == "windows-x86_64":
@@ -219,7 +240,7 @@ def pack(args):
         shutil.copyfile(ROOT / "COPYING", root / "COPYING")
         (root / "THIRD-PARTY-NOTICES.txt").write_text(
             notices([args.target or native_platform()]), encoding="utf-8", newline="\n")
-        client = "mist-client.exe" if args.target == "windows-x86_64" else executable("mist-client")
+        client = executable("mist-client", args.target)
         (root / "SOURCE.txt").write_text(source_note(args.sequence, release / client), encoding="utf-8")
         write_json(root / "active.json", {
             "current": args.sequence, "previous": None, "highest": args.sequence,
@@ -288,7 +309,7 @@ def verified(feed, key):
     n, windows = meta["sequence"], meta["platform"] == "windows-x86_64"
     if type(n) is not int or not 0 < n < 2**63:
         raise ValueError("invalid release number")
-    names = {field: name + (".exe" if windows else "") for field, name in PROGRAMS.items()}
+    names = program_names(meta["platform"], n)
     if "loader" in meta:
         names["loader"] = "WebView2Loader.dll"
     for path in [manifest, sig, *(feed / str(n) / name for name in names.values())]:
@@ -301,6 +322,8 @@ def verified(feed, key):
         path = feed / str(n) / name
         if windows:
             check_windows_x64(path, dll=field == "loader")
+        elif field == "app":
+            check_android(path)
         check_builder_paths(path)
         with path.open("rb") as src:
             files[path] = hashlib.file_digest(src, "sha256").hexdigest()
@@ -323,7 +346,8 @@ def publish(args):
         raise ValueError(f"release {args.sequence} already exists")
     if latest.is_symlink() or signature.is_symlink() or latest.exists() != signature.exists():
         raise ValueError("incomplete or linked feed metadata")
-    manifest = {"sequence": args.sequence, "platform": args.target or native_platform()}
+    platform_name = args.target or native_platform()
+    manifest = {"sequence": args.sequence, "platform": platform_name}
     if latest.exists():
         if (not latest.is_file() or not signature.is_file()
                 or latest.stat().st_size > MAX_META or signature.stat().st_size != 64):
@@ -343,7 +367,7 @@ def publish(args):
                     "-inkey", public, "-in", latest, "-sigfile", signature)
         programs = stage / "programs"
         programs.mkdir()
-        for field, name in PROGRAMS.items():
+        for field, name in program_names(platform_name, args.sequence).items():
             path = copy_program(args.bin, programs, name, args.target)
             digest = hashlib.sha256()
             with path.open("rb") as binary:
@@ -367,13 +391,13 @@ def publish(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--target", choices=["windows-x86_64"], help="cross-package verified x64 Windows executables")
     shared.add_argument("--webview-loader", type=Path, help="x64 WebView2Loader.dll for a dynamically linked desktop")
     shared.add_argument("--bin", required=True, type=Path, help="directory of built native programs")
     shared.add_argument("--output", required=True, type=Path, help="destination directory")
     shared.add_argument("--sequence", required=True, type=int, help="positive release number")
     commands = parser.add_subparsers(required=True)
     options = argparse.ArgumentParser(add_help=False, parents=[shared])
+    options.add_argument("--target", choices=["windows-x86_64"], help="cross-package verified x64 Windows executables")
     options.add_argument("--feed", help="absolute directory or HTTPS base URL ending in /")
     options.add_argument("--public-key", type=Path, help="Ed25519 public PEM for verifying updates")
     options.add_argument("--automatic", action="store_true", help="update on desktop startup")
@@ -383,6 +407,7 @@ def main():
     dist.add_argument("--format", choices=["zip", "tar.gz"], default=None)
     dist.set_defaults(action=archive)
     feed = commands.add_parser("publish", parents=[shared], help="stage a signed release for this platform")
+    feed.add_argument("--target", choices=["windows-x86_64", "android"], help="verified x64 Windows executables, or mist-android-SEQUENCE.apk")
     feed.add_argument("--signing-key", required=True, type=Path, help="Ed25519 private PEM outside the feed")
     feed.set_defaults(action=publish)
     args = parser.parse_args()

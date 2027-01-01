@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.3 (January 2027)
+
+- Android: the app now tells you when there is a new version and can install it. It asks GitHub at most once a day.
+  Under **My games → Updates** you can turn that off, or let updates install by themselves. This
+  works for updates after 0.7.3, so install this one yourself.
+- M\*st uses less of the processor while nothing happens in a game.
+
 ## 0.7.2 (January 2027)
 
 - Pressing Escape twice in the script editor, Highlights or Variables no longer closes it without asking. Until now

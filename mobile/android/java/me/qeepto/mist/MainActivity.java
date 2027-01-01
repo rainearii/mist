@@ -20,6 +20,7 @@ import android.system.Os;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +32,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.Switch;
@@ -93,6 +95,12 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        Updates.opened(this);
+    }
+
     /** A game that fails at once returns here before Android has stopped this screen, so onStart is too rare. */
     @Override
     protected void onResume() {
@@ -109,16 +117,19 @@ public final class MainActivity extends Activity {
         super.onStop();
         if (Session.changed == update)
             Session.changed = () -> {};
+        Updates.left(this);
     }
 
     @Override
     protected void onDestroy() {
         network.shutdownNow();
+        if (!isChangingConfigurations())
+            Updates.unfinished = false;
         super.onDestroy();
     }
 
     private String outside() {
-        return Session.state.game + "\n" + Session.state.error + "\n" + readerOn();
+        return Session.state.game + "\n" + Session.state.error + "\n" + readerOn() + "\n" + Updates.get(this).outside();
     }
 
     private void refresh() {
@@ -132,6 +143,7 @@ public final class MainActivity extends Activity {
         drawn = outside();
         shown = true;
         keyButton = null;
+        Updates.unfinished = false;
         // TalkBack reads it when the page changes.
         setTitle(title.replace("M*st", "Mist"));
         Screen.show(this, page);
@@ -201,6 +213,7 @@ public final class MainActivity extends Activity {
         String message = Session.state.error;
         if (message == null)
             return;
+        Session.state.seen = true;
         TextView error = views.text("");
         views.announce(error, message);
         error.setTextIsSelectable(true);
@@ -216,6 +229,7 @@ public final class MainActivity extends Activity {
         column.setPadding(space, space, space, space);
         addTop(column, false);
         addError(column);
+        addUpdate(column);
         List<Game> games = Game.load(this);
         List<Listing> curated = Listing.curated(this);
         if (games.isEmpty()) {
@@ -247,6 +261,11 @@ public final class MainActivity extends Activity {
         column.addView(views.wide("Add a game", Views.OTHER, () -> connection(null, new Game(), null)));
         column.addView(views.wide("Import from MUSHclient", Views.OTHER, () -> choose(CHOOSE_WORLD)));
         column.addView(readerSwitch());
+        if (Updates.get(this).possible()) {
+            column.addView(views.line());
+            column.addView(views.row("Updates", Updates.get(this).looks() ? "On" : "Off", this::updates));
+            column.addView(views.line());
+        }
         column.addView(views.wide("Licences", Views.OTHER, this::licences));
         ScrollView scroll = views.scroll();
         scroll.addView(column);
@@ -265,20 +284,126 @@ public final class MainActivity extends Activity {
 
     /** For the games that the player opens from now on. */
     private Switch readerSwitch() {
-        Switch reader = new Switch(this);
-        reader.setText("Screen reader mode");
-        reader.setTextSize(16);
-        reader.setMinHeight(views.size(56));
-        reader.setPadding(views.size(4), 0, views.size(4), 0);
-        reader.setChecked(readerOn());
-        reader.setOnCheckedChangeListener((view, on) -> {
+        return views.toggle("Screen reader mode", "", readerOn(), on -> {
             try {
                 Files.write(Session.readerFile(this).toPath(), (on ? "on\n" : "off\n").getBytes(StandardCharsets.UTF_8));
             } catch (IOException error) {
                 toast("Screen reader mode could not be saved: " + error.getMessage());
             }
         });
-        return reader;
+    }
+
+    // Updates of the app.
+
+    private void addUpdate(LinearLayout column) {
+        Updates updates = Updates.get(this);
+        if (!updates.shown())
+            return;
+        String size = Math.max(1, updates.bytes / 1_000_000) + " MB", build = "build " + updates.found();
+        LinearLayout card;
+        if (updates.step == Updates.Step.ALLOW) {
+            card = views.card("Let M*st update itself?");
+            card.addView(views.note("Android asks you once to allow M*st to install apps. M*st uses this only for its own updates. Your games stay."));
+            card.addView(views.pair("Open the setting", this::allow, "Not now", updates::later));
+        } else if (updates.step == Updates.Step.DOWNLOADING) {
+            card = views.card("Downloading " + build);
+            TextView done = views.note("");
+            ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            card.addView(done);
+            card.addView(bar);
+            new Runnable() {
+                @Override
+                public void run() {
+                    bar.setMax(1000);
+                    bar.setProgress((int) (updates.progress() * 1000 / Math.max(1, updates.bytes)));
+                    done.setText(updates.progress() / 1_000_000 + " of " + size);
+                    if (updates.step == Updates.Step.DOWNLOADING && (bar.isAttachedToWindow() || bar.getTag() == null))
+                        bar.postDelayed(this, 500);
+                    bar.setTag(this);
+                }
+            }.run();
+            card.addView(views.wide("Stop", Views.OTHER, updates::stop));
+        } else if (updates.step == Updates.Step.INSTALLING) {
+            card = views.card("Installing " + build);
+            card.addView(views.note("M*st closes for this. Open it again when it is done."));
+        } else if (updates.step == Updates.Step.READY) {
+            card = views.card("Build " + updates.found() + " is downloaded");
+            addProblem(card);
+            if (Session.state.game != null) {
+                card.addView(views.note("It installs when no game is open."));
+            } else {
+                card.addView(views.note("M*st closes to install it. Open it again when it is done."));
+                card.addView(views.pair("Install", updates::now, "Later", updates::later));
+            }
+        } else {
+            card = views.card("A new version of M*st is ready");
+            card.addView(views.links("Build " + updates.found() + ", " + size + ". ", "What is new", updates.news()));
+            addProblem(card);
+            card.addView(views.pair(updates.problem == null ? "Update" : "Try again", updates::update, "Later", updates::later));
+        }
+        column.addView(card);
+    }
+
+    private void addProblem(LinearLayout column) {
+        if (Updates.get(this).problem == null)
+            return;
+        TextView text = views.text("");
+        views.announce(text, Updates.get(this).problem);
+        text.setTextIsSelectable(true);
+        column.addView(text);
+    }
+
+    private void allow() {
+        // Some versions of Android end an app when this setting changes.
+        if (Session.state.game != null) {
+            toast("Close " + Session.state.game + " first");
+            return;
+        }
+        try {
+            startActivity(Updates.get(this).setting());
+        } catch (ActivityNotFoundException error) {
+            toast("This device has no such setting. Look for “Install unknown apps” in Android’s settings.");
+        }
+    }
+
+    private void updates() {
+        Updates updates = Updates.get(this);
+        LinearLayout column = page("Updates", this::home, this::updates);
+        column.addView(views.toggle("Look for updates", "Asks GitHub at most once a day, when you open M*st.", updates.looks(), updates::setLooks));
+        column.addView(views.line());
+        String more = Build.VERSION.SDK_INT >= 31 ? "" : " You still tap Install.";
+        column.addView(views.toggle("Install updates by itself", "Downloads on Wi-Fi only and installs when no game is open." + more,
+                updates.installs(), on -> {
+                    updates.setInstalls(on);
+                    if (on && !updates.allowed())
+                        new AlertDialog.Builder(this)
+                                .setMessage("Android asks you once to allow M*st to install apps. M*st uses this only for its own updates.")
+                                .setNegativeButton("Not now", null)
+                                .setPositiveButton("Open the setting", (dialog, which) -> allow())
+                                .show();
+                }));
+        column.addView(views.line());
+        boolean looking = updates.step == Updates.Step.LOOKING;
+        if (updates.resting() || looking) {
+            Button look = views.wide(looking ? "Looking…" : "Look now", Views.OTHER, updates::look);
+            look.setEnabled(!looking);
+            column.addView(look);
+        }
+        String said = "This is build " + updates.build() + ".";
+        if (updates.looked() > 0 && !looking) {
+            String time = DateUtils.formatDateTime(this, updates.looked(), DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
+            said += " Last looked " + time + (updates.missed() ? " without an answer." : updates.found() > updates.build() ? ": build " + updates.found() + " is ready." : ": nothing new.");
+        }
+        TextView status = views.note("");
+        views.announce(status, said);
+        column.addView(status);
+        addProblem(column);
+        if (updates.found() > updates.build())
+            column.addView(views.wide("To the update", Views.MAIN, () -> {
+                updates.again();
+                mine();
+            }));
     }
 
     private static Listing listingOf(List<Listing> curated, Game game) {
@@ -650,6 +775,10 @@ public final class MainActivity extends Activity {
     }
 
     private void play(Game game) {
+        if (Updates.get(this).step == Updates.Step.INSTALLING) {
+            toast("M*st is installing its update");
+            return;
+        }
         String open = Session.state.game;
         if (open != null && !open.equals(game.name)) {
             toast("Close " + open + " first");
@@ -697,6 +826,7 @@ public final class MainActivity extends Activity {
     private void login(Game old, Game game, Listing listing) {
         Runnable leave = () -> game(old, game, listing);
         LinearLayout column = page("Sign in by itself", leave, null);
+        Updates.unfinished = true;
         boolean saved = old != null && Logins.has(this, old);
         column.addView(views.note(saved
                 ? "A login is saved for this game. To replace it, enter another."
@@ -749,6 +879,7 @@ public final class MainActivity extends Activity {
         boolean isNew = old == null && listing == null;
         Runnable leave = isNew ? this::home : () -> game(old, before, listing);
         LinearLayout column = page(isNew ? "Add a game" : "Connection", leave, null);
+        Updates.unfinished = true;
         key = before.key;
         EditText name = isNew ? views.field(column, "Name", before.name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS) : null;
         EditText host = views.field(column, "Address", before.host, Views.plain() | InputType.TYPE_TEXT_VARIATION_URI);
@@ -862,9 +993,13 @@ public final class MainActivity extends Activity {
     // Files from the phone.
 
     private void choose(int request) {
+        // The choice opens a form.
+        boolean before = Updates.unfinished;
+        Updates.unfinished = true;
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), request);
         } catch (ActivityNotFoundException error) {
+            Updates.unfinished = before;
             toast("This device has no app to choose a file with");
         }
     }
@@ -875,6 +1010,8 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        // Without a new form, this page has one only if it did before.
+        Updates.unfinished = keyButton != null;
         if (result != RESULT_OK || data == null || data.getData() == null)
             return;
         if (request == CHOOSE_WORLD) {

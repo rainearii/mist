@@ -51,7 +51,14 @@ axum = { version = "0.8", default-features = false, features = ["json", "query"]
 tokio = { version = "1", features = ["rt", "macros", "io-util", "sync", "time"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 
+# The app updates itself. The desktop has its own program for that, mud-portable.
+[target.'cfg(target_os = "android")'.dependencies]
+mud-feed = { path = "../mud-feed" }
+reqwest = { version = "0.13", default-features = false, features = ["blocking"] }
+
 [dev-dependencies]
+mud-feed = { path = "../mud-feed" }
+ed25519-dalek = "3"
 rcgen = { version = "0.14", default-features = false, features = ["pem", "aws_lc_rs"] }
 flate2 = "1"
 tokio = { version = "1", features = ["test-util"] }
