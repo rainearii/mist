@@ -126,3 +126,5 @@ crates/mud-client/src/app_update.rs, 01-JAN-2027, each alone: a list for another
 tools/test_portable.py: any file published as the Android app
 tools/test_portable.py, 01-JAN-2027: an Android app whose client names the home folder of the builder
 crates/mud-client/src/bridge.rs: a look at the theme file only every 3 s
+ui/retry-test.mjs, 01-JAN-2027: its own held request fails after the client quits (its case of quitting while it dials; failed once on GitHub)
+ui/quit-test.mjs, 01-JAN-2027: a closed connection counts as an error; every error counts as quit

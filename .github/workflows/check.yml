@@ -79,7 +79,34 @@ jobs:
           for page in ui/*-test.mjs; do
             node "$page" || { echo "::error::$page failed"; failed=1; }
           done
+          node web/test-desktop-client.mjs target/debug/mist-client || { echo "::error::web/test-desktop-client.mjs failed"; failed=1; }
           exit "$failed"
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the browser version
+        # The stage that the released image takes its page from.
+        run: |
+          docker build -f server/Dockerfile --target page --build-arg SOURCE_COMMIT="$GITHUB_SHA" -t page .
+          docker create --name page page
+          docker cp page:/site site
+      - name: Test it in Chromium
+        run: |
+          npm ci --prefix ui
+          npm ci --prefix server
+          npx --prefix ui playwright-core install --with-deps --only-shell chromium
+          export CHROMIUM="$(find ~/.cache/ms-playwright -name chrome-headless-shell -type f | head -n 1)"
+          node web/test.mjs site
+          node web/test-passkey.mjs site
+          node web/test-desktop-passkey.mjs --server site
 
   windows:
     runs-on: windows-2025

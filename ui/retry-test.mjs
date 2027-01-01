@@ -77,11 +77,19 @@ async function playing(name, args, run) {
   }
 }
 // The page as it is during an attempt that takes a while.
-const dial = page => page.route("**/state",async route => {
+// The client may be gone when a request goes on: only after `leaving` says that it was told to quit.
+const dial = (page, leaving=()=>false) => page.route("**/state",async route => {
   await pause(100); // The page does not have this state's tag, so the client would not wait.
   const headers = {...route.request().headers()};
   delete headers["if-none-match"];
-  const response = await route.fetch({headers}), state = await response.json();
+  let response, state;
+  try {
+    response = await route.fetch({headers});
+    state = await response.json();
+  } catch (error) {
+    if (!leaving()) throw error;
+    return route.abort();
+  }
   await route.fulfill({response,headers:{...response.headers(),etag:'"dialing"'},
     json:{...state,startupIdle:{canDial:false},retry:{...state.retry,at:null}}});
 });
@@ -209,14 +217,16 @@ try {
   });
   // Disconnect also ends the session while Mist waits, and while it dials.
   for (const dialing of [false,true]) play("end"+dialing,["--reconnect"],async ({page,child,text,down}) => {
+    let leaving = false;
     await down();
     await attempt(page,1);
     if (dialing) {
-      await dial(page);
+      await dial(page,()=>leaving);
       await text.filter({hasText:"Connecting…"}).waitFor();
     }
     page.on("dialog",dialog=>dialog.accept());
     const exited = once(child,"exit");
+    leaving = true;
     await page.keyboard.press("Alt+d");
     assert.equal((await Promise.race([exited,pause(8000).then(()=>["still open"])]))[0],0);
     await page.waitForSelector("#quit:disabled",{state:"attached"});

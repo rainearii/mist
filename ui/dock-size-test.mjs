@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { setTimeout as pause } from "node:timers/promises";
+import { quit } from "./quit.mjs";
 
 const binary = process.env.MUD_CLIENT ?? path.join(import.meta.dirname, "../target/debug/mist-client");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, headless: true });
@@ -32,9 +33,8 @@ async function start() {
   await until(() => /Console: .*#[0-9a-f]{64}/.test(log), "the client");
   const url = log.match(/Console: (http:\S+)/)[1];
   return { url, stop: async () => {
-    const exit = once(child, "exit"), { origin, hash } = new URL(url);
-    await fetch(origin + "/input", { method: "POST", body: '{"type":"quit"}',
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + hash.slice(1) } });
+    const exit = once(child, "exit");
+    await quit(log);
     await exit;
   } };
 }
