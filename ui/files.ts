@@ -130,7 +130,9 @@ namespace Files {
       if (reply.saved || t.text.live !== undefined && !reply.wait) t.sent = undefined;
       // The game may have answered before this page heard that the text was sent.
       if (t.text.said[0] === before) {
-        say(t,reply.message || (dirty(t) ? "Not saved" : "Saved"),reply.saved && !dirty(t) ? false : undefined);
+        // Opened again before this answer came: the tab already says that the changes are kept.
+        if (reply.saved || t.text.opened === opened || !dirty(t))
+          say(t,reply.message || (dirty(t) ? "Not saved" : "Saved"),reply.saved && !dirty(t) ? false : undefined);
         if (reply.wait) t.wait = window.setTimeout(() => {
           t.wait = undefined;
           say(t,"The game did not answer. Your text may not be saved there.");
@@ -452,7 +454,11 @@ namespace Files {
       folder = {path:now.path,entries:now.entries.sort((a,b) => flat(a)-flat(b) || order(a,b))};
       if (ofFolder) problem("");
       // Not over a path that the player is writing.
-      if (where !== document.activeElement || [was,asked].includes(where.value)) where.value = folder.path;
+      if (where.value !== folder.path && (where !== document.activeElement || [was,asked].includes(where.value))) {
+        where.value = folder.path;
+        // The next key replaces it, as it would have before the folder came.
+        if (where === document.activeElement) where.select();
+      }
       listed = undefined;
       paintList();
       if (moved) list.scrollTop = 0;

@@ -477,6 +477,37 @@ part("late",async (page,c) => {
   assert.match(await trouble(),/Not for you/);
 });
 
+// The first folder comes while the player is already in the field for a path. The next key must not land behind it.
+part("typed early",async (page,c) => {
+  let arrive;
+  const held = new Promise(done => arrive = done);
+  await page.route("**/notepad",async route => {
+    if (route.request().postData()?.includes('"folder"')) await held;
+    await route.continue();
+  });
+  await page.evaluate(() => document.getElementById("files-open").click());
+  await page.focus("#files-where");
+  assert.equal(await page.inputValue("#files-where"),"");
+  arrive();
+  await page.waitForFunction(() => document.getElementById("files-where").value === "/hall");
+  await page.keyboard.type(hello);
+  await page.keyboard.press("Enter");
+  await c.ready(page,c.all.get(hello).text);
+  assert.equal(c.log.filter(([name]) => name === "Client.Edit.Get").at(-1)[1].path,hello);
+});
+
+// The same folder once more leaves the cursor where the player put it.
+part("same folder",async (page,c) => {
+  await page.evaluate(() => document.getElementById("files-open").click());
+  await page.waitForFunction(() => document.getElementById("files-where").value === "/hall");
+  await page.focus("#files-where");
+  await page.keyboard.press("End");
+  c.game.send("Folder",{path:"/hall",entries:["new.txt"]});
+  await page.waitForFunction(() => document.getElementById("files-list").textContent.includes("new.txt"));
+  await page.keyboard.type("/x");
+  assert.equal(await page.inputValue("#files-where"),"/hall/x");
+});
+
 // The player asks for a file, and the game for a password.
 part("password",async (page,c) => {
   c.game.edit(door);
@@ -761,6 +792,31 @@ part("renewed",async (page,c) => {
 },`function store() mistOpenText("t.txt", "by the script", store) return false, "Sending" end
 tempRegexTrigger("^renew (.*)$", function() mistOpenText("t.txt", matches[2], store) end)
 tempRegexTrigger("^yes$", function() mistTextSaved("t.txt", true) end)`);
+
+// The same, but the page hears of the text that was opened again before the answer to its save.
+part("renewed first",async (page,c) => {
+  let arrive, answered = false;
+  const held = new Promise(done => arrive = done);
+  await page.route("**/notepad",async route => {
+    const response = await route.fetch();
+    if (route.request().postData()?.includes('"saveText"')) {
+      await held;
+      answered = true;
+    }
+    await route.fulfill({response});
+  });
+  c.game.say("renew start");
+  await c.ready(page,"start");
+  await page.fill(text,"mine");
+  await page.click("#files-save");
+  await status(page,"Your changes are kept");
+  arrive();
+  await c.kit.until(() => answered,"answered");
+  await page.waitForTimeout(300);
+  await status(page,"Your changes are kept");
+  assert.equal(await page.inputValue(text),"mine");
+},`function store() mistOpenText("t.txt", "by the script", store) return false, "Sending" end
+tempRegexTrigger("^renew (.*)$", function() mistOpenText("t.txt", matches[2], store) end)`);
 
 // A reload while the second save is on its way. Only the first has been answered.
 part("second",async (page,c) => {

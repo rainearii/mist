@@ -208,3 +208,6 @@ package-fonts-test.mjs, 02-JAN-2027, each by changing widgets.js (WIDGETS_JS): t
     package_fonts.rs (Rust): a family name with quotes or over 96 letters; files that are not fonts by name; no limit on
     the number of fonts, on one font and on all of them together.
 discord-note-test.mjs, 02-JAN-2027: a second open game that does not follow the answer; "Turn it off" taken as "Keep it on".
+files-answers-test.mjs, 02-JAN-2027, seen failing by changing files.js (FILES_JS): a path typed while the first folder arrives
+    went behind it; the same folder again moved the cursor; "Sending" over "Your changes are kept" when a script opened the
+    text again before the answer to the save.

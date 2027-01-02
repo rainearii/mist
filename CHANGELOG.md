@@ -9,6 +9,8 @@
   connected again. If a save gets no answer, M\*st tries again by itself.
 - [Fonts inside a package](docs/format.md#fonts-and-borders) now work, as in Mudlet.
 - M\*st in the browser, on your own server: the page loads faster when many players open it at the same time.
+- Files: a path that you type while the first folder is still loading no longer ends up behind the name of that folder.
+  When a script opens a text again while it is being saved, the window says that your changes are kept.
 
 ## 0.7.4 (January 2027)
 
