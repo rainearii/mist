@@ -358,6 +358,7 @@ pub fn publish_with_startup(
     snapshot["luaErrors"] = lua_errors(session);
     snapshot["luaSources"] = lua_sources(session);
     snapshot["texts"] = crate::texts::snapshot(session);
+    snapshot["files"] = session.game_texts.borrow().files();
     snapshot["encoding"] = json!(state.wire.encoding);
     snapshot["encodings"] = json!(mud_core::encoding::SERVER_ENCODINGS);
     let snapshot = snapshot.to_string();

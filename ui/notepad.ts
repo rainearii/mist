@@ -1,44 +1,36 @@
-// Notes for one saved game, and texts that packages open here, one tab each. The panel stays open
-// during play, so it is not a <dialog>: an open dialog pauses menu shortcuts and other game controls.
+// Notes for one saved game, one tab each. The panel stays open during play, so it is not a <dialog>:
+// an open dialog pauses menu shortcuts and other game controls.
 //
-// The host keeps the notes and their order. A note saves by itself. The text of a package is saved
-// only when the player says so, and then its script gets it.
+// The host keeps the notes and their order. A note saves by itself. Texts that belong to the game or
+// to a script are not notes: they open in the Files window.
 namespace Notepad {
   interface Label {id:string; name:string}
   interface List {notes:Label[]; deleted:string|null; opened?:string|null}
-  export interface Text {id:number; title:string; from:string; revision:number; said:[number,boolean,string]}
   interface Tab {
     key:string; name:string;
-    /** Set for the text of a package. */
-    text?:Text;
     /** What the host has, what the player sees, and the version of the note the host gave. */
     saved:string; value:string; seen:string;
     /** Loaded, so that `value` is worth saving. */
     ready:boolean;
     status:[string,boolean?]; timer:number; since:number; saving?:Promise<void>; sent?:string; loading?:number;
-    /** Unsaved words from before a reload of the page. */
-    draft?:string; place:[number,number,number];
+    place:Paper.Place;
     /** A note too long to show formatted, and the edits of the others. */
     long?:boolean; past:NoteEditor.Past;
   }
   const get = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById("notepad"+id) as T;
   const open = get<HTMLButtonElement>("-open"), panel = get(""), head = get("-head"), bar = get("-tabs");
-  const text = get<HTMLTextAreaElement>("-text"), note = get("-note"), paper = get("-paper");
-  const lines = get("-lines"), marks = get("-marks"), status = get("-status"), message = get("-message"), file = get<HTMLInputElement>("-file");
-  const guide = get("-guide"), finder = get("-find"), wanted = get<HTMLInputElement>("-find-text"), found = get("-found");
-  const buttons = Object.fromEntries(["find-open","help","save","shut","back"]
+  const note = get("-note"), status = get("-status"), message = get("-message"), file = get<HTMLInputElement>("-file"), guide = get("-guide");
+  const buttons = Object.fromEntries(["find-open","help","back"]
     .map(name => [name,get<HTMLButtonElement>("-"+name)])) as Record<string,HTMLButtonElement>;
   const LIMIT = 1024*1024;
   const PAUSE = 3000, LONGEST = 30_000;
-  let notes:Tab[] = [], texts:Tab[] = [], tab:Tab|undefined, deleted:string|null = null;
-  let heard = "", first = true;
+  let notes:Tab[] = [], tab:Tab|undefined, deleted:string|null = null;
   /** Names this page and the order of its saves, for the host. */
   const me = Math.random().toString(36).slice(2);
   let order = 0;
 
-  const all = () => [...notes,...texts];
+  const {ask,words,tidy} = Paper;
   const dirty = (t:Tab) => t.ready && t.value !== t.saved;
-  const words = (error:unknown,other:string) => error instanceof Error && error.name === "Error" ? error.message : other;
   const LATER = "Not saved yet. Your next edit tries again.";
   /** Shows a message: a few words in the bar, a problem on a line of its own. */
   function tell(words:string, problem = words.length > 12) {
@@ -50,20 +42,19 @@ namespace Notepad {
     t.status = [words,problem];
     if (t === tab) tell(words,problem);
   }
-  async function ask<T>(body:object): Promise<T> {
-    const data = JSON.stringify(body);
-    // Lets a save finish after its window closes. Browsers refuse this above 64 KiB.
-    const keepalive = new Blob([data]).size < 60000;
-    const result = await fetch("/notepad",{method:"POST",headers:{...auth,"Content-Type":"application/json"},
-      body:data,keepalive,signal:AbortSignal.timeout(6000)});
-    if (result.ok) return await result.json() as T;
-    if (result.status === 409) throw Error(await result.json());
-    throw Error(result.status === 413 ? "Notes are limited to 1 MiB. Shorten them to save." : LATER);
-  }
-
-  // Notes are shown formatted. The texts of packages and very long notes are plain.
-  const plain = (t:Tab) => !!t.text || !!t.long;
+  // Notes are shown formatted, but very long ones are plain.
+  const plain = (t:Tab) => !!t.long;
   const editor = new NoteEditor.Editor(note,() => edited());
+  const sheet = new Paper.Sheet("notepad",{
+    shown:() => !note.hidden, value:() => editor.value, from:() => editor.place[0], show:(from,to) => editor.show(from,to),
+    mark(matches,now) {
+      // The browser marks the matches, where it can.
+      if (typeof Highlight === "undefined" || !CSS.highlights) return;
+      const ranges = matches.map(match => editor.range(...match));
+      CSS.highlights.set("note-now",new Highlight(...ranges.splice(now,1)));
+      CSS.highlights.set("note-found",new Highlight(...ranges));
+    },
+  }), {text,paper} = sheet;
   /** The tabs whose words the editor and the plain field have. */
   let shown:Tab|undefined, painted:Tab|undefined;
   // The words on the screen belong to the open tab.
@@ -73,7 +64,7 @@ namespace Notepad {
         if (painted !== tab) return;
         // The browser may normalize line endings. That alone is not an edit.
         if (text.value !== tab.value) tab.value = text.value;
-        tab.place = [text.selectionStart,text.selectionEnd,text.scrollTop];
+        tab.place = sheet.place;
       } else if (shown === tab) {
         tab.value = editor.value;
         tab.place = [...editor.place,note.scrollTop];
@@ -98,25 +89,10 @@ namespace Notepad {
   // One save of a note at a time: each one must name the version left by the last.
   function save(t = tab) {
     grab();
-    if (!t || t.text) return Promise.resolve();
+    if (!t) return Promise.resolve();
     clearTimeout(t.timer);
     t.since = 0;
     return t.saving ??= write(t).finally(() => { t.saving = undefined; });
-  }
-  async function handOver() {
-    grab();
-    const t = tab;
-    if (!t?.text || !t.ready) return;
-    const value = t.sent = t.value;
-    say(t,"Saving…");
-    try {
-      const reply = await ask<{saved:boolean; message:string}>({do:"saveText",text:t.text.id,content:value});
-      if (reply.saved) t.saved = value;
-      say(t,reply.message || (dirty(t) ? "Not saved" : "Saved"),dirty(t) ? undefined : false);
-    } catch (error) {
-      say(t,words(error,"Not saved. Try again."));
-    }
-    paint();
   }
 
   /** Reads a tab from the host, but never over words that are not saved. */
@@ -125,14 +101,13 @@ namespace Notepad {
     const turn = t.loading = (t.loading ?? 0)+1, {value,saved,seen} = t;
     say(t,"Opening…");
     try {
-      const reply = await ask<{text:string; version?:string}>(t.text ? {do:"readText",text:t.text.id} : {do:"read",id:t.key});
+      const reply = await ask<{text:string; version?:string}>({do:"read",id:t.key});
       // The player may go on writing in a tab that was open before. Then this answer is too old.
       if (t === tab) grab();
       if (t.loading !== turn || t.value !== value || t.saved !== saved || t.seen !== seen) return;
       t.saved = tidy(reply.text);
       t.seen = reply.version ?? "";
-      t.value = t.draft ?? t.saved;
-      t.draft = undefined;
+      t.value = t.saved;
       const long = !NoteEditor.fits(t.value);
       if (!t.ready || t.value !== value || t.long !== long) {
         t.long = long;
@@ -141,13 +116,11 @@ namespace Notepad {
         if (painted === t) painted = undefined;
       }
       t.ready = true;
-      say(t,!t.text ? "Saved" : dirty(t) ? "Not saved" : by(t),false);
+      say(t,"Saved",false);
     } catch (error) {
       say(t,words(error,"Notes unavailable. Close the notepad and try again."));
     }
   }
-  const tidy = (value:string) => value.replace(/\r\n?/g,"\n");
-  const by = (t:Tab) => "Opened by "+(t.text!.from || "a script");
 
   function take(list:List) {
     deleted = list.deleted;
@@ -156,7 +129,7 @@ namespace Notepad {
       return Object.assign(old ?? {saved:"",value:"",seen:"",ready:false,status:[""],timer:0,since:0,past:{done:[],undone:[]},place:[0,0,0] as [number,number,number],key:label.id},
         {name:label.name}) as Tab;
     });
-    if (tab && !all().includes(tab)) tab = undefined;
+    if (tab && !notes.includes(tab)) tab = undefined;
   }
   /** Asks the host for a change of the list. */
   async function change(body:object, done?:string) {
@@ -192,45 +165,28 @@ namespace Notepad {
   /** The tabs keep their elements, so a double click, a drag and the focus outlive a change. */
   function paintTabs(chosen:Tab) {
     const focused = bar.contains(document.activeElement), old = [...bar.children] as HTMLElement[];
-    const buttons = all().map(one => {
+    const buttons = notes.map(one => {
       const button = old.find(b => b.dataset.key === one.key) as HTMLButtonElement|undefined ?? document.createElement("button");
-      const unsaved = !!one.text && dirty(one), label = one.name+(unsaved ? " ●" : "");
       button.type = "button";
       button.role = "tab";
       button.dataset.key = one.key;
-      if (button.textContent !== label) {
-        button.textContent = one.name;
-        if (unsaved) {
-          const dot = document.createElement("span");
-          dot.className = "unsaved";
-          dot.textContent = "●";
-          button.append(" ",dot);
-        }
-      }
-      button.ariaLabel = unsaved ? one.name+", not saved" : null;
+      if (button.textContent !== one.name) button.textContent = one.name;
       button.ariaSelected = String(one === chosen);
       button.tabIndex = one === chosen ? 0 : -1;
       button.setAttribute("aria-controls","notepad-body");
       return button;
     });
     if (buttons.length !== old.length || buttons.some((b,i) => b !== old[i])) bar.replaceChildren(...buttons);
-    const active = buttons[all().indexOf(chosen)];
+    const active = buttons[notes.indexOf(chosen)];
     if (!active) return;
-    reach();
+    Paper.reach(bar);
     if (focused) active.focus({preventScroll:true});
-  }
-  /** Scrolls the bar, never the page around it, to the open tab: its start, if there is no room for all of it. */
-  function reach() {
-    const active = bar.querySelector<HTMLElement>("[aria-selected=true]");
-    if (!active) return;
-    const end = active.offsetLeft+active.offsetWidth-bar.clientWidth;
-    bar.scrollLeft = Math.min(active.offsetLeft,Math.max(bar.scrollLeft,end));
   }
 
   /** Shows the state of the open tab. Only touches the text if it differs. */
   function paint() {
     if (!tab) return;
-    const t = tab, finding = !finder.hidden;
+    const t = tab, finding = sheet.finding;
     if (!bar.querySelector("input")) paintTabs(t);
     if (t.ready && !t.long && !NoteEditor.fits(t.value)) t.long = true;
     const rich = !plain(t), typing = document.activeElement === (rich ? text : note);
@@ -245,119 +201,33 @@ namespace Notepad {
     }
     paper.hidden = rich;
     note.hidden = !rich;
-    lines.hidden = !t.text;
-    paper.classList.toggle("code",!!t.text);
-    text.wrap = t.text ? "off" : "soft";
-    text.spellcheck = !t.text;
-    text.ariaLabel = t.text ? t.name : "Notes: "+t.name;
+    text.ariaLabel = "Notes: "+t.name;
     text.readOnly = !t.ready;
     note.ariaLabel = text.ariaLabel;
     editor.readOnly = !t.ready;
     editor.pointing = finding;
     if (typing) focusText();
     if (fresh && rich) note.scrollTop = t.place[2];
-    else if (fresh) {
-      text.setSelectionRange(t.place[0],t.place[1]);
-      text.scrollTop = t.place[2];
-    }
+    else if (fresh) sheet.place = t.place;
     tell(...t.status);
-    for (const name of ["save","shut"]) buttons[name].hidden = !t.text;
     buttons["find-open"].ariaPressed = String(finding);
     buttons.help.hidden = !rich;
     if (!rich) explain(false);
     buttons.back.hidden = deleted === null;
     buttons.back.title = `Bring back “${deleted}”`;
-    decorate();
+    sheet.decorate();
   }
 
-  // Line numbers, and the matches of Find: they lie behind the text, which is see-through.
-  let matches:[number,number][] = [], at = 0, counted = -1;
-  function decorate() {
-    if (!lines.hidden) {
-      const count = text.value.split("\n").length;
-      if (count !== counted) lines.textContent = Array.from({length:counted = count},(_,i) => i+1).join("\n");
-    }
-    marks.replaceChildren();
-    if (!note.hidden) return highlight();
-    if (!finder.hidden) {
-      // A long text can hold very many. Only those around the current one are drawn.
-      let done = 0;
-      const from = Math.max(0,at-300);
-      matches.slice(from,at+300).forEach(([start,end],i) => {
-        const mark = document.createElement("mark");
-        if (from+i === at) mark.className = "now";
-        mark.textContent = text.value.slice(start,end);
-        marks.append(text.value.slice(done,start),mark);
-        done = end;
-      });
-      marks.append(text.value.slice(done)+"\n");
-    }
-    follow();
-  }
-  /** In a formatted note the browser marks the matches, where it can. */
-  function highlight() {
-    if (typeof Highlight === "undefined" || !CSS.highlights) return;
-    const from = Math.max(0,at-300), near = finder.hidden ? [] : matches.slice(from,at+300);
-    const ranges = near.map(match => editor.range(...match));
-    CSS.highlights.set("note-now",new Highlight(...ranges.splice(at-from,1)));
-    CSS.highlights.set("note-found",new Highlight(...ranges));
-  }
-  function follow() {
-    marks.style.width = text.clientWidth+"px";
-    marks.style.transform = `translate(${-text.scrollLeft}px,${-text.scrollTop}px)`;
-    lines.style.transform = `translateY(${-text.scrollTop}px)`;
-  }
-  text.addEventListener("scroll",follow,{passive:true});
-  new ResizeObserver(follow).observe(text);
-  // The buttons beside the tabs come and go, and the player sizes the notepad.
-  new ResizeObserver(reach).observe(bar);
-
-  /** Finds the words again, for example after an edit, and leaves the cursor alone. */
-  function gather() {
-    const query = wanted.value, value = note.hidden ? text.value : editor.value;
-    matches = [];
-    if (query) {
-      const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi");
-      for (const match of value.matchAll(pattern)) matches.push([match.index,match.index+match[0].length]);
-    }
-    at = matches.length ? (at+matches.length)%matches.length : 0;
-    found.textContent = !query ? "" : matches.length ? `${at+1} of ${matches.length}` : "Not found";
-    decorate();
-  }
-  function search(step = 0) {
-    at += step;
-    gather();
-    if (!step) {
-      // The nearest match from the cursor on.
-      const start = note.hidden ? text.selectionStart : editor.place[0], next = matches.findIndex(match => match[0] >= start);
-      at = next < 0 ? 0 : next;
-      gather();
-    }
-    if (!matches.length) return;
-    if (!note.hidden) return editor.show(...matches[at]);
-    const now = marks.querySelector<HTMLElement>(".now")!;
-    text.setSelectionRange(...matches[at]);
-    const box = text.clientHeight, top = now.offsetTop;
-    if (top < text.scrollTop || top+24 > text.scrollTop+box) text.scrollTop = Math.max(0,top-box/3);
-    const left = now.offsetLeft;
-    if (left < text.scrollLeft || left+now.offsetWidth > text.scrollLeft+text.clientWidth) text.scrollLeft = Math.max(0,left-40);
-    follow();
-  }
+  new ResizeObserver(() => Paper.reach(bar)).observe(bar);
   function find(show:boolean) {
     grab();
     const chosen = tab ? tab.value.slice(tab.place[0],tab.place[1]) : "";
-    finder.hidden = !show;
+    editor.pointing = show;
+    sheet.find(show,chosen);
     paint();
-    if (!show) return focusText();
-    if (chosen && !chosen.includes("\n") && chosen.length < 100) wanted.value = chosen;
-    wanted.focus();
-    wanted.select();
-    search();
+    if (!show) focusText();
   }
-  wanted.oninput = () => search();
-  get("-previous").onclick = () => search(-1);
-  get("-next").onclick = () => search(1);
-  buttons["find-open"].onclick = () => find(finder.hidden);
+  buttons["find-open"].onclick = () => find(!sheet.finding);
 
   /** Shows or hides how notes are formatted. */
   function explain(show:boolean) {
@@ -365,21 +235,7 @@ namespace Notepad {
     buttons.help.ariaExpanded = String(show);
   }
   buttons.help.onclick = () => explain(guide.hidden);
-  buttons.save.onclick = () => void handOver();
-  buttons.shut.onclick = () => shut(tab);
   buttons.back.onclick = () => void change({do:"restore"},"The note is back");
-
-  function shut(t:Tab|undefined) {
-    if (!t?.text) return;
-    grab();
-    if (dirty(t) && !confirm(`“${t.name}” is not saved. Close it and lose the changes?`)) return;
-    void ask({do:"closeText",text:t.text.id}).catch(() => {});
-    texts = texts.filter(one => one !== t);
-    if (tab === t) {
-      tab = undefined;
-      void choose(notes[0],true);
-    } else paint();
-  }
 
   async function show(keyboard = true) {
     panel.hidden = false;
@@ -400,7 +256,7 @@ namespace Notepad {
     if (lost.length && !confirm("These notes are not saved. Close the notepad and lose the changes?")) return;
     for (const t of lost) t.value = t.saved;
     if (tab && lost.includes(tab)) paint();
-    finder.hidden = true;
+    if (sheet.finding) sheet.find(false);
     panel.hidden = true;
     open.setAttribute("aria-pressed","false");
     if (connected) field.focus();
@@ -412,22 +268,17 @@ namespace Notepad {
   get("-close").onclick = () => void close();
   function edited() {
     if (!tab) return;
-    const t = tab, was = dirty(t);
+    const t = tab;
     grab();
-    if (t.text) {
-      say(t,dirty(t) ? "Not saved" : by(t),false);
-      if (was !== dirty(t)) paint();
-    } else {
-      say(t,"Editing…");
-      // Saves when the player stops for a moment, and now and then while they go on.
-      const now = Date.now();
-      t.since ||= now;
-      clearTimeout(t.timer);
-      t.timer = window.setTimeout(() => save(t),Math.max(0,Math.min(PAUSE,t.since+LONGEST-now)));
-      if (!plain(t) && !NoteEditor.fits(t.value)) paint();
-    }
-    if (!finder.hidden) gather();
-    else decorate();
+    say(t,"Editing…");
+    // Saves when the player stops for a moment, and now and then while they go on.
+    const now = Date.now();
+    t.since ||= now;
+    clearTimeout(t.timer);
+    t.timer = window.setTimeout(() => save(t),Math.max(0,Math.min(PAUSE,t.since+LONGEST-now)));
+    if (!plain(t) && !NoteEditor.fits(t.value)) paint();
+    if (sheet.finding) sheet.gather();
+    else sheet.decorate();
   }
   text.oninput = edited;
   text.onblur = note.onblur = () => void save();
@@ -486,7 +337,7 @@ namespace Notepad {
   };
   function download(t:Tab) {
     const name = t.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,"-").replace(/^\.+|[. ]+$/g,"") || "note";
-    saveFile(t.text ? name : name+".md",new Blob([t.value],{type:t.text ? "text/plain" : "text/markdown"}));
+    saveFile(name+".md",new Blob([t.value],{type:"text/markdown"}));
   }
 
   async function menu(t:Tab, event?:MouseEvent) {
@@ -496,9 +347,7 @@ namespace Notepad {
     const place = notes.indexOf(t);
     const move = (to:number) => () => void change({do:"move",id:t.key,to}).then(() =>
       bar.querySelector<HTMLElement>("[aria-selected=true]")?.focus());
-    const choices:[string,() => void][] = t.text
-      ? [["Save",() => void handOver()],["Save as a file…",() => download(t)],["Close",() => shut(t)]]
-      : [["Rename…",() => rename(t)],
+    const choices:[string,() => void][] = [["Rename…",() => rename(t)],
         ...(place > 0 ? [["Move left",move(place-1)] as [string,() => void]] : []),
         ...(place < notes.length-1 ? [["Move right",move(place+1)] as [string,() => void]] : []),
         ["Save as a file (.md)…",() => download(t)],
@@ -518,7 +367,7 @@ namespace Notepad {
 
   const named = (event:Event) => {
     const key = (event.target as Element).closest<HTMLElement>("[role=tab]")?.dataset.key;
-    return all().find(t => t.key === key);
+    return notes.find(t => t.key === key);
   };
   bar.onclick = event => {
     const t = named(event);
@@ -527,7 +376,7 @@ namespace Notepad {
   };
   bar.ondblclick = event => {
     const t = named(event);
-    if (t && !t.text) rename(t);
+    if (t) rename(t);
   };
   bar.oncontextmenu = event => {
     const t = named(event);
@@ -538,21 +387,16 @@ namespace Notepad {
     void menu(t,event.button === 2 ? event : undefined);
   };
   bar.onkeydown = event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const tabs = all(), here = tabs.indexOf(tab!);
-    const to = {ArrowLeft:here-1,ArrowRight:here+1,Home:0,End:tabs.length-1}[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    void choose(tabs[(to+tabs.length)%tabs.length]);
+    const to = Paper.step(event,notes.indexOf(tab!),notes.length);
+    if (to !== undefined) void choose(notes[to]);
   };
   // Notes change places by dragging. A short way is still a click.
   bar.onpointerdown = event => {
     const t = named(event);
-    if (!t || t.text || event.button || event.pointerType === "touch") return;
+    if (!t || event.button || event.pointerType === "touch") return;
     const from = event.clientX, button = (event.target as Element).closest<HTMLElement>("[role=tab]")!;
     const over = (x:number) => {
-      const others = [...bar.querySelectorAll<HTMLElement>("[role=tab]")].slice(0,notes.length).filter(b => b.dataset.key !== t.key);
+      const others = [...bar.querySelectorAll<HTMLElement>("[role=tab]")].filter(b => b.dataset.key !== t.key);
       return others.filter(b => { const box = b.getBoundingClientRect(); return x > box.left+box.width/2; }).length;
     };
     const move = (e:PointerEvent) => {
@@ -576,90 +420,22 @@ namespace Notepad {
   panel.onkeydown = event => {
     if (event.isComposing || event.altKey) return;
     const command = (event.ctrlKey || event.metaKey) && !event.shiftKey ? event.key.toLowerCase() : "";
-    if (event.key === "Escape" && finder.hidden && !guide.hidden) {
+    if (event.key === "Escape" && !sheet.finding && !guide.hidden) {
       explain(false);
       if (!note.contains(document.activeElement)) buttons.help.focus();
-    } else if (event.key === "Escape") finder.hidden ? void close() : find(false);
+    } else if (event.key === "Escape") sheet.finding ? find(false) : void close();
     else if (command === "f") find(true);
-    else if (command === "s") void (tab?.text ? handOver() : save());
-    else if (event.key === "Enter" && event.target === wanted) search(event.shiftKey ? -1 : 1);
-    else if (event.key === "F3" && !finder.hidden) search(event.shiftKey ? -1 : 1);
-    else return;
+    else if (command === "s") void save();
+    else if (!sheet.key(event)) return;
     event.preventDefault();
     event.stopPropagation();
   };
 
-  // Unsaved texts of packages survive a reload of the page, but not the end of the game.
-  const drafts = "mist-texts";
   // Closing the window skips the pause before a save.
   addEventListener("pagehide",() => {
     grab();
     for (const t of notes) if (dirty(t) && !(t.saving && t.sent === t.value))
       void ask({do:"save",id:t.key,seen:t.seen,by:[me,++order],text:t.value}).catch(() => {});
-    try {
-      const kept = texts.filter(dirty).map(t => ({title:t.name,from:t.text!.from,value:t.value}));
-      if (kept.length) sessionStorage.setItem(drafts,JSON.stringify(kept));
-      else sessionStorage.removeItem(drafts);
-    } catch { /* Too long for the browser's storage. */ }
   });
-  function draft(title:string, from:string) {
-    try {
-      const kept = JSON.parse(sessionStorage.getItem(drafts) ?? "[]") as {title:string; from:string; value:string}[];
-      return kept.find(one => one.title === title && one.from === from)?.value;
-    } catch { return undefined; }
-  }
-
-  /** Takes the texts that packages have open, with every state of the game. */
-  export function update(now:Text[] = []) {
-    const news = JSON.stringify(now);
-    if (news === heard) return;
-    heard = news;
-    grab();
-    let next:Tab|undefined;
-    // One with unsaved words stays until the player closes it.
-    texts = texts.filter(t => now.some(one => one.id === t.text!.id) || dirty(t));
-    for (const one of now) {
-      const t = texts.find(t => t.text!.id === one.id);
-      if (!t) {
-        texts.push(next = {key:"text "+one.id,name:one.title,text:one,saved:"",value:"",seen:"",
-          draft:first ? draft(one.title,one.from) : undefined,ready:false,
-          status:[""],timer:0,since:0,past:{done:[],undone:[]},place:[0,0,0]});
-        continue;
-      }
-      const [count,saved,message] = one.said, again = one.revision !== t.text!.revision;
-      if (count !== t.text!.said[0]) {
-        if (saved && t.sent !== undefined) t.saved = t.sent;
-        say(t,message || (saved ? "Saved" : "Not saved"),saved ? false : undefined);
-      }
-      t.text = one;
-      if (!again) continue;
-      next = t;
-      if (dirty(t)) say(t,"Opened again. Your changes are kept: close the tab to get the new text.");
-    }
-    if (tab && !all().includes(tab)) tab = undefined;
-    const typing = panel.contains(document.activeElement);
-    if (next && !first && !(typing && tab)) {
-      // The next words of a command that the player is writing must not land in the text.
-      const keyboard = !field.value && (document.activeElement === field || document.activeElement === document.body);
-      const t = next;
-      if (panel.hidden) {
-        tab = t;
-        void show(keyboard);
-      } else void choose(t,keyboard);
-    } else if (!panel.hidden) {
-      if (tab) paint();
-      else void choose(notes[0]);
-      if (next && !first) tell(`“${next.name}” was opened in a new tab`,false);
-    }
-    first = false;
-  }
-
-  dragBy(head, () => {
-    const box = panel.getBoundingClientRect();
-    return (dx, dy) => {
-      panel.style.left = Math.max(0,Math.min(innerWidth-box.width,box.left+dx))+"px";
-      panel.style.top = Math.max(0,Math.min(innerHeight-head.offsetHeight,box.top+dy))+"px";
-      panel.style.right = "auto";
-    };
-  });
+  Paper.float(panel,head);
 }

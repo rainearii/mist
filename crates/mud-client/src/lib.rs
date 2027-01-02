@@ -16,6 +16,7 @@ use mud_net::{Decoder, Event};
 pub mod auth;
 pub mod chat;
 mod feed;
+pub mod game_texts;
 mod leaving;
 pub mod map_autosave;
 pub mod room_data;
@@ -23,7 +24,7 @@ mod secret_echo;
 mod server_wrap;
 pub mod snapshot;
 mod text_gmcp;
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 /// Offers kept between two host turns.
 const MAX_PACKAGE_OFFERS: usize = 8;
@@ -63,6 +64,8 @@ pub struct Session {
     pub package_offers: Vec<PackageOffer>,
     /// The address of the last map the connected game offered, for the host.
     pub map_offer: Option<String>,
+    /// Texts the game opened for the player to edit.
+    pub game_texts: RefCell<game_texts::GameTexts>,
 
     dimensions: (u16, u16),
     /// The output is drawn in a window that wraps it, unlike a terminal's.
@@ -83,6 +86,7 @@ fn debug_message(message: &str) {
         || message.contains("MudFocus:")
         || message.contains("MudReady:")
         || message.contains("MudTab:")
+        || message.contains("MudUnsaved:")
         || std::env::var("MUD_DESKTOP_RESIZE_KEY").is_ok_and(|key| !key.is_empty() && message.contains(&key))
     {
         return;
@@ -148,6 +152,7 @@ impl Session {
             room_data: Default::default(),
             package_offers: vec![],
             map_offer: None,
+            game_texts: Default::default(),
 
             dimensions: (80, 24),
             wraps: false,
@@ -221,6 +226,7 @@ impl Session {
         self.msdp_enabled = previous.msdp_enabled;
         self.subsystem_refused = previous.subsystem_refused;
         self.room_data = previous.room_data.clone();
+        self.game_texts.swap(&previous.game_texts);
         chat::carry(previous, self);
         let old = previous.profile.automation.borrow();
         let mut state = self.profile.automation.borrow_mut();
@@ -323,6 +329,7 @@ impl Session {
         }
         self.profile.windows.borrow_mut().silence_incoming = false;
         state.set_connected(false);
+        self.game_texts.borrow_mut().disconnected();
         state.wire.latency = 0.0;
         state.peer = None;
         state.outbox.clear();
@@ -1091,7 +1098,7 @@ impl Session {
                             .extend_from_slice(b"\xff\xfa\xc9Core.Hello {\"client\":\"Mist\",\"version\":\"");
                         self.output.extend_from_slice(env!("CARGO_PKG_VERSION").as_bytes());
                         self.output.extend_from_slice(b"\"}\xff\xf0");
-                        self.output.extend_from_slice(b"\xff\xfa\xc9Core.Supports.Set [\"Char 1\",\"Char.Skills 1\",\"Char.Items 1\",\"Room 1\"]\xff\xf0");
+                        self.output.extend_from_slice(b"\xff\xfa\xc9Core.Supports.Set [\"Char 1\",\"Char.Skills 1\",\"Char.Items 1\",\"Room 1\",\"Client.Edit 1\"]\xff\xf0");
                         chat::connection_began(self);
                         if chat::ask(self) {
                             self.output.extend_from_slice(chat::SUPPORTS);
@@ -1127,9 +1134,12 @@ impl Session {
                             .borrow_mut()
                             .errors
                             .push("GMCP decoder: invalid message".into());
-                    } else if !self.remote_echo {
-                        self.room_data.observe_gmcp(&data);
-                        chat::observe(self, &data);
+                    } else {
+                        if !self.remote_echo {
+                            self.room_data.observe_gmcp(&data);
+                            chat::observe(self, &data);
+                        }
+                        self.observe_game_texts(&data, recorded);
                     }
                 }
                 Event::SubnegotiationTooLong(option) => {

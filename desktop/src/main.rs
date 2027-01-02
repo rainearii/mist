@@ -49,9 +49,16 @@ fn background_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
 // The optional debug window can disappear independently of the launcher.
 // Never turn a closed or invalid stderr handle into a panic.
 fn diagnostic(out: &mut impl Write, line: &str) {
-    if ["Console:", "MudWindow:", "MudFocus:", "MudReady:", "MudTab:"]
-        .iter()
-        .any(|marker| line.contains(marker))
+    if [
+        "Console:",
+        "MudWindow:",
+        "MudFocus:",
+        "MudReady:",
+        "MudTab:",
+        "MudUnsaved:",
+    ]
+    .iter()
+    .any(|marker| line.contains(marker))
         || (line.contains("127.0.0.1:") && line.contains("/#"))
     {
         return;
@@ -589,10 +596,15 @@ fn run() -> io::Result<i32> {
             own_windows::allow(window.as_ref())?;
             // The program ends with its last window.
             let main = app.handle().clone();
-            window.on_window_event(move |event| {
-                if let tauri::WindowEvent::Destroyed = event {
-                    own_windows::close_all(&main, "main");
+            window.on_window_event(move |event| match event {
+                tauri::WindowEvent::Destroyed => own_windows::close_all(&main, "main"),
+                tauri::WindowEvent::CloseRequested { api, .. } if UNSAVED.load(Ordering::Acquire) => {
+                    api.prevent_close();
+                    if let Some(window) = main.get_webview_window("main") {
+                        ask_to_close(window);
+                    }
                 }
+                _ => {}
             });
             if early {
                 show_fitted(&window, (360., 420.))?;
@@ -692,6 +704,60 @@ fn may_navigate(console: Option<&Url>, next: &Url) -> bool {
     }
 }
 
+/// Whether the page has words that only it knows.
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+
+/// Closes the window of a single game if the player agrees to lose the changes.
+fn ask_to_close(window: tauri::WebviewWindow) {
+    const QUESTION: &str = "Changes in Files are not saved. Close the game and lose them?";
+    static ASKING: AtomicBool = AtomicBool::new(false);
+    if ASKING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let answer = |window: &tauri::WebviewWindow, yes: bool| {
+        ASKING.store(false, Ordering::Release);
+        if yes {
+            let _ = window.destroy();
+        }
+    };
+    #[cfg(windows)]
+    {
+        use windows::{
+            core::{w, HSTRING},
+            Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_YESNO},
+        };
+        let owner = window.hwnd().ok().map(|hwnd| hwnd.0 as usize);
+        // The window goes on drawing meanwhile.
+        thread::spawn(move || {
+            let owner = owner.map(|hwnd| windows::Win32::Foundation::HWND(hwnd as *mut _));
+            let style = MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2;
+            // SAFETY: The text outlives the call, and Windows checks the owner.
+            let choice = unsafe { MessageBoxW(owner, &HSTRING::from(QUESTION), w!("M*st"), style) };
+            answer(&window, choice == IDYES);
+        });
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::*;
+        let parent = window.gtk_window().ok();
+        let dialog = gtk::MessageDialog::new(
+            parent.as_ref(),
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Warning,
+            gtk::ButtonsType::YesNo,
+            QUESTION,
+        );
+        dialog.set_default_response(gtk::ResponseType::No);
+        dialog.connect_response(move |dialog, response| {
+            dialog.close();
+            answer(&window, response == gtk::ResponseType::Yes);
+        });
+        dialog.show();
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    answer(&window, true);
+}
+
 /// Whether the player keeps this single-game window above other programs. Not remembered.
 static KEPT_ON_TOP: AtomicBool = AtomicBool::new(false);
 
@@ -756,6 +822,12 @@ fn watch(
                 if let Some(delta) = resize_delta(line, &key) {
                     *requests.lock().unwrap() = Some(delta);
                     let _ = wake.try_send(());
+                }
+            } else if let Some(unsaved) = line.strip_prefix("MudUnsaved: ") {
+                if let Some((id, flag)) = unsaved.split_once(' ') {
+                    if id == key {
+                        UNSAVED.store(flag == "1", Ordering::Release);
+                    }
                 }
             } else if !line.contains(&key) && !line.contains(&token) {
                 diagnostic(&mut io::stderr(), line);

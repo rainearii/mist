@@ -384,7 +384,20 @@ fn callback_takes_one_exact_answer() {
     ] {
         assert_eq!(parse(good), Some(Ok("x/y".into())), "{good}");
     }
-    assert_eq!(parse("state=abc&error=access_denied"), Some(Err(failure::DENIED)));
+    for (error, said) in [
+        ("access_denied", failure::DENIED),
+        ("something_else", failure::DENIED),
+        ("invalid_scope", failure::SCOPE),
+        ("invalid_target", failure::RESOURCE),
+        ("unauthorized_client", failure::CLIENT),
+        ("server_error", failure::SERVICE_DOWN),
+    ] {
+        assert_eq!(
+            parse(&format!("state=abc&error={error}&error_description=x")),
+            Some(Err(said)),
+            "{error}"
+        );
+    }
     let encoded = request("state=abc&code=x&iss=https%3A%2F%2Fid.example");
     assert_eq!(callback_code(&encoded, &expected), Some(Ok("x".into())));
     // Another provider, or one that does not name itself.

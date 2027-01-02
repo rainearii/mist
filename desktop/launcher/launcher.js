@@ -1248,9 +1248,9 @@ function enableUpdates() {
     renderView();
     message.classList.remove("error");
     message.textContent = "Restarting…";
-    let open = 0;
+    let open = 0, unsaved = 0;
     try {
-      open = await invoke("restart", {close});
+      [open, unsaved] = await invoke("restart", {close});
       if (open) message.textContent = "";
     } catch (error) {
       message.classList.add("error");
@@ -1261,7 +1261,9 @@ function enableUpdates() {
     }
     if (!open) return;
     byId("restart-games").textContent = (open === 1 ? "1 game is open in a tab." : open + " games are open in tabs.") +
-      " Restarting closes " + (open === 1 ? "it" : "them") + ".";
+      " Restarting closes " + (open === 1 ? "it" : "them") + "." +
+      (!unsaved ? "" : open === 1 ? " Changes in Files are not saved." :
+        " Changes in Files are not saved in " + unsaved + " of them.");
     ask(true);
     confirm.hidden = true;
     confirmRestart.hidden = false;

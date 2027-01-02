@@ -32,7 +32,7 @@ try {
         }
         if (name === "restart") {
           window.restarts.push(args.close);
-          return args.close ? 0 : window.tabs;
+          return args.close ? [0,0] : [window.tabs,window.unsaved ?? 0];
         }
         if (name === "portable_updates") {
           const {action}=args;
@@ -90,6 +90,13 @@ try {
     await now.click();
     await page.locator("#close-restart").click();
     await page.waitForFunction(()=>window.restarts.length === 3);
+    // Words in Files that are not saved go with their game.
+    await page.evaluate(()=>{window.unsaved=1});
+    await now.click();
+    await page.waitForSelector("#cancel-restart:focus");
+    assert.match(await page.locator("#restart-games").innerText(),/2 games .*Changes in Files are not saved in 1 of them\.$/);
+    await page.keyboard.press("Enter");
+    await page.evaluate(()=>{window.restarts.pop()});
     assert.deepEqual(await page.evaluate(()=>window.restarts),[false,false,true]);
     assert.equal(await page.evaluate(()=>window.actions.length),installs,"a restart installs nothing again");
     await page.evaluate(()=>{window.tabs=0});

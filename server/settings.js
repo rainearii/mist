@@ -84,8 +84,8 @@ function read(env) {
   const most = env.MIST_MAX_PER_ADDRESS ?? '20';
   if (!/^\d{1,6}$/.test(most)) throw new Error('MIST_MAX_PER_ADDRESS must be a number; 0 means no limit');
   const proxy = env.MIST_BEHIND_PROXY ?? 'no';
-  if (!['yes', 'no'].includes(proxy)) throw new Error('MIST_BEHIND_PROXY must be yes or no');
-  return { only, games, dir, perAddress: Number(most), proxy: proxy === 'yes', host: env.MIST_HOST || '127.0.0.1', port: Number(env.MIST_PORT || 8080) };
+  if (!/^(yes|no|[1-9])$/.test(proxy)) throw new Error('MIST_BEHIND_PROXY must be yes, no or the number of web servers in front, 1 to 9');
+  return { only, games, dir, perAddress: Number(most), proxy: proxy === 'no' ? 0 : Number(proxy) || 1, host: env.MIST_HOST || '127.0.0.1', port: Number(env.MIST_PORT || 8080) };
 }
 
 module.exports = { read };

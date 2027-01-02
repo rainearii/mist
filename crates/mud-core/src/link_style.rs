@@ -295,7 +295,7 @@ pub fn parse(raw: &str, presets: &mut Presets) -> Option<Parsed> {
         .unwrap_or_default();
     let target = match scheme.as_str() {
         "send" | "prompt" => command(&percent_decode(rest)).map_or(Target::None, Target::Command),
-        "http" | "https" => {
+        "http" | "https" | "file" => {
             let mut url = address.to_owned();
             if !kept.is_empty() {
                 url.push('?');

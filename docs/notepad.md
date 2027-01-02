@@ -56,29 +56,4 @@ note the next time you open the game.
 
 The browser version keeps notes in your browser, like the rest of the saved game.
 
-## For scripts
-
-A script can open a text in a tab of its own, with line numbers. M\*st does not store it. When the
-player presses **Save** or Ctrl+S, your function gets the new text.
-
-```lua
-local ok, why = mistOpenText("greeting.txt", "Hello!", function(text)
-  local file, problem = io.open(getMudletHomeDir() .. "/greeting.txt", "w")
-  if not file then return false, problem end
-  file:write(text)
-  file:close()
-end)
-if not ok then echo(why .. "\n") end
-```
-
-- `mistOpenText(title, text, save)` returns `true`, or `false` and the reason. Titles have 1 to 60
-  characters, texts up to 1 MiB, and 20 can be open at once.
-- The same title from the same package replaces its text. If the player has unsaved changes,
-  those stay on the screen, and a message says so.
-- Return `false` and a reason from `save` if the text was not saved. The tab stays marked as
-  unsaved, and the reason shows above it. An error counts as not saved too.
-- If you only know later, for example after the game answers, return `false, "Sending…"` and then
-  call `mistTextSaved(title, true)`, or `mistTextSaved(title, false, "Line 3: missing ;")`.
-
-The text takes the keyboard only if the player is not typing a command or a note. Mudlet does
-not have these functions: check `if mistOpenText then` in a package for both.
+Files of a game, and texts that a script opens, have [a window of their own](files.md).

@@ -342,25 +342,32 @@ redacted messages have no link. Password prompts hide the list and discard new e
 ## Lua completion
 
 In the connected editor, type part of a name in **Lua source** and press **Ctrl+Space**.
-Use ↑ and ↓ to choose a name and Enter to insert it. Escape closes the list. Tab still
-moves to the next control. Undo removes an insertion in one step.
+A list opens beside the cursor. Tab or Enter inserts the marked name, and ↑ and ↓ mark another
+one. Escape closes the list. While no list is open, Tab moves to the next control. Undo removes
+an insertion in one step.
 
 To get suggestions while typing, open **Options → Preferences → Editor → Lua completion**.
-Choose after how many characters, from two to eight. To accept one, click it or press an
-arrow key and then Enter. Enter alone still starts a new line.
+Choose after how many characters, from two to eight. To accept one, press Tab or click it, or
+press an arrow key and then Enter. Enter alone still starts a new line.
 
-The list has Lua keywords and common globals, plus an optional set of client functions. It
-also has names from the source field you're in: local and loop variables, simple
+The list has Lua keywords and functions, and all functions of the client unless you turn those
+off. First come names from the source field you're in: local and loop variables, simple
 assignments, named functions and parameters. They must be declared before the caret,
 outside comments and strings. Parameters and loop variables leave the list when their
 function or loop closes. Locals from a previous branch are hidden, and outer locals stay.
 
 The suggestions are based only on the text. They can be off in incomplete blocks,
 multiline `until` conditions, and variables used in their own initializer. Very large
-drafts without syntax highlighting use only the built-in list. Completion never runs code
-or reads other scripts.
+drafts without syntax highlighting show only the built-in list, and only with Ctrl+Space.
+Completion never runs code or reads other scripts.
 
 ## Editing Lua lines
+
+A new line starts with the same indentation as the one before, and one level deeper after
+`then`, `do`, `else`, `repeat`, `function` or an open bracket. `end`, `else`, `until` or a closing
+bracket on a line of its own moves back to the line that it closes. Lines inside a long string
+are left alone, and so are very large drafts and trigger conditions, which only keep the
+indentation.
 
 These work in a Lua body or trigger condition, on the current line or the selected lines.
 
@@ -377,7 +384,7 @@ These work in a Lua body or trigger condition, on the current line or the select
 
 A selection that ends at the start of the next line leaves that line alone. The caret or
 selection follows moved lines or the new copy. Each indent or comment change takes one
-undo step, and undo restores deleted lines together. Tab still moves to the next control.
+undo step, and undo restores deleted lines together.
 In a Lua body, **Edit lines…** offers all of these without shortcuts.
 
 In **Lua source**, put the caret beside a parenthesis, square bracket or brace and press

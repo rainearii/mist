@@ -1366,50 +1366,105 @@ body #console > #entry:focus-within {border-color:#5151de; box-shadow:none}
 #menubar .menu-group {display:grid;border:0 solid #5b5f67}
 #menubar .menu-group:has(>button:not([hidden])) ~ .menu-group:has(>button:not([hidden])) {border-top-width:1px;margin-top:4px;padding-top:4px}
 /* Dark in every theme, so its colors are its own. */
-#notepad {container:notepad/inline-size;--bar:#232426;--edge:#454950;--key:#172731;--on:#245479;--held:#3a3c3f;--mark:#6b5520;--now:#a87514;--warn:#3a3020;position:fixed;top:calc(56px + var(--tab-gap,0px));right:16px;z-index:30;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));height:min(400px,70dvh);min-width:min(288px,100vw);min-height:140px;max-width:100vw;max-height:100dvh;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:8px;box-shadow:0 8px 30px #0008}
-#notepad[hidden] {display:none}
-#notepad :focus-visible {outline-color:var(--sea)}
-#notepad-head {display:flex;align-items:center;gap:2px;padding:6px 4px 0 6px;background:var(--bar);border-bottom:1px solid var(--edge);cursor:move;touch-action:none;user-select:none}
-#notepad-tabs {position:relative;display:flex;align-self:end;gap:2px;min-width:60px;overflow-x:auto;scrollbar-width:thin}
-#notepad-tabs > * {flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border:0;border-radius:6px 6px 0 0;background:none;color:var(--muted);font:13px/1.4 system-ui;cursor:pointer;touch-action:pan-x;outline-offset:-2px}
-#notepad-tabs > [aria-selected=true] {background:var(--bg);color:var(--ink);box-shadow:inset 0 2px var(--sea)}
-#notepad-tabs > .moving {position:relative;z-index:1;background:var(--held);cursor:grabbing}
-#notepad-tabs > input {width:140px;background:var(--bg);color:var(--ink);cursor:text}
-#notepad-tabs > input::selection {background:var(--on);color:var(--ink)}
-#notepad-tabs .unsaved {color:var(--gold)}
-#notepad-new, #notepad-close {flex:none;border:0;background:none;color:var(--sea);font-size:17px;line-height:1.2;padding:5px 10px;margin-bottom:3px}
-#notepad-close {color:var(--muted)}
-#notepad-find {display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:13px;flex-wrap:wrap}
-#notepad-find {border-bottom:1px solid var(--edge)}
-#notepad-acts {flex:none;display:flex;gap:3px;margin-bottom:5px}
-#notepad-acts svg {width:13px;height:13px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2}
+:is(#notepad,#files) {container:sheet/inline-size;--bar:#232426;--edge:#454950;--key:#172731;--on:#245479;--held:#3a3c3f;--mark:#6b5520;--now:#a87514;--warn:#3a3020;position:fixed;top:calc(56px + var(--tab-gap,0px));right:16px;z-index:30;display:flex;flex-direction:column;width:min(560px,calc(100vw - 32px));height:min(400px,70dvh);min-width:min(288px,100vw);min-height:140px;max-width:100vw;max-height:100dvh;resize:both;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:8px;box-shadow:0 8px 30px #0008}
+:is(#notepad,#files)[hidden] {display:none}
+.sheet-window.front {z-index:31}
+:is(#notepad,#files) :focus-visible {outline-color:var(--sea)}
+:is(#notepad-head,#files-head) {display:flex;align-items:center;gap:2px;padding:6px 4px 0 6px;background:var(--bar);border-bottom:1px solid var(--edge);cursor:move;touch-action:none;user-select:none}
+:is(#notepad-tabs,#files-tabs) {position:relative;display:flex;align-self:end;gap:2px;min-width:60px;overflow-x:auto;scrollbar-width:thin}
+:is(#notepad-tabs,#files-tabs) > * {flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border:0;border-radius:6px 6px 0 0;background:none;color:var(--muted);font:13px/1.4 system-ui;cursor:pointer;touch-action:pan-x;outline-offset:-2px}
+:is(#notepad-tabs,#files-tabs) > [aria-selected=true] {background:var(--bg);color:var(--ink);box-shadow:inset 0 2px var(--sea)}
+:is(#notepad-tabs,#files-tabs) > .moving {position:relative;z-index:1;background:var(--held);cursor:grabbing}
+:is(#notepad-tabs,#files-tabs) > input {width:140px;background:var(--bg);color:var(--ink);cursor:text}
+:is(#notepad-tabs,#files-tabs) > input::selection {background:var(--on);color:var(--ink)}
+:is(#notepad-tabs,#files-tabs) .unsaved {color:var(--gold)}
+#notepad-new, :is(#notepad-close,#files-close) {flex:none;border:0;background:none;color:var(--sea);font-size:17px;line-height:1.2;padding:5px 10px;margin-bottom:3px}
+:is(#notepad-close,#files-close) {color:var(--muted)}
+:is(#notepad-find,#files-find) {display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--edge);font-size:13px;flex-wrap:wrap}
+:is(#notepad-acts,#files-acts) {flex:none;display:flex;gap:3px;margin-bottom:5px}
+:is(#notepad-acts,#files-head,#files-nav) svg {width:13px;height:13px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2}
 #notepad-acts .wide+.thin {display:none}
-#notepad-message:not(:empty) {padding:5px 12px;border-bottom:1px solid var(--edge);background:var(--warn);color:var(--gold);font:12.5px/1.5 system-ui;overflow-wrap:anywhere}
+#notepad-message:not(:empty), #files-message:not(:empty) {padding:5px 12px;border:0 solid var(--edge);border-bottom:1px solid var(--edge);background:var(--warn);color:var(--gold);font:12.5px/1.5 system-ui;overflow-wrap:anywhere}
+:is(#notepad-message,#files-message) button {border:0;background:none;padding:0 2px;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 /* Little room: icons, and what is saved is only read aloud. */
-@container notepad (max-width:460px) {
+@container sheet (max-width:460px) {
   #notepad-acts .wide {display:none}
   #notepad-acts .wide+.thin {display:inline-block}
   #notepad-status {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
   #notepad-acts {margin-left:auto}
 }
-#notepad :is(#notepad-guide,#notepad-find,#notepad-paper,#notepad-note,#notepad-lines)[hidden] {display:none}
-#notepad-find input {flex:0 1 190px;min-width:90px;padding:3px 9px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);color:inherit;font:inherit}
-#notepad-found {min-width:5em;color:var(--muted)}
+:is(#notepad,#files) :is(#notepad-guide,#notepad-note,#notepad-lines,#files-spot,#files-folders,#files-place,[id$=-find],[id$=-paper],[id$=-side])[hidden] {display:none}
+:is(#notepad-find,#files-find) input {flex:0 1 190px;min-width:90px;padding:3px 9px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);color:inherit;font:inherit}
+:is(#notepad-found,#files-found) {min-width:5em;color:var(--muted)}
 #notepad-status {flex:1 1 50px;min-width:0;margin-bottom:3px;padding-right:4px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
-:is(#notepad-find,#notepad-acts) button {padding:3px 9px;border:1px solid var(--edge);border-radius:5px;background:var(--key);color:var(--ink);font:12px/1.4 system-ui}
-#notepad-acts button:is([aria-pressed=true],[aria-expanded=true]) {background:var(--on);border-color:var(--sea)}
-#notepad-body {flex:1;min-height:0;display:flex;background:var(--bg)}
-#notepad-paper {flex:1;min-width:0;display:flex}
-#notepad-paper .gutter {overflow:hidden}
-#notepad-paper .sheet {position:relative;flex:1;min-width:0;overflow:hidden}
-#notepad-text, #notepad-marks, #notepad-lines {box-sizing:border-box;margin:0;padding:10px;font:14px/1.5 system-ui;letter-spacing:normal;tab-size:4}
-#notepad-text {position:relative;display:block;width:100%;height:100%;resize:none;border:0;background:none;color:inherit;outline-offset:-2px}
-#notepad-marks {position:absolute;top:0;left:0;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;pointer-events:none}
-#notepad-marks mark {background:var(--mark);color:transparent}
-#notepad-marks mark.now {background:var(--now)}
-#notepad-lines {padding-right:4px;white-space:pre;text-align:right;color:var(--muted);user-select:none}
-#notepad-paper.code :is(#notepad-text,#notepad-marks,#notepad-lines) {font-family:var(--mono);font-size:13.5px;line-height:1.6}
-#notepad-paper.code #notepad-marks {white-space:pre;overflow-wrap:normal}
+:is(#notepad-find,#notepad-acts,#files-find,#files-acts) button {padding:3px 9px;border:1px solid var(--edge);border-radius:5px;background:var(--key);color:var(--ink);font:12px/1.4 system-ui}
+:is(#notepad-acts,#files-acts) button:is([aria-pressed=true],[aria-expanded=true]) {background:var(--on);border-color:var(--sea)}
+:is(#notepad-body,#files-body) {flex:1;min-height:0;display:flex;background:var(--bg)}
+:is(#notepad-paper,#files-paper) {flex:1;min-width:0;display:flex}
+:is(#notepad-paper,#files-paper) .gutter {overflow:hidden}
+:is(#notepad-paper,#files-paper) .sheet {position:relative;flex:1;min-width:0;overflow:hidden}
+:is(#notepad,#files) :is([id$=-text]:not(input),[id$=-marks],[id$=-code],[id$=-lines]) {box-sizing:border-box;margin:0;padding:10px;font:14px/1.5 system-ui;letter-spacing:normal;tab-size:4}
+:is(#notepad-text,#files-text) {position:relative;display:block;width:100%;height:100%;resize:none;border:0;background:none;color:inherit;outline-offset:-2px}
+:is(#notepad-marks,#files-marks) {position:absolute;top:0;left:0;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;pointer-events:none}
+:is(#notepad-code,#files-code) {position:absolute;top:0;left:0;color:inherit;visibility:hidden;pointer-events:none;user-select:none}
+:is(#notepad-marks,#files-marks) mark {background:var(--mark);color:transparent}
+:is(#notepad-marks,#files-marks) mark.now {background:var(--now)}
+:is(#notepad-lines,#files-lines) {padding-right:4px;white-space:pre;text-align:right;color:var(--muted);user-select:none}
+/* The Files window follows the look of the Lua editor. */
+#files-paper :is(#files-text,#files-marks,#files-code,#files-lines) {font:var(--editor-size,13.5px)/1.6 var(--mono);font-variant-ligatures:none}
+#files-paper.lua :is(#files-text,#files-marks,#files-code,#files-lines) {tab-size:var(--editor-tab,2)}
+#files-paper :is(#files-marks,#files-code) {white-space:pre;overflow-wrap:normal}
+body.editor-no-numbers #files-paper .gutter {display:none}
+#files {width:min(880px,calc(100vw - 32px));height:min(560px,76dvh);min-height:200px}
+#files-head {min-height:38px;box-sizing:border-box}
+#files-tabs {flex:0 1 auto}
+#files-tabs > * {display:flex;gap:2px;padding-right:6px}
+#files-tabs > * > :first-child {overflow:hidden;text-overflow:ellipsis}
+#files-tabs .shut {flex:none;width:18px;margin-left:3px;border-radius:4px;text-align:center}
+#files-tabs .shut:hover {background:var(--held);color:var(--ink)}
+/* Save, Find and Close always stay in reach. What the game adds gets the room that is left. */
+#files-tabs {flex-shrink:1000}
+#files-acts {align-items:center;margin-left:auto;flex-shrink:1;min-width:0}
+#files-acts > button {flex:none}
+#files-actions {display:flex;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+#files-actions button {flex:none;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#files-nav button,#files-folders) {flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:var(--sea)}
+:is(#files-nav button,#files-folders):hover:enabled {background:var(--held)}
+#files-nav button:disabled {opacity:.4}
+:is(#files-nav,#files-folders) svg {width:16px;height:16px;stroke-linejoin:round}
+#files-folders {display:none;margin-bottom:5px}
+#files-middle {flex:1;min-height:0;display:flex}
+#files-side {flex:0 0 clamp(190px,30%,270px);min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--edge)}
+#files-middle.alone #files-side {display:none}
+#files-nav {display:flex;align-items:center;gap:1px;padding:5px}
+#files-where {flex:1;min-width:0;margin-left:4px;padding:3px 7px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);color:inherit;font:12.5px/1.4 var(--mono)}
+#files-trouble:not(:empty) {padding:4px 10px 6px;color:var(--gold);font:12.5px/1.4 system-ui;overflow-wrap:anywhere}
+#files-list {flex:1;min-height:0;overflow:auto;padding-bottom:6px;font:12.5px/1.4 var(--mono)}
+#files-list > * {padding:3px 8px 3px 24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;outline-offset:-2px}
+#files-list > .folder {position:relative;color:var(--sea)}
+#files-list > .folder::before {content:"▸";content:"▸" / "";position:absolute;left:10px}
+#files-list > :hover {background:var(--held)}
+#files-list > [aria-selected=true] {background:var(--on)}
+#files-area {flex:1;min-width:0;display:flex;flex-direction:column}
+#files-empty {margin:auto;padding:16px;text-align:center;color:var(--muted);font:13px/1.5 system-ui}
+#files-empty[hidden] {display:none}
+#files-message:not(:empty) {border-width:1px 0 0}
+#files-foot {display:flex;align-items:center;gap:14px;min-height:27px;padding:2px 12px;box-sizing:border-box;border-top:1px solid var(--edge);background:var(--bar);color:var(--muted);font:12px/1.4 system-ui;white-space:nowrap}
+#files-path {flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+#files-status {flex:1 0 auto}
+#files-place {flex:none;border:0;background:none;padding:1px 4px;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+#files-place:hover {color:var(--ink);text-decoration:underline}
+#files-line {width:90px;padding:1px 6px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);color:var(--ink);font:inherit}
+#files-spot {position:absolute;left:0;right:0;top:0;background:var(--warn);pointer-events:none}
+/* Little room: the folders take the place of the file. */
+@container sheet (max-width:600px) {
+  #files-folders:not([hidden]) {display:grid}
+  #files:not(.browsing) #files-side, #files.browsing #files-middle:not(.alone) #files-area {display:none}
+  #files-side {flex:1;border:0}
+  #files-list > * {padding-block:7px}
+}
+.file-link {display:inline;border:0;margin:0;padding:0;background:none;color:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;white-space:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.file-link:hover {text-decoration-style:solid}
 /* Each line is one element that holds the whole Markdown. Its signs show where the cursor is. */
 #notepad-note {flex:1;min-width:0;overflow:auto;padding:10px 14px;font:14px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;border-collapse:collapse;outline-offset:-2px;cursor:text}
 #notepad-note.blank::before {content:attr(data-placeholder);float:left;height:0;color:var(--muted);pointer-events:none}
@@ -1929,11 +1984,16 @@ body.menu-keys-off #menubar details button[data-shortcut]:not(#emergency)::after
   body.editor-no-syntax #automation-editor.ae-live .ae-code.ae-painted #ae-source {color:var(--luaText)}
   #lua-sample .lua-gutter, #automation-editor.ae-live .ae-lines > div::before {color:var(--luaGutter)}
   #lua-sample.plain span:not(.lua-gutter) {color:inherit}
-  :is(#lua-sample,#automation-editor.ae-live) .lua-keyword {color:var(--luaKeyword)}
-  :is(#lua-sample,#automation-editor.ae-live) .lua-string {color:var(--luaString)}
-  :is(#lua-sample,#automation-editor.ae-live) .lua-number {color:var(--luaNumber)}
-  :is(#lua-sample,#automation-editor.ae-live) .lua-call {color:var(--luaCall)}
-  :is(#lua-sample,#automation-editor.ae-live) .lua-comment {color:var(--luaComment)}
+  #files-paper {background:var(--luaBackground); color:var(--luaText)}
+  #files-lines {color:var(--luaGutter)}
+  body:not(.editor-no-syntax) #files-code {visibility:visible}
+  body:not(.editor-no-syntax) #files-paper.painted #files-text {color:transparent; caret-color:var(--luaText)}
+  #files-paper.painted #files-text::selection {background:#29578b; color:white}
+  :is(#lua-sample,#automation-editor.ae-live,#files-paper) .lua-keyword {color:var(--luaKeyword)}
+  :is(#lua-sample,#automation-editor.ae-live,#files-paper) .lua-string {color:var(--luaString)}
+  :is(#lua-sample,#automation-editor.ae-live,#files-paper) .lua-number {color:var(--luaNumber)}
+  :is(#lua-sample,#automation-editor.ae-live,#files-paper) .lua-call {color:var(--luaCall)}
+  :is(#lua-sample,#automation-editor.ae-live,#files-paper) .lua-comment {color:var(--luaComment)}
 }
 #entry #line.custom-selection::selection {background-color:var(--selected-bg); color:var(--selected-fg)}
 body.compact-input #console > #entry {padding-block:0}

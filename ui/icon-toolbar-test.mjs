@@ -113,7 +113,7 @@ try {
 
   assert.deepEqual(await page.locator("#toolbar button").evaluateAll(all => all.map(b => b.dataset.for)), [
     "reconnect", "quit", "automation-triggers", "automation-aliases", "automation-timers", "automation-scripts",
-    "automation-keys", "show-map", "notepad-open", "mute", "display-open"]);
+    "automation-keys", "show-map", "notepad-open", "files-open", "mute", "display-open"]);
 
   // One Tab stop. The arrow keys skip a button that is off.
   assert.equal(await page.locator("#toolbar button").evaluateAll(all => all.filter(b => b.tabIndex === 0).length), 1);
@@ -138,7 +138,7 @@ try {
     [...group.querySelectorAll("button")].map(entry => entry.id).join(" ")));
   assert.deepEqual(await groups("#tools-menu"), [
     "palette-open script-editor automation-triggers automation-aliases automation-timers automation-scripts automation-keys variables-open highlights-open",
-    "package-manager-open backups-open notepad-open show-map", "emergency"]);
+    "package-manager-open backups-open notepad-open files-open show-map", "emergency"]);
   assert.deepEqual(await groups("#log-menu"), [
     "review-output show-errors room-inspect", "record quick-replay quick-log share"]);
   assert.deepEqual(await groups("#options-menu"), [
@@ -155,7 +155,7 @@ try {
     assert.deepEqual([icon.count, icon.first, icon.hidden], [1, "svg", "true"], icon.id);
     if (icon.toolbar) assert.equal(icon.drawing, icon.toolbar, icon.id);
   }
-  assert.equal(icons.filter(icon => icon.toolbar).length, 11);
+  assert.equal(icons.filter(icon => icon.toolbar).length, 12);
   assert.equal(new Set(icons.map(icon => icon.drawing)).size, icons.length);
   // A tooltip on the bar or a menu would show for every item inside it.
   assert.equal(await page.locator("#menubar[title], #menubar details[title], #menubar div[title]").count(), 0);
@@ -194,7 +194,7 @@ try {
 
   // Icons and names line up.
   await open("#tools-menu");
-  const edges = await page.locator("#tools-menu button").evaluateAll(all => all.map(entry => {
+  const edges = await page.locator("#tools-menu button").evaluateAll(all => all.filter(entry => entry.checkVisibility()).map(entry => {
     const range = document.createRange();
     range.selectNodeContents(entry.lastChild);
     return [entry.querySelector("svg").getBoundingClientRect().left, range.getBoundingClientRect().left,

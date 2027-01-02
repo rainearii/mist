@@ -372,6 +372,9 @@ launcher clears stale entries.
 
 ### Recall with Up and Down
 
+You don't have to click the command line first. Type anywhere in the game window, or press
+Backspace, and it goes to the command line.
+
 Up and Down in the command line go through earlier commands. With text typed, they visit
 only commands that start with it, in the same upper or lower case, and select the part
 they filled in: `wh` then Up gives `who`. Up again finds an older match and Down returns

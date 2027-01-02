@@ -167,7 +167,7 @@ impl ScrollClick {
 
 // Stable menu IDs are also the keys in display.json. Keep the hot snapshot
 // fixed-size and reject unknown actions instead of invoking arbitrary buttons.
-const MENU_ACTIONS: [(&str, &str); 48] = [
+const MENU_ACTIONS: [(&str, &str); 49] = [
     ("quit", "Alt+D"),
     ("connections-open", ""),
     ("reconnect", "Alt+R"),
@@ -196,6 +196,7 @@ const MENU_ACTIONS: [(&str, &str); 48] = [
     ("highlights-open", ""),
     ("backups-open", ""),
     ("notepad-open", "Alt+N"),
+    ("files-open", ""),
     ("history", ""),
     ("multi-open", ""),
     ("record", ""),

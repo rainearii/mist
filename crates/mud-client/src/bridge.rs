@@ -1459,6 +1459,16 @@ pub(crate) async fn bind(
             include_str!("../../../ui/dist/notepad.js"),
         ),
         (
+            "/paper.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/paper.js"),
+        ),
+        (
+            "/files.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/files.js"),
+        ),
+        (
             "/variables.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/variables.js"),

@@ -197,3 +197,13 @@ Explore's list, 31-DEC-2026. bridge/explore.rs
 mudlet_is_asked_once_a_day_and_after_a_failure_once_an_hour: always due; a clock set back; a failure tried again at once;
     the list that another game saved not read
 only_what_was_tested_has_a_checksum: the version not compared; versions known not to start offered; names with a path, % or hidden characters let through
+
+Texts that the game opens (Client.Edit), 01-JAN-2027. game_texts.rs
+a_text_comes_in_parts_and_a_save_names_only_its_id: a second save before the answer; an unasked "Saved" changing the text
+the_pieces_fit_and_give_the_text_back: escaped characters counted as one byte
+what_cannot_be_opened_is_closed_with_a_reason: parts out of order; no limit on all parts together or on open texts; texts of an
+    old connection still live
+a_save_needs_the_same_connection_the_right_text_and_encryption_or_the_players_word: dead connection, read only, too long,
+    newer text and missing encryption, each let through
+only_the_live_game_opens_texts: recordings let through
+texts.rs unencrypted_saves_are_agreed_once_for_each_game: one answer for all games; the answer not kept on disk

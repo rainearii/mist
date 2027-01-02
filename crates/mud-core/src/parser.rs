@@ -206,6 +206,18 @@ impl UriHints {
         Some(())
     }
 
+    /// A file on the game, as `ls --hyperlink` and compilers write it: `file://host/path#line`.
+    /// The page opens it through the game, and never as an address.
+    fn checked_file(uri: &str) -> Option<()> {
+        let plain = |b: u8| b.is_ascii_graphic() && !b"\\<>\"`|".contains(&b);
+        let (scheme, rest) = uri
+            .split_once("://")
+            .filter(|_| uri.len() <= 512 && uri.bytes().all(plain))?;
+        let (host, path) = rest.split_once('/')?;
+        let host = host.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b));
+        (scheme.eq_ignore_ascii_case("file") && host && !path.is_empty()).then_some(())
+    }
+
     pub(crate) fn add(&mut self, uri: &str) -> Option<u32> {
         Self::checked_web(uri)?;
         self.push(LinkHint::web(uri.to_owned()))
@@ -216,7 +228,9 @@ impl UriHints {
     fn add_link(&mut self, mut link: crate::link_style::OscLink, now: i64) -> Option<u32> {
         link.config.retain_web(|uri| Self::checked_web(uri).is_some());
         let uri = match &link.target {
-            crate::link_style::Target::Web(uri) if Self::checked_web(uri).is_some() => Some(uri.clone()),
+            crate::link_style::Target::Web(uri) if Self::checked_web(uri).or(Self::checked_file(uri)).is_some() => {
+                Some(uri.clone())
+            }
             _ => None,
         };
         let hint = LinkHint::new(link, uri, now);
@@ -1452,6 +1466,35 @@ mod tests {
         let line = b.lines.len() - 2;
         let hint = b.link_hint(hint_of(&b, line, 0)).unwrap();
         assert!(hint.uri.is_none() && hint.commands.is_empty() && hint.tooltip() == Some("tip"));
+    }
+
+    #[test]
+    fn osc8_names_a_file_of_the_game() {
+        let mut b = buf();
+        let mut read = |uri: &str| {
+            let line = b.lines.len() - 1;
+            b.feed(format!("\x1b]8;;{uri}\x1b\\x\x1b]8;;\x1b\\\n").as_bytes(), true);
+            b.link_hint(hint_of(&b, line, 0)).and_then(|hint| hint.uri.clone())
+        };
+        for good in [
+            "file:///hall/door.c",
+            "FILE://game.example/a%20b.c#8",
+            "file:///~alice/",
+        ] {
+            assert_eq!(read(good).as_deref(), Some(good));
+        }
+        let long = format!("file:///{}", "x".repeat(505));
+        for bad in [
+            "file:///",
+            "file://host",
+            "file:/a.c",
+            "file://a:b@c/d.c",
+            "file:///a\\b",
+            "file:///é",
+            &long,
+        ] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
     }
 
     #[test]

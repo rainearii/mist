@@ -54,7 +54,7 @@ notepad-tabs-test.mjs: HTML instead of nodes; links to any address; underscores 
     Escape in Find closing the notepad; Escape keeping a new name; tabs replaced on every change (no double click);
     the keyboard in the note while its new name is written; arrow keys stopping at the last tab; dragging; a file that
     is not text; line ends of a file counted as an edit; nothing sent when the window closes
-notepad-texts-test.mjs: a text saved without Save; a refusal counted as saved; a late answer not looked at; a new text
+files-texts-test.mjs: a text saved without Save; a refusal counted as saved; a late answer not looked at; a new text
     taking over while the player types in the notepad, or taking the keyboard from a command; changed words lost when the
     script opens the text again, or with a reload; closing without a question; the notepad opened by old texts
 notepad-live-test.mjs: signs always shown, of the whole line, or without the keyboard; no tables; the line under a table's
@@ -64,8 +64,8 @@ notepad-live-test.mjs: signs always shown, of the whole line, or without the key
     moving the cursor while the player writes; saves between two words; a note emptied, or still formatted, as it grows too long
     The one bar: no icons in a narrow window; buttons on a second row or not on the right; the corner no longer sizing it
     Tabs pushing the buttons out (notepad-tabs-test.mjs); the open tab out of sight in a narrower window, a problem not on
-    its own line, good news shown as a problem (notepad-texts-test.mjs)
-    Escape closing the notepad with its explanation; the button for it beside code (notepad-texts-test.mjs)
+    its own line, good news shown as a problem (files-texts-test.mjs)
+    Escape closing the notepad with its explanation; the button for it beside code (files-texts-test.mjs)
 Not tested: a real phone keyboard, Firefox, Safari and a screen reader in the formatted note.
 Not tested: more than one text of 1 MiB, and drafts too long for the browser's storage.
 
@@ -128,3 +128,76 @@ tools/test_portable.py, 01-JAN-2027: an Android app whose client names the home 
 crates/mud-client/src/bridge.rs: a look at the theme file only every 3 s
 ui/retry-test.mjs, 01-JAN-2027: its own held request fails after the client quits (its case of quitting while it dials; failed once on GitHub)
 ui/quit-test.mjs, 01-JAN-2027: a closed connection counts as an error; every error counts as quit
+ui/files-lua-test.mjs, 01-JAN-2027, each alone. desktop/launcher/automation.js: no deeper line after a block opens; spaces added in a long string; `end` left where it is; `endurance` left at the place of `end`; a condition over two lines; Tab not taking a name; names in a string; a listed function that no session has; a function missing from the list. ui/notepad.ts: Escape in the names closing the notepad; an edit that the browser cannot undo; Lua help in other texts
+ui/caret-test.mjs, ui/own-window-test.mjs, 01-JAN-2027: Backspace outside the command line ignored; (own-window) the focus moved but nothing deleted
+
+Texts that the game opens (Client.Edit), 01-JAN-2027. files-game-test.mjs, against tools/edit-game.mjs
+    the first unencrypted save not asked about; a newer text on the game overwritten without a question;
+    "newer" forgotten; a clean tab not renewed; Save offered or the field open in a read-only text; the button that
+    leads to the line going to the start; after a reconnect any version taken up, or none; a clean text not closed by
+    the game; a closed tab coming back; a dead connection not told
+    An emoji across the cut of a long text: the example game sent half of it, which is not valid JSON.
+ui/files-lua-test.mjs, 01-JAN-2027: Ctrl+End pressed before the words of a new tab were there (2 of 6 with the release program); the test waits for them now
+
+The Files window, 02-JAN-2027, each alone. files-folders-test.mjs against tools/edit-game.mjs
+    folders not before files; a file made without a question when a link names it; "create" not sent; the line of a
+    link not gone to; an action on words that are not saved; web and mail addresses taken for files; a second tab for
+    the same file; the middle button not closing a tab; file names as links without a game that offers files; Escape
+    in the line field closing the window; Ctrl+G; Back; a name inside a longer word; the mark of a problem a line too
+    low; the indent of the file itself ignored; the keyboard taken from the command line by a file that arrives late
+files-texts-test.mjs: a click on a tab taken for dragging the window
+files-texts-test.mjs: the browser not asking before unsaved texts go
+desktop-tabs-test.mjs: a window with one game closing its unsaved texts without a question; the question not naming them
+files-game-test.mjs: the breaks of 01-JAN-2027 again, now in files.js
+panel-look-test.mjs: a refused save of a text without changes said only in small letters at the bottom (was so)
+crates/mud-client/src/game_texts.rs: files asked for, or a folder taken, without an offer; a path or ".." as a name in
+    a folder; hidden characters in a path; an action that was never offered, or of a closed text; a saved file still
+    "new"; the offer outliving the connection
+crates/mud-core/src/parser.rs: a file link with a login in its host, with characters beyond ASCII, or not kept at all
+Not caught: answers to several requests in another order (no difference seen), and colors left when the same text is
+    shown first as Lua and then as C.
+After the first blind audit, 02-JAN-2027, each alone. files-safe-test.mjs: words lost at a second reload; a newer text
+    on the game replaced without a question after a reload; the same question again after it was answered; "Save as a
+    file" of a tab that was never opened giving an empty file; the save of another page counted as this page's; a page
+    not showing what another one saved; the words of a closed text lost at a reload; "in a new tab" for an old one; a
+    late answer counted for the next save; no word about changes after a reload; 7 s for a file full of quotes; only
+    the first line of a comment in its color; LPC's 'name taken for a text
+files-game-test.mjs: the keyboard left in the command line, whose selected last command looked like one being written
+files-texts-test.mjs: not seen failing: the words after resetProfile(), which starts the page again
+After the second blind audit, 02-JAN-2027, each seen failing with the client and page from before the fixes.
+files-answers-test.mjs (PARTS=name,... runs some): hiccup: the command line taking the keyboard from Files when one
+    answer of the client is lost or the connection comes back; slow: a file that arrives late taking the keyboard from
+    a command being written; server: changes for one game moved to the same file of another; again: an Open before the
+    Saved of the same save; path: the path field losing what is being typed; twice: a tab shown two times when
+    files open again at a new connection; script: a script that gives a newer text, or says no after yes
+game_texts.rs, texts.rs, window.rs: the same answers, numbers written as text, parts out of order, several pages
+Single window of the desktop program, tried by hand under Xvfb: closes at once without changes; with changes it asks
+    once, No keeps it open and Yes closes it
+After the third blind audit, 02-JAN-2027. files-answers-test.mjs: buttons360, buttons390, buttons1200: long buttons of the
+    game pushing Save, Find and Close out of the window; key: the page key; left: a text closed in another window;
+    refused: a text that does not open without a word about it; password: a file taking the keyboard just before the
+    game asks for a password; startup: a script's text after its scripts start again counted as the old one
+texts.rs: the same numbers after a restart. game_texts.rs: a late "no" counted for the last save; a version that
+    leaves no room for the text. files-answers-test.mjs, late: a folder that arrives late taking away why a file did not open
+After the fourth blind audit, 02-JAN-2027, each seen failing with the client from before. files-answers-test.mjs: hidden: a
+    script's text taking the keyboard while the game already waits for a password; replaced slow, replaced lost: words over
+    a text of the game that this page has not read; menu: Save in the menu of one tab saving another; names: a name in a
+    list that begins like a path; address: a web address taken for a file; emptied: a text whose words were all deleted
+desktop-tabs-test.mjs: F6 not coming to an open question. In the real program under Xvfb, by keyboard alone: the
+    close question of a window is answered with Escape, Return and Tab, and then the game has the keyboard again
+After the fifth blind audit, 02-JAN-2027, each seen failing with the client from before. files-answers-test.mjs: burst: a
+    newer text right behind the answer to a save, saved over without a question; reused id, reused title: words for one
+    file saved into another; shut: typing on in the next text after the game closed the open one; sentence: a file that
+    comes late taking the keyboard in mid-sentence; unheard: the desktop window never told of unsaved words after one
+    lost message; offer: a second start folder left out. game_texts.rs, by breaking each check: a save without an answer
+    that spoils the ones after it, another title under the same id, more than 20,000 lines.
+    Ctrl+Z and Ctrl+Y in the Linux desktop window: seen by hand under Xvfb only, as WebKitGTK is needed for it.
+After the sixth blind audit, 02-JAN-2027, each seen failing with the client from before. files-answers-test.mjs: remark:
+    what the game said about a save or an action, gone because it sent the text again with it; renewed: a script's newer
+    text saved over unasked after mistTextSaved; second: after a reload, the answer to an earlier save taken for that to
+    the last; delete: Delete on a tab going on in the next text, colors on one very long line, Ctrl+S saying nothing in a
+    text that became read only; undo: Ctrl+Z stuck after writing in another field (a page that takes itself for the
+    Linux desktop window, so this needs no WebKitGTK).
+
+web/test-files.mjs, 02-JAN-2027: a file that arrives on the game with a letter missing; a page without the Files window;
+    the example game with a save in one large piece

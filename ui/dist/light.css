@@ -109,4 +109,4 @@
 :root[data-theme=light] #panel-placement button[type=submit] {background:var(--accent);color:white}
 :root[data-theme=light] #tour {box-shadow:0 8px 30px #0003}
 :root[data-theme=light] :is(#highlights,#record-dialog,#room-inspector,#backups,#atlas-dialog,#atlas-dialog input,#atlas-dialog select,#atlas-list) {border-color:var(--line)}
-:root[data-theme=light] #notepad {--bar:#e5edf2;--edge:var(--line);--key:#e5edf2;--on:var(--selected);--held:var(--hover);--mark:#ffe08a;--now:#ffb93c;--warn:#fff1d6;box-shadow:0 8px 30px #0003}
+:root[data-theme=light] :is(#notepad,#files) {--bar:#e5edf2;--edge:var(--line);--key:#e5edf2;--on:var(--selected);--held:var(--hover);--mark:#ffe08a;--now:#ffb93c;--warn:#fff1d6;box-shadow:0 8px 30px #0003}

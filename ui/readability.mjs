@@ -15,7 +15,8 @@ export function readability(root,all=false) {
   return [...root.querySelectorAll(all ? "*" : "button:enabled")]
     .filter(node=>node.matches("button:enabled") ? node.innerText.trim() :
       !node.matches(":disabled,option") && [...node.childNodes].some(n=>n.nodeType===3 && n.data.trim()))
-    .filter(node=>node.checkVisibility())
+    // The marks of Find are a clear copy of the text, for the color behind its words.
+    .filter(node=>node.checkVisibility() && !node.closest("[id$=-marks]"))
     .map(button=>{
       const chain = [];
       for (let node=button;node;node=node.parentElement) chain.unshift(node);

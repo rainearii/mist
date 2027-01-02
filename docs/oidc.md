@@ -8,8 +8,8 @@ the browser. We want to offer this to games. Passwords, SSH keys and
 
 - M\*st has the client side, behind `--oidc FILE` in a terminal. It is there for game
   operators who want to test.
-- It is tested only against a test provider and a stand-in game on one computer, never
-  with a real provider.
+- It is tested against a test provider and against [Authelia](#authelia) 4.39.28, on one
+  Linux computer with a stand-in game. No real game has tried it yet.
 - No game offers it. The connection page does not show it.
 
 If you run a game and want to try it, read the exchange below and the
@@ -134,6 +134,41 @@ The browser may stay signed in at the provider. On a shared computer, sign out t
 
 A provider cannot use passkeys that were made for another site. Each belongs to a domain,
 its [relying party ID](https://www.w3.org/TR/webauthn-3/#rp-id).
+
+## Authelia
+
+This works with Authelia 4.39.28. Add it to `configuration.yml` under
+`identity_providers`, `oidc`:
+
+    scopes:
+      game.login:
+        claims: []
+    clients:
+      - client_id: mist
+        client_name: M*st
+        public: true
+        token_endpoint_auth_method: none
+        require_pkce: true
+        pkce_challenge_method: S256
+        authorization_policy: two_factor
+        redirect_uris: ["http://127.0.0.1/callback"]
+        scopes: [openid, game.login]
+        audience: ["https://game.example/"]
+        response_types: [code]
+        grant_types: [authorization_code]
+
+- Leave the port out of `redirect_uris`. Authelia accepts any port on `127.0.0.1`.
+- `audience` must be the same as `resource` in the M\*st file. Without `resource` the token
+  is for no game, and the game must refuse it. Authelia adds the audience by itself only
+  with `requested_audience_mode: implicit`.
+- The access token is not a JWT unless the client has `access_token_signed_response_alg`.
+  The game asks Authelia about it at `/api/oidc/introspection`, with a client of its own
+  that has a secret.
+- M\*st says so if Authelia does not allow the scopes or the resource. For other errors,
+  Authelia's log has the details.
+
+We tested with a password only. A second factor happens in the browser, before M\*st gets
+its answer, and counts towards the 100 seconds.
 
 ## Steps still open
 

@@ -9,13 +9,15 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
-export async function start(lua, size = {width:1000,height:700}) {
+/** `game` gets each connection, for a test where the game itself answers. */
+export async function start(lua, size = {width:1000,height:700}, game = () => {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(),"mist-notes-"));
   const kit = {home,received:"",file:name => path.join(home,name)};
   const server = net.createServer(s => {
     kit.socket = s;
     s.on("error",() => {});
     s.on("data",chunk => kit.received += chunk);
+    game(s);
   });
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
@@ -35,8 +37,14 @@ export async function start(lua, size = {width:1000,height:700}) {
   // For seeing a test fail: another notepad.js, without a new build.
   if (process.env.EDITOR_JS) await context.route("**/note-editor.js",route => route.fulfill({path:process.env.EDITOR_JS,contentType:"text/javascript"}));
   if (process.env.NOTEPAD_JS) await context.route("**/notepad.js",route => route.fulfill({path:process.env.NOTEPAD_JS,contentType:"text/javascript"}));
-  kit.visit = async () => {
+  for (const name of ["files","paper"]) {
+    const other = process.env[name.toUpperCase()+"_JS"];
+    if (other) await context.route(`**/${name}.js`,route => route.fulfill({path:other,contentType:"text/javascript"}));
+  }
+  if (process.env.AUTOMATION_JS) await context.route("**/automation.js",route => route.fulfill({path:process.env.AUTOMATION_JS,contentType:"text/javascript"}));
+  kit.visit = async before => {
     const page = await context.newPage();
+    if (before) await page.addInitScript(before);
     page.setDefaultTimeout(7000);
     kit.errors = [];
     page.on("pageerror",error => kit.errors.push(error));
@@ -59,29 +67,34 @@ export async function start(lua, size = {width:1000,height:700}) {
   };
   return kit;
 }
-export const status = (page,text) => page.waitForFunction(text =>
-  ["status","message"].some(id => document.getElementById("notepad-"+id).textContent.includes(text)),text);
-/** Sets the width of the notepad, and checks that everything in its one bar can be reached. */
-export async function bar(page,width) {
-  await page.evaluate(width => { document.getElementById("notepad").style.width = width+"px"; },width);
-  const bad = await page.evaluate(() => {
-    const head = document.getElementById("notepad-head"), box = head.getBoundingClientRect();
-    return [...head.querySelectorAll("#notepad-tabs,button:not([role=tab])")].filter(b => b.checkVisibility()).filter(button => {
-      const at = button.getBoundingClientRect(), x = at.left+at.width/2, y = at.top+at.height/2;
-      return at.left < box.left || at.right > box.right || at.top < box.top || at.bottom > box.bottom+1 || at.width < 20 ||
-        !(button.contains(document.elementFromPoint(x,y)));
-    }).map(button => button.id).concat(box.height > 50 ? ["height "+box.height] : []);
-  });
-  assert.deepEqual(bad,[],"out of reach at "+width);
-  await page.waitForFunction(() => {
-    const row = document.getElementById("notepad-tabs"), open = row.querySelector("[aria-selected=true]");
-    return !open || Math.abs(open.offsetLeft-row.scrollLeft) < 2 || open.offsetLeft >= row.scrollLeft && open.offsetLeft+open.offsetWidth <= row.scrollLeft+row.clientWidth+1;
-  },null,{timeout:2000}).catch(() => assert.fail("the open tab is not in sight at "+width));
-  const gap = await page.evaluate(() => document.getElementById("notepad-close").getBoundingClientRect().left -
-    document.getElementById("notepad-acts").getBoundingClientRect().right);
-  assert.ok(gap < 8,"the buttons stand together on the right at "+width);
-}
+/** The helpers for one window: "notepad" or "files". */
+export const windowed = name => ({
+  status:(page,text) => page.waitForFunction(([name,text]) =>
+    ["status","message"].some(id => document.getElementById(name+"-"+id).textContent.includes(text)),[name,text]),
+  tabs:page => page.locator(`#${name}-tabs [role=tab]`).evaluateAll(all => all.map(tab =>
+    tab.querySelector(".shut") ? tab.children[0].textContent+tab.children[1].textContent : tab.innerText)),
+  /** Sets the width of the window, and checks that everything in its one bar can be reached. */
+  async bar(page,width) {
+    await page.evaluate(([name,width]) => { document.getElementById(name).style.width = width+"px"; },[name,width]);
+    const bad = await page.evaluate(name => {
+      const head = document.getElementById(name+"-head"), box = head.getBoundingClientRect();
+      return [...head.querySelectorAll(`#${name}-tabs,button:not([role=tab])`)].filter(b => b.checkVisibility()).filter(button => {
+        const at = button.getBoundingClientRect(), x = at.left+at.width/2, y = at.top+at.height/2;
+        return at.left < box.left || at.right > box.right || at.top < box.top || at.bottom > box.bottom+1 || at.width < 20 ||
+          !(button.contains(document.elementFromPoint(x,y)));
+      }).map(button => button.id).concat(box.height > 50 ? ["height "+box.height] : []);
+    },name);
+    assert.deepEqual(bad,[],"out of reach at "+width);
+    await page.waitForFunction(name => {
+      const row = document.getElementById(name+"-tabs"), open = row.querySelector("[aria-selected=true]");
+      return !open || Math.abs(open.offsetLeft-row.scrollLeft) < 2 || open.offsetLeft >= row.scrollLeft && open.offsetLeft+open.offsetWidth <= row.scrollLeft+row.clientWidth+1;
+    },name,{timeout:2000}).catch(() => assert.fail("the open tab is not in sight at "+width));
+    const gap = await page.evaluate(name => document.getElementById(name+"-close").getBoundingClientRect().left -
+      document.getElementById(name+"-acts").getBoundingClientRect().right,name);
+    assert.ok(gap < 8,"the buttons stand together on the right at "+width);
+  },
+});
+export const {status,tabs,bar} = windowed("notepad");
 /** The words of the open note, signs included. */
 export const words = page => page.locator("#notepad-note").evaluate(note => [...note.children].map(row => row.textContent).join("\n"));
-export const tabs = page => page.locator("#notepad-tabs [role=tab]").allInnerTexts();
 export const shot = (page,name) => process.env.SHOTS && page.screenshot({path:path.join(process.env.SHOTS,name+".png")});

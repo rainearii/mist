@@ -131,6 +131,9 @@ addresses, which open the address review. A game can also mark links as
 choices in a group: the one you use shows as selected. Styling
 changes the display only. Triggers and logs see the text the game sent.
 
+A `file://` address is a file of the game, never one on your computer. It is a link only while the game
+offers its files, and opens in the [Files window](files.md).
+
 ## Copy formatted console text
 
 Select text in the main console or a mini console and right-click. This also

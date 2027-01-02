@@ -9,6 +9,7 @@ use mud_lua::{
 };
 use std::{
     cell::RefCell,
+    collections::HashSet,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -20,6 +21,8 @@ struct Desktop {
     tabbed: bool,
     tab_state: Option<(bool, bool, u64)>,
     pending: Option<Request>,
+    /// The pages of this game with texts that are not saved.
+    unsaved: HashSet<u64>,
 }
 
 type Size = (i32, i32);
@@ -146,6 +149,25 @@ pub fn flush(session: &Session) {
             eprintln!("MudWindow: {} {x} {y}", native.key);
         }
     };
+}
+
+/// The desktop window asks before it closes a game with texts that are not saved.
+/// False without one: then the page has to ask.
+pub fn unsaved(session: &Session, page: u64, unsaved: bool) -> bool {
+    let Some(layout) = session.lua.app_data_ref::<Shared>() else {
+        return false;
+    };
+    let mut layout = layout.borrow_mut();
+    let Surface::Native(native) = &mut layout.surface else {
+        return false;
+    };
+    if unsaved {
+        native.unsaved.insert(page);
+    } else {
+        native.unsaved.remove(&page);
+    }
+    eprintln!("MudUnsaved: {} {}", native.key, u8::from(!native.unsaved.is_empty()));
+    true
 }
 
 // Only three flags leave the host. The output revision is local and lets
@@ -383,5 +405,24 @@ mod tests {
         assert_eq!(native.take_delta((740, 510)), Some((-20, 0)));
         assert_eq!(native.take_delta((720, 510)), None);
         assert_eq!(native.take_delta((900, 610)), None);
+    }
+
+    #[test]
+    fn texts_are_unsaved_until_the_last_page_has_saved_its_own() {
+        let s = session(Surface::Native(Desktop::default()));
+        let left = || {
+            let layout = s.lua.app_data_ref::<Shared>().unwrap();
+            let layout = layout.borrow();
+            let Surface::Native(native) = &layout.surface else {
+                panic!()
+            };
+            native.unsaved.len()
+        };
+        assert!(unsaved(&s, 1, true) && unsaved(&s, 2, true) && unsaved(&s, 2, true));
+        unsaved(&s, 1, false);
+        assert_eq!(left(), 1);
+        unsaved(&s, 2, false);
+        assert_eq!(left(), 0);
+        assert!(!unsaved(&session(Surface::Browser), 1, true), "a browser asks itself");
     }
 }

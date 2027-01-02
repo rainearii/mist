@@ -1670,7 +1670,7 @@ fn prepare_session(
         if let Err(e) = notepad::register(&session, &options.home) {
             eprintln!("Ignoring unavailable notes: {e}");
         }
-        texts::register(&session)?;
+        texts::register(&session, &options.home)?;
         session
             .lua
             .set_app_data(map_copy::Directory(std::path::absolute(&options.home)?.join("map")));

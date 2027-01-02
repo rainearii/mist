@@ -36,7 +36,9 @@ async function invoke(action = "list", id = "", target = "") {
     render(next);
     if (focusRequested) {
       focusRequested = false;
-      if (!pending && !tear && finder.hidden && !next.confirmClose)
+      if (pending) {
+        if (!promptBar.contains(document.activeElement)) cancel.focus();
+      } else if (!tear && finder.hidden && !next.confirmClose)
         strip.querySelector(".active .name")?.focus();
     }
     if (next.confirmClose && !nativePrompt) confirmClose("closeWindow");
@@ -78,8 +80,11 @@ function showPrompt(message, action, id) {
 }
 
 function confirmClose(action, tab) {
-  if (tab) showPrompt(`Close ${tab.name}?`, action, tab.id);
-  else showPrompt(`Close window with ${state.tabs.length} profiles?`, action);
+  const lost = (tab ? [tab] : state.tabs).filter(entry => entry.unsaved).map(entry => entry.name);
+  const warning = !lost.length ? "" : tab || state.tabs.length === 1 ? " Changes in Files are not saved." :
+    ` Changes in Files are not saved: ${lost.join(", ")}.`;
+  if (tab || state.tabs.length === 1) showPrompt(`Close ${(tab ?? state.tabs[0]).name}?${warning}`, action, tab?.id);
+  else showPrompt(`Close window with ${state.tabs.length} profiles?${warning}`, action);
 }
 
 function resolvePrompt(confirmed) {
@@ -162,7 +167,7 @@ document.onkeydown = event => {
 };
 document.querySelector("#launcher").onclick = () => invoke("launcher");
 document.querySelector("#window").onclick = () => {
-  if (state.tabs.length > 1) confirmClose("closeWindow");
+  if (state.tabs.length > 1 || state.tabs[0]?.unsaved) confirmClose("closeWindow");
   else invoke("closeWindow","",state.active);
 };
 

@@ -425,8 +425,9 @@ test('a setting that is not understood stops the server', () => {
     assert.throws(() => settings({ MIST_ONLY_GAME: address }), /MIST_ONLY_GAME must be/, address);
   }
   assert.throws(() => settings({ MIST_ONLYGAME: 'tls://game.example:4000' }), /Unknown setting MIST_ONLYGAME/);
-  assert.throws(() => settings({ MIST_BEHIND_PROXY: 'true' }), /MIST_BEHIND_PROXY must be yes or no/);
-  assert.deepEqual(['yes', 'no', undefined].map(value => settings({ MIST_BEHIND_PROXY: value }).proxy), [true, false, false]);
+  assert.throws(() => settings({ MIST_BEHIND_PROXY: 'true' }), /MIST_BEHIND_PROXY must be yes, no or the number/);
+  assert.throws(() => settings({ MIST_BEHIND_PROXY: '0' }), /MIST_BEHIND_PROXY must be/);
+  assert.deepEqual(['yes', 'no', undefined, '2'].map(value => settings({ MIST_BEHIND_PROXY: value }).proxy), [1, 0, 0, 2]);
   assert.throws(() => settings({ MIST_ONLY_GAME_NAME: 'Mine' }), /needs MIST_ONLY_GAME/);
   assert.throws(() => read({ MIST_DIR: path.join(folder, 'none') }), /MIST_DIR must be/);
   // Players could only reach the first of two games with one address.
@@ -699,6 +700,10 @@ test('an address is told apart as its owner', () => {
   assert.equal(of('172.17.0.1', '203.0.113.5'), '172.17.0.1');
   assert.equal(of('172.17.0.1', 'made up, 203.0.113.5', true), '203.0.113.5');
   assert.equal(of('172.17.0.1', undefined, true), null);
+  // A CDN and then a web server: the last address is the CDN's.
+  assert.equal(of('172.17.0.1', 'made up, 203.0.113.5, 198.51.100.1', 2), '203.0.113.5');
+  assert.equal(of('172.17.0.1', '203.0.113.5', 2), '203.0.113.5');
+  assert.equal(of('172.17.0.1', undefined, 2), null);
 });
 
 // The desktop client's side of a passkey sign-in, up to `pending`. `events` has

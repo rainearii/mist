@@ -259,15 +259,23 @@
 #ae-import-review li div {white-space:pre-wrap; font:13px monospace}
 #ae-import-review button {margin:6px 8px 0 0}
 
-#automation-editor #ae-completion:not([hidden]) {
-  display:flex; align-items:center; flex-wrap:wrap; gap:5px;
-  position:absolute; z-index:2; right:4px; top:4px; max-width:95%;
-  background:#202b34; color:#eff5fb; border:1px solid #688598; padding:4px;
-  box-shadow:0 3px 10px #0006; font:12px/1.3 system-ui;
+/* Names beside the caret, in the Lua editor and the notepad of a game. */
+.lua-names:popover-open {
+  position:fixed; inset:auto; margin:0; padding:3px; box-sizing:border-box;
+  display:flex; flex-direction:column; min-width:min(190px,96vw); max-width:min(420px,96vw);
+  background:var(--panel); color:var(--ink); border:1px solid var(--muted); border-radius:5px;
+  box-shadow:0 4px 14px #0008; font:12px/1.4 system-ui;
 }
-#automation-editor #ae-completion button {padding:3px 6px}
-#automation-editor #ae-completion button[aria-pressed=true] {background:#185889;color:white}
-#automation-editor #ae-completion.ae-low:not([hidden]) {top:auto;bottom:4px}
+.lua-names > div {position:relative; max-height:calc(8 * 23px); overflow-y:auto}
+.lua-names > div[hidden] {display:none}
+.lua-names > div > div {
+  padding:0 6px; border-radius:3px; font:13px/23px var(--mono); cursor:default;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.lua-names > div > div:hover {background:color-mix(in srgb,var(--sea) 25%,transparent)}
+.lua-names > div > div.now {background:var(--sea); color:var(--bg)}
+.lua-names span {padding:3px 6px 1px; color:var(--muted)}
+.lua-names i {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
 
 /* Both hosts resolve Auto before opening the editor. Keep the connected
    Lua palette independent so explicitly chosen syntax colors survive. */
@@ -296,11 +304,11 @@
 :root[data-theme="light"] #automation-editor.ae-live :is(#ae-tools,#ae-tabs) button {background:none}
 :root[data-theme="light"] #automation-editor.ae-live button:hover:enabled:not([aria-current],[aria-pressed=true]),
 :root[data-theme="light"] #automation-editor.ae-live :is(#ae-tools,#ae-tabs,#ae-tree,#hl-list) button:hover:enabled:not([aria-current],[aria-pressed=true]) {background:#d4e6f0;color:#102c40}
-:root[data-theme="light"] #automation-editor :is(#ae-tabs,#ae-tree,#hl-list,#ae-find,#ae-completion) button:is([aria-current],[aria-pressed=true]),
+:root[data-theme="light"] #automation-editor :is(#ae-tabs,#ae-tree,#hl-list,#ae-find) button:is([aria-current],[aria-pressed=true]),
 :root[data-theme="light"] #automation-editor:not(.ae-live) #ae-save {background:#185e85;color:white}
 :root[data-theme="light"] #automation-editor :is(#ae-tabs,#ae-tree,#hl-list) button:is([aria-current],[aria-pressed=true]) :is(span,small) {color:white}
 :root[data-theme="light"] #automation-editor #ae-tabs button[aria-pressed=true] svg {stroke:white}
-:root[data-theme="light"] #automation-editor :is(#ae-report,#ae-preview,#ae-variables,#ae-import-review,#ae-completion:not([hidden])) {
+:root[data-theme="light"] #automation-editor :is(#ae-report,#ae-preview,#ae-variables,#ae-import-review) {
   background:#f6f9fc;color:#162b3a;border-color:var(--line);
 }
 :root[data-theme="light"] #automation-editor :is(#ae-preview strong,#ae-report td button) {color:var(--sea)}

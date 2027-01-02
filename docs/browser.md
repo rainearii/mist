@@ -40,6 +40,7 @@ patterns does not work in WebAssembly, so `web/nojit.h` turns it off.
     cargo build --release --target wasm32-unknown-emscripten -p mud-client --bin mist-client
     python3 tools/webpage.py target/wasm32-unknown-emscripten/release OUTPUT   # server/site to host it
     CHROMIUM=/path/to/chromium node web/test.mjs OUTPUT
+    CHROMIUM=/path/to/chromium node web/test-files.mjs OUTPUT
     CHROMIUM=/path/to/chromium node web/test-passkey.mjs OUTPUT
     CHROMIUM=/path/to/chromium node web/test-desktop-passkey.mjs --server OUTPUT
     CHROMIUM=/path/to/chromium node web/test-desktop-client.mjs target/debug/mist-client   # Linux

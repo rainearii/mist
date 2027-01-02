@@ -44,7 +44,7 @@ The menus:
 
 To add packages to this game, choose **Toolbox → Package Manager** (Alt+O).
 **Toolbox → Notepad** (Alt+N) keeps [notes](notepad.md) for this game, in tabs. It stays open
-while you play and saves by itself.
+while you play and saves by itself. Some games also let you [edit their files](files.md).
 
 ![A made-up game with the chat panel and the map open](desktop.png)
 

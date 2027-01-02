@@ -105,6 +105,7 @@ jobs:
           npx --prefix ui playwright-core install --with-deps --only-shell chromium
           export CHROMIUM="$(find ~/.cache/ms-playwright -name chrome-headless-shell -type f | head -n 1)"
           node web/test.mjs site
+          node web/test-files.mjs site
           node web/test-passkey.mjs site
           node web/test-desktop-passkey.mjs --server site
 

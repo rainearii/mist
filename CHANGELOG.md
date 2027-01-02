@@ -1,5 +1,20 @@
 # Changes
 
+## 0.7.4 (January 2027)
+
+- [Files](docs/files.md): a game can let you look through its folders and edit its files, in a window with tabs, colors
+  and line numbers. File names in the game's text open with a click. It works with any game that adds it:
+  [the messages are described for game makers](docs/game-editing.md).
+- Backspace now edits the command line without a click on it first, like typing already did.
+- Script editor: new lines are indented for you, and `end` moves back to its block. Name suggestions open in a
+  list beside the cursor, cover every function of the client, and Tab inserts one.
+- Texts that a script opens have moved from the notepad to the Files window. One named like `heal.lua` gets the same
+  colors, indentation and suggestions.
+- Closing a game with changes in Files that are not saved now asks first.
+- Linux: Ctrl+Z undoes what you wrote in a text field of a game window, and Ctrl+Shift+Z or Ctrl+Y does it again.
+- `--oidc`: when signing in fails, the page says what the sign-in service refused. `MIST_BEHIND_PROXY` can be the
+  number of web servers in front of Mist.
+
 ## 0.7.3 (January 2027)
 
 - Android: the app now tells you when there is a new version and can install it. It asks GitHub at most once a day.

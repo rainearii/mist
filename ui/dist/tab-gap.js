@@ -8,7 +8,7 @@
 var TabGap;
 (function (TabGap) {
     const gap = document.getElementById("tab-gap");
-    const covers = "#menubar details[open] > div, dialog[open], :popover-open, #notifications > *, #notepad, #tour, #link-menu, .link-hint, .map-view.floating";
+    const covers = "#menubar details[open] > div, dialog[open], :popover-open, #notifications > *, #notepad, #files, #tour, #link-menu, .link-hint, .map-view.floating";
     // The app reads no more.
     const most = 8;
     // In screen pixels, 0 without tabs.
@@ -62,7 +62,7 @@ var TabGap;
     added.observe(document.body, { childList: true });
     added.observe(document.getElementById("notifications"), { childList: true });
     const sizes = new ResizeObserver(look);
-    for (const id of ["menubar", "toolbar", "notifications", "notepad"])
+    for (const id of ["menubar", "toolbar", "notifications", "notepad", "files"])
         sizes.observe(document.getElementById(id));
     document.addEventListener("toggle", look, true);
     addEventListener("resize", look);

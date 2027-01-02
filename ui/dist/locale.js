@@ -202,6 +202,7 @@ var MenuLanguage;
         ["Buttons", ["Botones", "Schaltflächen"]],
         ["Keys", ["Teclas", "Tasten"]],
         ["Notepad", ["Bloc de notas", "Notizblock"]],
+        ["Files", ["Archivos", "Dateien"]],
         ["Variables", ["Variables", "Variablen"]],
         ["Backups", ["Copias de seguridad", "Sicherungen"]],
         ["Take a tour", ["Hacer una visita guiada", "Rundgang starten"]],

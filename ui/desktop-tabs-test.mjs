@@ -331,9 +331,33 @@ try {
   await check("launcher");
   await page.click("#window");
   await check("asking");
+  assert.doesNotMatch(await page.textContent("#prompt"),/Files/);
   await page.click("#accept");
   await check("closeWindow","","a,b");
   await check("answered");
+  // Texts that are not saved are named, and a window with a single game asks too.
+  const all = await page.evaluate(() => { const all = model.tabs; model.tabs[1].unsaved = true; window.start = polls; return all; });
+  await page.waitForFunction(() => polls > start);
+  await page.click("#window");
+  await check("asking");
+  assert.match(await page.textContent("#prompt"),new RegExp(`Changes in Files are not saved: ${all[1].name}\\.`));
+  await page.click("#cancel");
+  await check("cancelClose");
+  await page.evaluate(() => { window.both = model.tabs; window.was = model.active; model.tabs = [both[1]]; model.active = both[1].id; window.start = polls; });
+  await page.waitForFunction(() => polls > start);
+  await page.click("#window");
+  await check("asking");
+  assert.match(await page.textContent("#prompt"),/Changes in Files are not saved\./);
+  // F6 in the game comes to the question.
+  await page.evaluate(() => {
+    document.activeElement.blur();
+    window.dispatchEvent(new Event("mist-focus-strip"));
+  });
+  await page.waitForFunction(() => document.activeElement.id === "cancel");
+  await page.click("#cancel");
+  await check("cancelClose");
+  await page.evaluate(() => { both[1].unsaved = false; model.tabs = both; model.active = was; window.start = polls; });
+  await page.waitForFunction(() => polls > start);
   await page.click("#switch");
   await query.fill("beta");
   await page.evaluate(() => { model.confirmClose = true; });

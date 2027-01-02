@@ -45,6 +45,11 @@ impl Tabs {
         desk
     }
 
+    /// How many games have texts that are not saved.
+    pub(super) fn unsaved(&self) -> usize {
+        self.inner.lock().unwrap().model.unsaved_count()
+    }
+
     /// The windows whose strip shows something else than it should.
     pub(super) fn stale(&self, app: &AppHandle) -> Vec<String> {
         let desk = self.inner.lock().unwrap();
@@ -84,9 +89,11 @@ fn create(app: &AppHandle, group: &str) -> Result<()> {
         let tabs = handle.state::<Tabs>();
         let mut desk = tabs.change();
         let ids = desk.model.ids(&name);
-        if ids.len() > 1 {
+        if ids.len() > 1 || ids.iter().any(|id| desk.model.unsaved(id)) {
             desk.confirming.insert(name.clone());
             desk.ask(&handle, &name, true);
+            // The question is answered with the keyboard too.
+            let _ = views::focus_strip(&handle, &name);
         } else if let Some(id) = ids.first() {
             desk.close(&handle, id);
         }
@@ -127,6 +134,7 @@ pub fn start(app: AppHandle, cmd: Command, name: String, asks: bool) -> Result<(
                 }
             }
             Event::Status(flags) => desk.model.status(&key, flags),
+            Event::Unsaved(unsaved) => desk.model.set_unsaved(&key, unsaved),
             Event::Focus => {
                 // The player chose a notice of this game, so the window comes forward.
                 if desk.select(&handle, &key).is_ok() {
@@ -203,7 +211,7 @@ pub(super) fn shortcut(app: &AppHandle, id: &str, key: &str) {
         }
         return;
     }
-    if desk.model.active(&group).as_deref() != Some(id) || desk.confirming.contains(&group) {
+    if desk.model.active(&group).as_deref() != Some(id) || desk.confirming.contains(&group) && key != "mist-F6" {
         return;
     }
     let forward = match key {
@@ -453,6 +461,7 @@ impl Desk {
             "cancelClose" => {
                 self.confirming.remove(g);
                 self.ask(app, g, false);
+                self.activate(app, g)?;
             }
             "asking" | "answered" => self.ask(app, g, action == "asking"),
             "closeWindow" if self.model.ids(g).join(",") == target => {

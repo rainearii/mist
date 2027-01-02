@@ -119,7 +119,7 @@ window.AutomationEditor = (() => {
   }
   // Colour Lua source and pair its brackets while it is being typed.
   function luaLines(text, source) {
-    const codeParts = [], excluded = [];
+    const codeParts = [], excluded = [], long = [];
     let lineStart = 0;
     const lines = document.createDocumentFragment();
     const token = /--|\[=*\[|["']|[a-zA-Z_]\w*|0[xX][\da-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
@@ -151,7 +151,10 @@ window.AutomationEditor = (() => {
         if (longEnd) {
           const end = line.indexOf(longEnd,pos);
           paint(end < 0 ? line.length : end + longEnd.length,longClass);
-          if (end >= 0) longEnd = "";
+          if (end >= 0) {
+            if (longClass === "string") long.push(lineStart+pos);
+            longEnd = "";
+          }
           continue;
         }
         let start = pos;
@@ -166,6 +169,7 @@ window.AutomationEditor = (() => {
             const bracket = word === "--" ? /^\[=*\[/.exec(line.slice(start))?.[0] : word;
             if (!bracket) { paint(line.length,"comment"); break; }
             longClass = word === "--" ? "comment" : "string";
+            if (longClass === "string") long.push(lineStart+hit.index);
             longEnd = "]" + "=".repeat(bracket.length-2) + "]";
             paint(start + (word === "--" ? bracket.length : 0),longClass);
             continue;
@@ -192,10 +196,20 @@ window.AutomationEditor = (() => {
       lineStart += line.length + 1;
     }
     const code = codeParts.join("");
-    draftSyntax.set(source,{code,excluded});
+    // `long` has the start and the end of each long string.
+    draftSyntax.set(source,{code,excluded,long});
     return lines;
   }
 
+  // Bound DOM work for very large generated scripts. Editing stays available.
+  function paintLua(source, layer) {
+    const text = source.value;
+    draftSyntax.delete(source);
+    const lines = text.length <= 250000 && text.split("\n",10001).length <= 10000 && !/.{10001}/.test(text) && luaLines(text, source);
+    layer.replaceChildren();
+    if (lines) layer.append(lines);
+    return !!lines;
+  }
   function decorateSource(source) {
     const shell = node("div"), layer = node("div");
     shell.className = "ae-code";
@@ -213,13 +227,7 @@ window.AutomationEditor = (() => {
       sync();
     }
     function render() {
-      // Bound DOM work for very large generated scripts. Editing stays available.
-      const text = source.value;
-      draftSyntax.delete(source);
-      const lines = text.length <= 250000 && text.split("\n",10001).length <= 10000 && luaLines(text, source);
-      shell.classList.toggle("ae-painted",!!lines);
-      layer.replaceChildren();
-      if (lines) layer.append(lines);
+      shell.classList.toggle("ae-painted",paintLua(source,layer));
       size();
     }
     source.addEventListener("input",render);
@@ -228,6 +236,472 @@ window.AutomationEditor = (() => {
     observer.observe(source);
     render();
     return () => observer.disconnect();
+  }
+
+  // Writing Lua, in the editor here and in the notepad. Each page part says how with a host:
+  //   put(from,to,block,left,right,direction)  one undoable edit, and then the selection
+  //   tell(words,error)     a message
+  //   layer()               the coloured lines behind the source, if there are any
+  //   blocked()             no help now, for example while a password is asked for
+  //   bracket               the source has a shortcut for the matching bracket
+  const luaHosts = new WeakMap();
+  let putting = false;
+  function putLua(source,...edit) {
+    putting = true;
+    try { luaHosts.get(source).put(...edit); }
+    finally { putting = false; }
+  }
+  function scrollToOffset(source,start) {
+    // An unfocused textarea does not reliably scroll to a selection.
+    // Measure the caret in a plain-text mirror with the same wrapping.
+    const css = getComputedStyle(source);
+    const mirror = node("div"), marker = node("span", source.value[start] || " ");
+    Object.assign(mirror.style, {
+      position:"fixed", visibility:"hidden", pointerEvents:"none", left:"0", top:"0",
+      width:source.clientWidth+"px", boxSizing:"border-box", padding:css.padding,
+      whiteSpace:css.whiteSpace, overflowWrap:css.overflowWrap, wordBreak:css.wordBreak,
+      font:css.font, lineHeight:css.lineHeight, tabSize:css.tabSize, letterSpacing:css.letterSpacing
+    });
+    mirror.append(source.value.slice(0,start), marker, source.value.slice(start+1));
+    (source.closest("dialog") ?? document.body).append(mirror);
+    source.scrollTop = marker.offsetTop - source.clientHeight / 2;
+    source.scrollLeft = marker.offsetLeft - source.clientWidth / 2;
+    mirror.remove();
+  }
+  // Where a place in the source is on the screen, from the coloured lines.
+  function luaSpot(source,offset) {
+    const before = source.value.slice(0,offset);
+    const row = luaHosts.get(source).layer()?.children[before.split("\n").length-1];
+    if (!row?.getClientRects().length) return null;
+    const texts = document.createTreeWalker(row,NodeFilter.SHOW_TEXT);
+    let column = offset-before.lastIndexOf("\n")-1;
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      if (column <= text.length) {
+        const range = document.createRange();
+        range.setStart(text,column);
+        return range.getBoundingClientRect();
+      }
+      column -= text.length;
+    }
+    return null;
+  }
+  // Scrolls only if the place is out of sight.
+  function revealOffset(source,offset) {
+    const at = luaSpot(source,offset);
+    if (!at) return scrollToOffset(source,offset);
+    const box = source.getBoundingClientRect(), bottom = box.top+source.clientHeight, right = box.left+source.clientWidth;
+    if (at.top < box.top+4) source.scrollTop -= box.top+4-at.top;
+    else if (at.bottom > bottom-4) source.scrollTop += at.bottom-bottom+4;
+    if (at.left < box.left+4) source.scrollLeft -= box.left+40-at.left;
+    else if (at.left > right-12) source.scrollLeft += at.left-right+40;
+  }
+  function jumpBracket(source) {
+    const message = luaHosts.get(source).tell;
+    const syntax = draftSyntax.get(source);
+    if (!syntax) return message("Bracket matching unavailable in large drafts.");
+    const {code} = syntax;
+    const open = "([{", close = ")]}";
+    let at = source.selectionStart;
+    if (!(open+close).includes(code[at])) at--;
+    const forward = open.includes(code[at]);
+    if (!forward && !close.includes(code[at])) return message("Place the caret beside a Lua bracket.");
+    const [push,pop] = forward ? [open,close] : [close,open];
+    const stack = [];
+    for (let i=at; i>=0 && i<code.length; i+=forward ? 1 : -1) {
+      const next = push.indexOf(code[i]);
+      if (next>=0) stack.push(next);
+      else if (pop.includes(code[i])) {
+        if (stack.pop()!==pop.indexOf(code[i])) break;
+        if (!stack.length) {
+          source.setSelectionRange(i,i+1);
+          scrollToOffset(source,i);
+          return message("Matching bracket on line "+code.slice(0,i).split("\n").length);
+        }
+      }
+    }
+    message("No matching bracket.");
+  }
+  // Only touch the lines reached by the selection. A trailing newline
+  // belongs to the preceding line.
+  function editLines(source,command) {
+    const host = luaHosts.get(source);
+    const {value,selectionStart:a,selectionEnd:b,selectionDirection:direction} = source;
+    const start = a ? value.lastIndexOf("\n",a-1)+1 : 0;
+    const newline = value.indexOf("\n",b>a ? b-1 : b);
+    const end = newline<0 ? value.length : newline;
+    const text = value.slice(start,end);
+    source.focus({preventScroll:true});
+    if (command==="bracket") return jumpBracket(source);
+    function replace(from,to,block,left,right) {
+      if (value.length+block.length-(to-from)>8*1024*1024) return host.tell("Result too large",true);
+      if (block===value.slice(from,to)) return source.setSelectionRange(left,right,direction);
+      putLua(source,from,to,block,left,right,direction);
+    }
+    if (command==="deleteLines") {
+      const from = end===value.length && start ? start-1 : start;
+      return replace(from,Math.min(end+1,value.length),"",from,from);
+    }
+    if (command==="above" || command==="below") {
+      const above = command==="above";
+      const at = above ? start : end;
+      const indent = /^[ \t]*/.exec(above ? text : text.slice(text.lastIndexOf("\n")+1))[0];
+      const caret = at+indent.length+(above ? 0 : 1);
+      return replace(at,at,above ? indent+"\n" : "\n"+indent,caret,caret);
+    }
+    if (command==="copyUp" || command==="copyDown") {
+      const shift = command==="copyUp" ? 0 : text.length+1;
+      return replace(start,end,text+"\n"+text,a+shift,b+shift);
+    }
+    if (command==="moveUp") {
+      if (!start) return;
+      const previous = start>1 ? value.lastIndexOf("\n",start-2)+1 : 0;
+      const shift = start-previous;
+      return replace(previous,end,text+"\n"+value.slice(previous,start-1),a-shift,b-shift);
+    }
+    if (command==="moveDown") {
+      if (end===value.length) return;
+      const next = value.indexOf("\n",end+1);
+      const after = next<0 ? value.length : next;
+      const shift = after-end;
+      return replace(start,after,value.slice(end+1,after)+"\n"+text,a+shift,Math.min(value.length,b+shift));
+    }
+    const lines = text.split("\n");
+    const uncomment = command==="comment" && lines.every(line=>!line.trim() || /^[ \t]*--/.test(line));
+    let offset=start, left=a, right=b;
+    for (let i=0;i<lines.length;i++) {
+      const line=lines[i];
+      let remove=0, insert="", at=0;
+      if (command==="indent") insert="  ";
+      else if (command==="outdent") remove=/^(?:\t| {1,2})/.exec(line)?.[0].length ?? 0;
+      else if (line.trim() || lines.length===1) {
+        at=line.search(/[^ \t]|$/);
+        if (uncomment && line.trim()) remove=line.startsWith("-- ",at) ? 3 : 2;
+        else insert="-- ";
+      }
+      const shift = pos => pos < offset+at ? 0 : insert.length-Math.min(remove,pos-offset-at);
+      left+=shift(a);
+      right+=shift(b);
+      lines[i]=line.slice(0,at)+insert+line.slice(at+remove);
+      offset+=line.length+1;
+    }
+    replace(start,end,lines.join("\n"),left,right);
+  }
+  // The blocks and brackets that are open at the end of the code: where the line of each begins to count.
+  function luaOpen(code) {
+    const open = [], heads = [];
+    for (const {0:word,index} of code.matchAll(/[A-Za-z_]\w*|[()[\]{}]/g)) {
+      if (word==="if" || word==="while" || word==="for") heads.push(index);
+      else if (word==="function" || word==="repeat" || "([{".includes(word)) open.push(index);
+      else if (word==="then" || word==="do") open.push(heads.pop() ?? index);
+      else if (word==="elseif") heads.push(open.pop() ?? index);
+      else if (word==="else") open.push(open.pop() ?? index);
+      else if (word==="end" || word==="until" || ")]}".includes(word)) open.pop();
+    }
+    return open;
+  }
+  const lineAt = (text,offset) => offset ? text.lastIndexOf("\n",offset-1)+1 : 0;
+  const indentAt = (text,offset) => /^[ \t]*/.exec(text.slice(lineAt(text,offset)))[0];
+  // The text and number of spaces to begin a new line with. Null inside a long string, where spaces count.
+  function luaIndent(source,at) {
+    const text = source.value, syntax = draftSyntax.get(source), start = lineAt(text,at);
+    const indent = indentAt(text,at).slice(0,at-start);
+    if (!syntax) return indent;
+    const {long} = syntax;
+    for (let i=0; i<long.length; i+=2) if (long[i] < at && at < (long[i+1] ?? Infinity)) return null;
+    const closes = /^[ \t]*(?:[)\]}]|(?:end|else|elseif|until)\b)/.test(syntax.code.slice(at).split("\n",1)[0]);
+    if (closes || !luaOpen(syntax.code.slice(start,at)).length) return indent;
+    const outer = indentAt(text,luaOpen(syntax.code.slice(0,at)).at(-1) ?? at);
+    return outer+(outer.includes("\t") || !outer && /^\t/m.test(text) ? "\t" : "  ");
+  }
+  function luaKeys(source,host) {
+    luaHosts.set(source,host);
+    const off = () => source.readOnly || source.disabled || host.blocked();
+    source.addEventListener("keydown",event=>{
+      if (event.defaultPrevented || event.isComposing || off()) return;
+      let action;
+      if (event.altKey && !event.ctrlKey && !event.metaKey &&
+          (event.key==="ArrowUp" || event.key==="ArrowDown")) {
+        action = (event.shiftKey ? "copy" : "move")+event.key.slice(5);
+      } else if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        if (event.key==="Enter") action = event.shiftKey ? "above" : "below";
+        else if (!event.shiftKey) action = {"]":"indent","[":"outdent","/":"comment"}[event.key];
+        else if (event.key.toLowerCase()==="k") action = "deleteLines";
+        else if (event.code==="Backslash" && host.bracket) action = "bracket";
+      }
+      if (!action) return;
+      event.preventDefault();
+      editLines(source,action);
+    });
+    // A new line begins where its block does.
+    source.addEventListener("beforeinput",event=>{
+      if (event.inputType!=="insertLineBreak" || event.isComposing || !event.cancelable || off()) return;
+      const {selectionStart:a,selectionEnd:b} = source, indent = luaIndent(source,a);
+      if (!indent) return;
+      event.preventDefault();
+      const caret = a+1+indent.length;
+      putLua(source,a,b,"\n"+indent,caret,caret);
+      revealOffset(source,caret);
+    });
+    // `end` and the like move back to the line that they close, and forward again if they become a longer name.
+    let moved;
+    source.addEventListener("input",event=>{
+      const last = moved;
+      moved = null;
+      if (putting) return;
+      const at = source.selectionStart, text = source.value, syntax = draftSyntax.get(source);
+      if (event.inputType!=="insertText" || event.isComposing || !syntax || off() || at!==source.selectionEnd) return;
+      const start = lineAt(text,at);
+      if (!/^[ \t]*(?:\n|$)/.test(text.slice(at))) return;
+      const [,indent,word] = /^([ \t]*)([a-z]+\w*|[)\]}])$/.exec(syntax.code.slice(start,at)) ?? [];
+      if (!word) return;
+      if (last && last.start===start && indent===last.now && word.length===last.length+1) {
+        if ("elseif".startsWith(word)) moved = {...last,length:word.length};
+        else {
+          putLua(source,start,start+indent.length,last.was,at+last.was.length-indent.length);
+          return;
+        }
+      }
+      if (!/^(?:end|else|elseif|until|[)\]}])$/.test(word)) return;
+      const opener = luaOpen(syntax.code.slice(0,start)).at(-1);
+      if (opener===undefined || "([{".includes(syntax.code[opener])!==")]}".includes(word)) return;
+      const outer = indentAt(text,opener);
+      if (outer.length >= indent.length || !indent.startsWith(outer)) return;
+      const shift = indent.length-outer.length;
+      putLua(source,start,start+indent.length,outer,at-shift);
+      moved = {start,was:indent,now:outer,length:word.length};
+    });
+  }
+
+  // The functions of Lua, and those that scripts get here. A test compares the list with a new session.
+  const luaBase = ("assert collectgarbage dofile error gcinfo getfenv getmetatable ipairs load loadfile loadstring module newproxy "+
+    "next pairs pcall print rawequal rawget rawset require select setfenv setmetatable tonumber tostring type "+
+    "unpack xpcall").split(" ");
+  const luaApi = ("PadHexNum RGB2Hex addAreaName addCmdLineBlacklist addCmdLineSuggestion addCommand addCommandLineMenuEvent "+
+    "addCustomLine addFileWatch addMapEvent addMapMarker addMapMenu addMapPath addMouseEvent addRoom addSpecialExit "+
+    "addSupportedTelnetOption addWordToDictionary adjustStopWatch alert ancestors announce ansi2decho ansi2string "+
+    "appendBuffer appendCmdLine appendLog appendScript auditAreas bg calcFontSize cecho cecho2ansi cecho2decho "+
+    "cecho2hecho cecho2html cecho2string cechoLink cechoPopup centerview cfeedTriggers checho cinsertLink "+
+    "cinsertPopup cinsertText clearAreaUserData clearAreaUserDataItem clearCmdLine clearCmdLineBlacklist "+
+    "clearCmdLineSuggestions clearEnvShader clearLabelAccessibleValue clearMapSelection clearMapUserData "+
+    "clearMapUserDataItem clearProfileInformation clearRoomBorderColor clearRoomBorderThickness clearRoomUserData "+
+    "clearRoomUserDataItem clearSpecialExits clearTextEdit clearUserWindow clearVisitedLinks clearWindow "+
+    "closeAllLevels closeAllMapViews closeMapView closeMapWidget closeMudlet closeNeighbourChildren "+
+    "closeNestChildren closeProfile closeUserWindow closestColor compare condenseMapLoad connectExitStub "+
+    "connectFromGameLink connectToServer copy copy2decho copy2html createBuffer createButton createCommandLine "+
+    "createConsole createGauge createLabel createMapImageLabel createMapLabel createMapView createMapper "+
+    "createMiniConsole createRoomID createScrollBox createStopWatch createTextEdit creplace creplaceLine customHTTP "+
+    "cut debugc decho decho2ansi decho2cecho decho2hecho decho2html decho2string dechoLink dechoPopup "+
+    "deleteAllNamedEventHandlers deleteAllNamedTimers deleteAllNamedTriggers deleteArea deleteCommandLine "+
+    "deleteFull deleteHTTP deleteLabel deleteLine deleteMap deleteMapLabel deleteMiniConsole deleteMultiline "+
+    "deleteNamedEventHandler deleteNamedTimer deleteNamedTrigger deleteRoom deleteScrollBox deleteStopWatch "+
+    "deleteTextEdit denyCurrentSend deselect dfeedTriggers dinsertLink dinsertPopup dinsertText disableAlias "+
+    "disableClickthrough disableCommand disableCommandLine disableGaugeClickthrough disableHorizontalScrollBar "+
+    "disableKey disableMapInfo disableModuleSync disableScript disableScrollBar disableScrolling disableTimeStamps "+
+    "disableTimer disableTrigger disconnect display doNestEnter doNestLeave doNestScroll doNestShow downloadFile "+
+    "dreplace dreplaceLine echo echoLink echoPopup echoUserWindow enableAlias enableClickthrough enableCommand "+
+    "enableCommandLine enableGaugeClickthrough enableHorizontalScrollBar enableKey enableMapInfo enableModuleSync "+
+    "enableScript enableScrollBar enableScrolling enableTimeStamps enableTimer enableTrigger escapeHtml exists "+
+    "expandAlias exportAreaImage f feedTelnet feedTriggers fg findItems gagLine getAllAreaUserData "+
+    "getAllMapUserData getAllRoomEntrances getAllRoomUserData getAreaChildren getAreaConnections getAreaExits "+
+    "getAreaExploration getAreaGraph getAreaLook getAreaParent getAreaRooms getAreaRooms1 getAreaTable "+
+    "getAreaTableSwap getAreaUserData getAvailableFonts getBackgroundColor getBgColor getBorderBottom "+
+    "getBorderColor getBorderLeft getBorderRight getBorderSizes getBorderTop getButtonState getCharacterName "+
+    "getClipboardText getCmdLine getCmdLinePlaceholder getCmdLineStyleSheet getCollisionLocationsInArea "+
+    "getColorWildcard getColumnCount getColumnNumber getCommandSeparator getConfig getConnectionInfo "+
+    "getConnectionTransport getConsoleBufferSize getCurrentLine getCustomEnvColorTable getCustomLines "+
+    "getCustomLines1 getDictionaryWordList getDiscordDetail getDiscordLargeIcon getDiscordLargeIconText "+
+    "getDiscordParty getDiscordSmallIcon getDiscordSmallIconText getDiscordState getDiscordTimeStamps getDoors "+
+    "getEnvLook getEpoch getExitStubs getExitStubs1 getExitStubsNames getExitWeights getFgColor getFont getFontSize "+
+    "getGridMode getHTMLformat getHTTP getHiddenMapMenuItems getHiddenRooms getImageSize getIrcChannels "+
+    "getIrcConnectedHost getIrcNick getIrcServer getKeyCode getLabelAccessibleName getLabelAccessibleRole "+
+    "getLabelAccessibleValue getLabelFormat getLabelLiveRegion getLabelSizeHint getLabelStyleSheet getLabelText "+
+    "getLabelToolTip getLastLineNumber getLineCount getLineNumber getLineSilencing getLines "+
+    "getMainCommandLineGeometry getMainConsoleWidth getMainWindowInfo getMainWindowSize getMapBackgroundColor "+
+    "getMapEnvColor getMapEnvironmentKit getMapEnvironmentKits getMapEvents getMapInfo getMapLabel getMapLabels "+
+    "getMapMenuPriority getMapMenus getMapMousePosition getMapRoomExitsColor getMapSelection getMapUserData "+
+    "getMapViewIds getMapViewInfo getMapWidgetGeometry getMapWindowTitle getMapZoom getMediaListener getModuleInfo "+
+    "getModulePath getModulePriority getModuleSync getModules getMouseEvents getMousePosition getMudletHomeDir "+
+    "getMudletInfo getMudletVersion getNamedEventHandlers getNamedTimers getNamedTriggers getNetworkLatency "+
+    "getNewIDManager getOS getPackageInfo getPackages getPath getPausedMusic getPausedSounds getPausedVideos "+
+    "getPlayerRoom getPlayingMusic getPlayingSounds getPlayingVideos getProcessID getProcessMemoryUsage "+
+    "getProfileInformation getProfileName getProfileStats getProfileTabNumber getProfiles getRGB getRoomArea "+
+    "getRoomAreaName getRoomBorderColor getRoomBorderThickness getRoomChar getRoomCharColor getRoomCoordinates "+
+    "getRoomEnv getRoomExits getRoomHashByID getRoomHidden getRoomIDbyHash getRoomLook getRoomName "+
+    "getRoomNameOffset getRoomUserData getRoomUserDataKeys getRoomWeight getRooms getRoomsByPosition "+
+    "getRoomsByPosition1 getRowCount getSaveCommandHistory getScript getScroll getScrollBarVisible getSelection "+
+    "getServerEncoding getServerEncodingsList getSpecialExits getSpecialExitsSwap getStopWatchBrokenDownTime "+
+    "getStopWatchTime getStopWatches getSubsystemMemoryStats getTextEditText getTextFormat getTime getTimestamp "+
+    "getUserWindowSize getUserWindowStyleSheet getUserWindowTitle getWindowGeometry getWindowWrap "+
+    "getWindowsCodepage gotoRoom hasExitLock hasFocus hasSpecialExitLock hecho hecho2ansi hecho2cecho hecho2decho "+
+    "hecho2html hecho2string hechoLink hechoPopup hfeedTriggers hideGauge hideMapMenuItem hideToolBar hideWindow "+
+    "highlightRoom hinsertLink hinsertPopup hinsertText holdingModifiers hreplace hreplaceLine insertHTML "+
+    "insertLink insertPopup insertText installModule installPackage invokeFileDialog isActive isAncestorsActive "+
+    "isAnsiBgColor isAnsiFgColor isPrompt json_to_value killAlias killAnonymousEventHandler killKey killMapInfo "+
+    "killTimer killTrigger killtimeframe listAdd listPrint listRemove loadJsonMap loadMap loadMusicFile loadProfile "+
+    "loadRawFile loadReplay loadSoundFile loadTranslations loadVars loadVideoFile loadWindowLayout lockExit "+
+    "lockRoom lockSpecialExit lowerWindow mistChatAdd mistInsertText mistOpenText mistTextSaved mistVisionColors "+
+    "moveCursor moveCursorDown moveCursorEnd moveCursorUp moveGauge moveMapMarker moveMapWidget moveWindow "+
+    "mudletOlderThan openIRC openMapWidget openUrl openUserWindow openWebPage paste pasteWindow pauseMovie "+
+    "pauseMusic pauseSounds pauseSpeedwalk pauseVideos permAlias permBeginOfLineStringTrigger permExactMatchTrigger "+
+    "permGroup permKey permPromptTrigger permRegexTrigger permScript permSubstringTrigger permTimer phpTable "+
+    "playMusicFile playSoundFile playVideoFile postHTTP prefix printCmdLine printDebug printError printTable "+
+    "purgeMediaCache putHTTP raiseEvent raiseGlobalEvent raiseWindow receiveMSP reconnect "+
+    "registerAnonymousEventHandler registerMapInfo registerNamedEventHandler registerNamedRegexTrigger "+
+    "registerNamedTimer registerNamedTrigger reloadModule remainingNamedTimer remainingTime remember "+
+    "removeCmdLineBlacklist removeCmdLineSuggestion removeCommand removeCommandLineMenuEvent removeCustomLine "+
+    "removeFileWatch removeMapEvent removeMapMarker removeMapMenu removeMapPath removeMouseEvent removeSpecialExit "+
+    "removeWordFromDictionary replace replaceAll replaceLine replaceWildcard resetAreaGraphLayout resetAreaLook "+
+    "resetBackgroundImage resetCmdLineAction resetCmdLinePlaceholder resetDiscordData resetEnvLook resetFormat "+
+    "resetGaugeToolTip resetLabelCursor resetLabelToolTip resetLinkStyle resetMainCommandLineGeometry "+
+    "resetMapWindowTitle resetProfile resetProfileIcon resetRoomArea resetRoomLook resetStopWatch resetSvgRotation "+
+    "resetSvgShear resetSvgTint resetSvgTransform resetUserWindowTitle resizeGauge resizeMapWidget resizeWindow "+
+    "restartIrc resumeNamedEventHandler resumeNamedTimer resumeNamedTrigger resumeSpeedwalk roomExists roomLocked "+
+    "saveJsonMap saveMap saveProfile saveVars saveWindowLayout scaleMovie scrollDown scrollTo scrollUp "+
+    "scrollingActive searchAreaUserData searchRoom searchRoomUserData selectAll selectCaptureGroup "+
+    "selectCmdLineText selectCurrentLine selectSection selectString send sendATCP sendAll sendCmdLine sendGMCP "+
+    "sendIrc sendMSDP sendSocket sendTelnetChannel102 setActiveProfile setAdaptiveLayout setAppStyleSheet "+
+    "setAreaGraphPosition setAreaLook setAreaName setAreaParent setAreaUserData setBackgroundColor "+
+    "setBackgroundImage setBgColor setBold setBorderBottom setBorderColor setBorderLeft setBorderRight "+
+    "setBorderSizes setBorderTop setButtonState setButtonStyleSheet setClipboardText setCmdLineAction "+
+    "setCmdLinePlaceholder setCmdLineStyleSheet setCommandBackgroundColor setCommandChecked "+
+    "setCommandForegroundColor setCommandIcon setCommandPinned setCommandPulse setCommandTooltip setConfig "+
+    "setConsoleBufferSize setCustomEnvColor setDefaultAreaVisible setDiscordApplicationID setDiscordDetail "+
+    "setDiscordElapsedStartTime setDiscordGame setDiscordGameUrl setDiscordLargeIcon setDiscordLargeIconText "+
+    "setDiscordParty setDiscordRemainingEndTime setDiscordSmallIcon setDiscordSmallIconText setDiscordState setDoor "+
+    "setEnvLook setEnvModel setEnvShader setExit setExitStub setExitWeight setExitWeightFilter setFgColor setFont "+
+    "setFontSize setGauge setGaugeStyleSheet setGaugeText setGaugeToolTip setGaugeWindow setGridMode setHexBgColor "+
+    "setHexFgColor setIrcChannels setIrcNick setIrcServer setItalics setLabelAccessibleName setLabelAccessibleRole "+
+    "setLabelAccessibleValue setLabelClickCallback setLabelCursor setLabelCustomCursor setLabelDoubleClickCallback "+
+    "setLabelLiveRegion setLabelMoveCallback setLabelOnEnter setLabelOnLeave setLabelReleaseCallback "+
+    "setLabelStyleSheet setLabelToolTip setLabelWheelCallback setLink setLinkStyle setMainCommandLineGeometry "+
+    "setMainWindowSize setMapBackgroundColor setMapEnvironmentKit setMapMenuPriority setMapPerspective "+
+    "setMapRoomExitsColor setMapUserData setMapWindowTitle setMapZoom setMediaListener setMergeTables "+
+    "setMiniConsoleFontSize setModuleInfo setModulePriority setMovie setMovieFrame setMovieSpeed setOverline "+
+    "setPackageInfo setPopup setProfileIcon setProfileInformation setProfileStyleSheet setReverse setRoomArea "+
+    "setRoomBorderColor setRoomBorderThickness setRoomChar setRoomCharColor setRoomCoordinates setRoomEnv "+
+    "setRoomHidden setRoomIDbyHash setRoomLook setRoomModel setRoomName setRoomNameOffset setRoomNameVisible "+
+    "setRoomUserData setRoomWeight setSaveCommandHistory setScript setServerEncoding setStopWatchName "+
+    "setStopWatchPersistence setStrikeOut setSvgRotation setSvgShear setSvgTint setTextEditFont setTextEditFontSize "+
+    "setTextEditPlaceholder setTextEditReadOnly setTextEditStyleSheet setTextEditTabMovesFocus setTextEditText "+
+    "setTextFormat setTriggerStayOpen setUnderline setUserWindowStyleSheet setUserWindowTitle setWindow "+
+    "setWindowWrap setWindowWrapHangingIndent setWindowWrapIndent shiftMapPerspective shms showAnsiColors "+
+    "showCaptureGroups showColors showGauge showMapMenuItem showMultimatches showNotification showToolBar "+
+    "showWindow silenceLine silenceText spairs spawn speedwalk speedwalktimer spellCheckWord spellSuggestWord "+
+    "startLogging startMovie startStopWatch stopAllNamedEventHandlers stopAllNamedTimers stopAllNamedTriggers "+
+    "stopMusic stopNamedEventHandler stopNamedTimer stopNamedTrigger stopSounds stopSpeedwalk stopStopWatch "+
+    "stopVideos suffix tempAlias tempAnsiColorTrigger tempBeginOfLineTrigger tempButton tempButtonToolbar "+
+    "tempColorTrigger tempComplexRegexTrigger tempExactMatchTrigger tempKey tempLineTrigger tempPromptTrigger "+
+    "tempRegexTrigger tempTimer tempTrigger timeStampsEnabled timeframe translateTable ttsClearQueue "+
+    "ttsGetCurrentLine ttsGetCurrentVoice ttsGetPitch ttsGetQueue ttsGetRate ttsGetState ttsGetVoices ttsGetVolume "+
+    "ttsPause ttsQueue ttsResume ttsSetPitch ttsSetRate ttsSetVoiceByIndex ttsSetVoiceByName ttsSetVolume ttsSkip "+
+    "ttsSpeak unHighlightRoom uninstallModule uninstallPackage unpack_w_nil unsetCustomEnvColor unsetRoomCharColor "+
+    "unzip unzipAsync updateMap updateMusic updateSounds usingMudletsDiscordID wait waitForEvent windowType "+
+    "windowVisible wrapLine xEcho xReplace xor").split(" ");
+  const luaTables = "Geyser command coroutine db debug gmcp io line matches math msdp multimatches os package string table".split(" ");
+  // Names while writing. Never enumerate a profile, use other scripts as a
+  // dictionary or send a request containing the current draft.
+  function completeLua(source,host) {
+    const box = node("div"), list = node("div"), status = node("span");
+    box.className = "lua-names";
+    box.popover = "manual";
+    status.setAttribute("role","status");
+    list.setAttribute("aria-hidden","true");
+    box.append(list,status);
+    source.parentElement.append(box);
+    let names = [], index = 0, start = 0, end = 0, selected = false;
+    const shown = () => box.matches(":popover-open");
+    function hide() {
+      if (shown()) box.hidePopover();
+      names = [];
+    }
+    const off = () => host.blocked() || source.disabled || source.readOnly;
+    function accept() {
+      if (off() || !names.length || source.selectionEnd!==end || source.selectionStart!==end) return hide();
+      const name = names[index], caret = start+name.length;
+      hide();
+      putLua(source,start,end,name,caret,caret);
+      hide();
+      revealOffset(source,caret);
+    }
+    // Under the name, or above it if there is no room.
+    function place() {
+      const at = luaSpot(source,start), edge = source.getBoundingClientRect();
+      if (at && (at.bottom < edge.top || at.top > edge.bottom)) return hide();
+      const from = at ?? {left:edge.left+8,top:edge.top,bottom:edge.top}, {width,height} = box.getBoundingClientRect();
+      const below = from.bottom+3;
+      box.style.left = Math.max(4,Math.min(from.left-9,innerWidth-width-4))+"px";
+      box.style.top = (below+height <= innerHeight-4 ? below : Math.max(4,from.top-height-3))+"px";
+    }
+    function paint() {
+      list.childNodes.forEach((row,i)=>row.classList.toggle("now",i===index));
+      const row = list.children[index];
+      if (row) {
+        if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+        else if (row.offsetTop+row.offsetHeight > list.scrollTop+list.clientHeight) list.scrollTop = row.offsetTop+row.offsetHeight-list.clientHeight;
+      }
+      // A screen reader hears the marked name from the line below the list.
+      status.replaceChildren(node("i",names[index] ?? ""),names.length
+        ? " "+(index+1)+"/"+names.length+" · "+(selected ? "Enter or Tab" : "Tab")+" to insert · Esc to close"
+        : "No matching names · Esc to close");
+    }
+    function step(delta) {
+      selected = true;
+      index = (index + delta + names.length) % names.length;
+      paint();
+    }
+    function suggest(manual) {
+      hide();
+      end = source.selectionEnd;
+      if (off() || source.selectionStart!==end ||
+          document.activeElement!==source || /\w/.test(source.value.charAt(end))) return;
+      const before = source.value.slice(Math.max(0,end-80),end);
+      const prefix = /(?:^|[^\w.:])([a-zA-Z_]\w*)$/.exec(before)?.[1];
+      if (!prefix || (!manual && prefix.length < Number(document.body.dataset.luaAuto))) return;
+      start = end-prefix.length;
+      // No names by themselves in strings, in comments and in a source too long to colour.
+      const syntax = draftSyntax.get(source);
+      if (!manual && syntax?.code.slice(start,end)!==prefix) return;
+      const lower = prefix.toLowerCase(), fits = x => x!==prefix && x.toLowerCase().startsWith(lower);
+      // The names of this source come first.
+      const found = new Set([...syntax ? luaDeclarations(syntax.code.slice(0,start)) : []].filter(fits).sort());
+      const known = [...keywords,...luaBase,...luaTables,...document.body.dataset.luaApi==="false" ? [] : luaApi];
+      known.filter(fits).sort((a,b)=>a.localeCompare(b)).forEach(x=>found.add(x));
+      names = [...found];
+      if (!names.length && !manual) return;
+      index = 0;
+      selected = manual;
+      list.replaceChildren(...names.map((name,i)=>{
+        const row = node("div",name);
+        row.onclick = event => { event.preventDefault(); index = i; accept(); };
+        return row;
+      }));
+      list.hidden = !names.length;
+      box.showPopover();
+      paint();
+      place();
+    }
+    // A press in the list leaves the keyboard in the source.
+    box.onmousedown = e => e.preventDefault();
+    source.addEventListener("input",e=>{
+      hide();
+      if (!putting && Number(document.body.dataset.luaAuto) && e.inputType==="insertText" && !e.isComposing) suggest(false);
+    });
+    source.addEventListener("scroll",()=>{ if (shown()) place(); });
+    for (const type of ["blur","pointerdown","compositionstart"]) source.addEventListener(type,hide);
+    source.addEventListener("keydown",e=>{
+      if (e.isComposing || e.defaultPrevented || e.altKey || e.shiftKey || off()) return hide();
+      if ((e.ctrlKey || e.metaKey) && e.code==="Space") suggest(true);
+      else if (!shown() || e.ctrlKey || e.metaKey) return hide();
+      else if (names.length && (e.key==="ArrowUp" || e.key==="ArrowDown")) {
+        step(!selected && e.key==="ArrowDown" ? 0 : e.key==="ArrowDown" ? 1 : -1);
+      } else if (names.length && (e.key==="Tab" || selected && e.key==="Enter")) accept();
+      else {
+        hide();
+        if (e.key!=="Escape") return;
+      }
+      e.preventDefault();
+    });
   }
 
   // Small helpers for buttons and labelled fields.
@@ -1893,23 +2367,6 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
       return input;
     }
     // Edit Lua: syntax checks, brackets, completion, find and replace.
-    function scrollToOffset(source,start) {
-      // An unfocused textarea does not reliably scroll to a selection.
-      // Measure the caret in a plain-text mirror with the same wrapping.
-      const css = getComputedStyle(source);
-      const mirror = node("div"), marker = node("span", source.value[start] || " ");
-      Object.assign(mirror.style, {
-        position:"fixed", visibility:"hidden", pointerEvents:"none", left:"0", top:"0",
-        width:source.clientWidth+"px", boxSizing:"border-box", padding:css.padding,
-        whiteSpace:css.whiteSpace, overflowWrap:css.overflowWrap, wordBreak:css.wordBreak,
-        font:css.font, lineHeight:css.lineHeight, tabSize:css.tabSize, letterSpacing:css.letterSpacing
-      });
-      mirror.append(source.value.slice(0,start), marker, source.value.slice(start+1));
-      dialog.append(mirror);
-      source.scrollTop = marker.offsetTop - source.clientHeight / 2;
-      source.scrollLeft = marker.offsetLeft - source.clientWidth / 2;
-      mirror.remove();
-    }
     function* luaDrafts() {
       for (const type of Object.keys(types)) {
         for (const [index,item] of data[type].entries()) {
@@ -1940,116 +2397,19 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
       lastField = null;
       lint.replaceChildren();
     }
-    function jumpBracket(source) {
-      const syntax = draftSyntax.get(source);
-      if (!syntax) return message("Bracket matching unavailable in large drafts.");
-      const {code} = syntax;
-      const open = "([{", close = ")]}";
-      let at = source.selectionStart;
-      if (!(open+close).includes(code[at])) at--;
-      const forward = open.includes(code[at]);
-      if (!forward && !close.includes(code[at])) return message("Place the caret beside a Lua bracket.");
-      const [push,pop] = forward ? [open,close] : [close,open];
-      const stack = [];
-      for (let i=at; i>=0 && i<code.length; i+=forward ? 1 : -1) {
-        const next = push.indexOf(code[i]);
-        if (next>=0) stack.push(next);
-        else if (pop.includes(code[i])) {
-          if (stack.pop()!==pop.indexOf(code[i])) break;
-          if (!stack.length) {
-            source.setSelectionRange(i,i+1);
-            scrollToOffset(source,i);
-            return message("Matching bracket on line "+code.slice(0,i).split("\n").length);
-          }
-        }
-      }
-      message("No matching bracket.");
-    }
-    // Only touch the lines reached by the selection. A trailing newline
-    // belongs to the preceding line. Keep Tab available for focus traversal.
-    function editLines(source,command) {
-      const {value,selectionStart:a,selectionEnd:b,selectionDirection:direction} = source;
-      const start = a ? value.lastIndexOf("\n",a-1)+1 : 0;
-      const newline = value.indexOf("\n",b>a ? b-1 : b);
-      const end = newline<0 ? value.length : newline;
-      const text = value.slice(start,end);
-      source.focus({preventScroll:true});
-      if (command==="bracket") return jumpBracket(source);
-      function replace(from,to,block,left,right) {
-        if (value.length+block.length-(to-from)>8*1024*1024) return message("Result too large",true);
-        const changed = block!==value.slice(from,to);
-        if (changed) source.setRangeText(block,from,to);
-        source.setSelectionRange(left,right,direction);
-        if (!changed) return;
-        typing=null;
-        source.dispatchEvent(new Event("input",{bubbles:true}));
-        typing=null;
-      }
-      if (command==="deleteLines") {
-        const from = end===value.length && start ? start-1 : start;
-        return replace(from,Math.min(end+1,value.length),"",from,from);
-      }
-      if (command==="above" || command==="below") {
-        const above = command==="above";
-        const at = above ? start : end;
-        const indent = /^[ \t]*/.exec(above ? text : text.slice(text.lastIndexOf("\n")+1))[0];
-        const caret = at+indent.length+(above ? 0 : 1);
-        return replace(at,at,above ? indent+"\n" : "\n"+indent,caret,caret);
-      }
-      if (command==="copyUp" || command==="copyDown") {
-        const shift = command==="copyUp" ? 0 : text.length+1;
-        return replace(start,end,text+"\n"+text,a+shift,b+shift);
-      }
-      if (command==="moveUp") {
-        if (!start) return;
-        const previous = start>1 ? value.lastIndexOf("\n",start-2)+1 : 0;
-        const shift = start-previous;
-        return replace(previous,end,text+"\n"+value.slice(previous,start-1),a-shift,b-shift);
-      }
-      if (command==="moveDown") {
-        if (end===value.length) return;
-        const next = value.indexOf("\n",end+1);
-        const after = next<0 ? value.length : next;
-        const shift = after-end;
-        return replace(start,after,value.slice(end+1,after)+"\n"+text,a+shift,Math.min(value.length,b+shift));
-      }
-      const lines = text.split("\n");
-      const uncomment = command==="comment" && lines.every(line=>!line.trim() || /^[ \t]*--/.test(line));
-      let offset=start, left=a, right=b;
-      for (let i=0;i<lines.length;i++) {
-        const line=lines[i];
-        let remove=0, insert="", at=0;
-        if (command==="indent") insert="  ";
-        else if (command==="outdent") remove=/^(?:\t| {1,2})/.exec(line)?.[0].length ?? 0;
-        else if (line.trim() || lines.length===1) {
-          at=line.search(/[^ \t]|$/);
-          if (uncomment && line.trim()) remove=line.startsWith("-- ",at) ? 3 : 2;
-          else insert="-- ";
-        }
-        const shift = pos => pos < offset+at ? 0 : insert.length-Math.min(remove,pos-offset-at);
-        left+=shift(a);
-        right+=shift(b);
-        lines[i]=line.slice(0,at)+insert+line.slice(at+remove);
-        offset+=line.length+1;
-      }
-      replace(start,end,lines.join("\n"),left,right);
-    }
     function watchLua(source, item) {
-      source.addEventListener("keydown",event=>{
-        if (event.defaultPrevented || event.isComposing || source.readOnly || source.disabled) return;
-        let action;
-        if (event.altKey && !event.ctrlKey && !event.metaKey &&
-            (event.key==="ArrowUp" || event.key==="ArrowDown")) {
-          action = (event.shiftKey ? "copy" : "move")+event.key.slice(5);
-        } else if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-          if (event.key==="Enter") action = event.shiftKey ? "above" : "below";
-          else if (!event.shiftKey) action = {"]":"indent","[":"outdent","/":"comment"}[event.key];
-          else if (event.key.toLowerCase()==="k") action = "deleteLines";
-          else if (event.code==="Backslash" && source.id==="ae-source") action = "bracket";
-        }
-        if (!action) return;
-        event.preventDefault();
-        editLines(source,action);
+      luaKeys(source,{
+        bracket:source.id==="ae-source",
+        blocked:()=>!!live?.isSecret(),
+        tell:message,
+        layer:()=>source.parentElement.querySelector(".ae-lines"),
+        put(from,to,block,left,right = left,direction = "none") {
+          typing = null;
+          source.setRangeText(block,from,to);
+          source.setSelectionRange(left,right,direction);
+          source.dispatchEvent(new Event("input",{bubbles:true}));
+          typing = null;
+        },
       });
       source.addEventListener("input", () => {
         clearLint();
@@ -2082,123 +2442,6 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
         },400);
       });
     }
-    // Never enumerate a profile, use other scripts as a
-    // dictionary or send a completion request containing the current draft.
-    function completeLua(source) {
-      const api = document.body.dataset.luaApi !== "false";
-      const minimum = Number(document.body.dataset.luaAuto);
-      const words = [...keywords, ...("assert error ipairs next pairs pcall print rawequal rawget rawset "+
-        "require select setmetatable tonumber tostring type unpack xpcall math string table").split(" ")];
-      if (api) words.push(...("appendCmdLine cecho clearWindow createLabel createMiniConsole decho deleteLine "+
-        "disableAlias disableTimer disableTrigger echo echoLink enableAlias enableTimer enableTrigger "+
-        "expandAlias getCurrentLine getLineCount getPlayerRoom getRoomArea getRoomExits getRoomName "+
-        "getTime hideWindow killAlias killAnonymousEventHandler killTimer killTrigger moveCursor "+
-        "permAlias permRegexTrigger permTimer printCmdLine raiseEvent registerAnonymousEventHandler "+
-        "replace resetFormat selectString send sendGMCP setBgColor setFgColor showWindow tempAlias "+
-        "tempBeginOfLineTrigger tempExactMatchTrigger tempPromptTrigger tempRegexTrigger tempTimer tempTrigger").split(" "));
-      const strip = node("div"), status = node("span");
-      strip.id = "ae-completion";
-      strip.hidden = true;
-      status.setAttribute("role","status");
-      source.parentElement.append(strip);
-      let names = [], index = 0, start = 0, end = 0, selected = false;
-      function hide() {
-        strip.hidden = true;
-        names = [];
-      }
-      function accept() {
-        if (live.isSecret() || source.disabled || source.readOnly || !names.length ||
-            source.selectionEnd!==end || source.selectionStart!==end) return hide();
-        const name = names[index];
-        hide();
-        typing = null;
-        source.setRangeText(name,start,end,"end");
-        source.dispatchEvent(new Event("input",{bubbles:true}));
-        typing = null;
-        scrollToOffset(source,source.selectionStart);
-      }
-      function step(delta) {
-        selected = true;
-        index = (index + delta + names.length) % names.length;
-        paint();
-      }
-      const previous = button("↑",()=>step(-1)), next = button("↓",()=>step(1));
-      previous.setAttribute("aria-label","Previous completion");
-      next.setAttribute("aria-label","Next completion");
-      const choice = button("",accept);
-      strip.append(previous,next,choice,status);
-      for (const b of [previous,next,choice]) {
-        b.tabIndex = -1;
-        b.onmousedown = e => e.preventDefault();
-      }
-      function paint() {
-        strip.hidden = false;
-        choice.textContent = names[index];
-        choice.setAttribute("aria-pressed",String(selected));
-        previous.hidden = next.hidden = names.length < 2;
-        status.textContent = names.length
-          ? (index+1)+"/"+names.length+" · "+(selected ? "Enter to insert" : "↓ to select")+" · Esc to dismiss"
-          : "No matching names · Esc to dismiss";
-        choice.hidden = !names.length;
-      }
-      function suggest(manual) {
-        hide();
-        end = source.selectionEnd;
-        if (live.isSecret() || source.readOnly || source.disabled || source.selectionStart!==end ||
-            document.activeElement!==source || /\w/.test(source.value.charAt(end))) return;
-        const before = source.value.slice(Math.max(0,end-80),end);
-        const prefix = /(?:^|[^\w.:])([a-zA-Z_]\w*)$/.exec(before)?.[1];
-        if (!prefix || (!manual && prefix.length < minimum)) return;
-        // Reuse the syntax mirror, including long strings and comments. Skip
-        // automatic popups when painting was disabled for a very large file.
-        const lines = source.parentElement.querySelector(".ae-lines");
-        if (!lines.childElementCount && !manual) return;
-        const parts = source.value.slice(0,end).split("\n");
-        const row = lines.children[parts.length-1];
-        if (row) {
-          strip.classList.toggle("ae-low",row.offsetTop-source.scrollTop < source.clientHeight/2);
-          if (!manual) {
-            let column = parts.at(-1).length;
-            for (const token of row.firstElementChild.childNodes) {
-              column -= token.textContent.length;
-              if (column<=0) {
-                if (token.classList?.contains("lua-string") || token.classList?.contains("lua-comment")) return;
-                break;
-              }
-            }
-          }
-        }
-        start = end-prefix.length;
-        const candidates = new Set(words);
-        const syntax = draftSyntax.get(source);
-        if (syntax) for (const name of luaDeclarations(syntax.code.slice(0,start))) candidates.add(name);
-        const lower = prefix.toLowerCase();
-        names = [...candidates].filter(x=>x!==prefix && x.toLowerCase().startsWith(lower)).sort();
-        if (!names.length && !manual) return;
-        index = 0;
-        selected = manual;
-        paint();
-      }
-      source.addEventListener("input",e=>{
-        hide();
-        if (minimum && e.inputType==="insertText" && !e.isComposing) suggest(false);
-      });
-      for (const type of ["blur","pointerdown","compositionstart"]) source.addEventListener(type,hide);
-      source.addEventListener("keydown",e=>{
-        if (e.isComposing || e.defaultPrevented || e.altKey || e.shiftKey || live.isSecret()) return hide();
-        if ((e.ctrlKey || e.metaKey) && e.code==="Space") suggest(true);
-        else if (strip.hidden || e.ctrlKey || e.metaKey) return hide();
-        else if (names.length && (e.key==="ArrowUp" || e.key==="ArrowDown")) {
-          step(!selected && e.key==="ArrowDown" ? 0 : e.key==="ArrowDown" ? 1 : -1);
-        } else if (selected && names.length && e.key==="Enter") accept();
-        else {
-          hide();
-          if (e.key!=="Escape") return;
-        }
-        e.preventDefault();
-      });
-    }
-
     function sourceSearch(source) {
       const bar = node("div"), find = node("input"), count = node("span");
       bar.className = "ae-row";
@@ -3379,11 +3622,11 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
         const source = control(fields,"Lua source",item.source,v => { item.source = v; refresh(); },"textarea");
         source.rows = 7;
         source.id = "ae-source";
-        watchLua(source,item);
-        // Refresh lexical ranges before sourceSearch scans each input.
+        // Refresh lexical ranges before the others scan each input.
         stopPainting = decorateSource(source);
+        watchLua(source,item);
         sourceSearch(source);
-        if (live) completeLua(source);
+        if (live) completeLua(source,luaHosts.get(source));
         if (kind.value === "scripts") fields.append(node("p","An empty script is a group. Enabled scripts run on startup."));
         if (menu) fields.append(node("p","Runs each time the menu opens."));
         else if (kind.value === "buttons" && !folder) fields.append(node("p","Runs on each click, after the command. getButtonState() returns 2 while a push-down button is down and 1 otherwise."));
@@ -3747,5 +3990,5 @@ if type(arg${n}) ~= "string" or #arg${n} > 256 or not arg${n}:match("^[a-zA-Z0-9
     document.getElementById("ae-import-review")?.close();
     document.getElementById("ae-variables")?.dispatchEvent(new Event("clear-inspection"));
   }
-  return {open,clearInspection,parseMushXml,decodeMush,mushLimit};
+  return {open,paintLua,luaKeys,completeLua,clearInspection,parseMushXml,decodeMush,mushLimit};
 })();

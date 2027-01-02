@@ -35,6 +35,7 @@ struct Tab {
     /// Updates with new text since the tab was last on screen.
     count: u32,
     alert: bool,
+    unsaved: bool,
 }
 
 impl Tab {
@@ -108,6 +109,7 @@ impl Model {
                 unread: false,
                 count: 0,
                 alert: false,
+                unsaved: false,
             },
             "",
         );
@@ -271,6 +273,21 @@ impl Model {
         tab.alert = flags & 4 != 0;
     }
 
+    pub fn set_unsaved(&mut self, id: &str, unsaved: bool) {
+        if let Some((i, j)) = self.locate(id) {
+            self.groups[i].tabs[j].unsaved = unsaved;
+        }
+    }
+
+    pub fn unsaved(&self, id: &str) -> bool {
+        self.locate(id).is_some_and(|(i, j)| self.groups[i].tabs[j].unsaved)
+    }
+
+    /// How many tabs have texts that are not saved.
+    pub fn unsaved_count(&self) -> usize {
+        self.groups.iter().flat_map(|g| &g.tabs).filter(|t| t.unsaved).count()
+    }
+
     /// What the strip page draws. It holds IDs and names only.
     pub fn view(&self, group: &str) -> Value {
         let mut tabs = Vec::new();
@@ -281,7 +298,7 @@ impl Model {
             if g.id == group {
                 active = &g.active;
                 split = &g.split;
-                tabs.extend(g.tabs.iter().map(|t| json!({"id": t.id, "name": t.name, "connected":t.connected, "unread":t.unread, "count":t.count, "alert":t.alert})));
+                tabs.extend(g.tabs.iter().map(|t| json!({"id": t.id, "name": t.name, "connected":t.connected, "unread":t.unread, "count":t.count, "alert":t.alert, "unsaved":t.unsaved})));
             } else if let Some(tab) = g.tabs.iter().find(|t| t.id == g.active) {
                 windows.push(json!({"id": g.id, "name": tab.name}));
             }
@@ -331,12 +348,25 @@ mod tests {
     }
 
     #[test]
+    fn unsaved_texts_stay_with_their_tab() {
+        let mut m = layout();
+        m.set_unsaved("a", true);
+        m.status("a", 1);
+        m.move_to("a", "right", "").unwrap();
+        assert_eq!(m.view("right")["tabs"][1]["unsaved"], true);
+        assert_eq!(m.unsaved_count(), 1);
+        assert!(m.unsaved("a") && !m.unsaved("b") && !m.unsaved("gone"));
+        m.set_unsaved("a", false);
+        assert!(!m.unsaved("a"));
+    }
+
+    #[test]
     fn views_follow_selection() {
         let mut m = layout();
         assert_eq!(
             m.view("right"),
             json!({
-                "active":"d", "tabs":[{"id":"d","name":"Alpha","connected":true,"unread":false,"count":0,"alert":false}],
+                "active":"d", "tabs":[{"id":"d","name":"Alpha","connected":true,"unread":false,"count":0,"alert":false,"unsaved":false}],
                 "windows":[{"id":"left","name":"Gamma"}], "split":[]
             })
         );

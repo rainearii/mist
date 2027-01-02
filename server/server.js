@@ -17,8 +17,10 @@ function caller(req, proxy) {
   const plain = address => address.trim().replace(/^\[(.*)\](:\d+)?$/, '$1').replace(/^([\d.]+):\d+$/, '$1')
     .replace(/^::ffff:(?=\d+\.)/i, '');
   let address = plain(req.socket.remoteAddress || '');
+  // `proxy` is how many web servers add an address. Anything further left the player can make up.
   if (proxy || address === '::1' || address.startsWith('127.')) {
-    address = plain((req.headers['x-forwarded-for'] || '').split(',').pop());
+    const passed = (req.headers['x-forwarded-for'] || '').split(',');
+    address = plain(passed[Math.max(0, passed.length - (proxy || 1))]);
   }
   if (net.isIPv4(address)) return address;
   if (!net.isIPv6(address)) return null;

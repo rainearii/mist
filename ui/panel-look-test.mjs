@@ -23,6 +23,7 @@ tempTrigger("dragon",[[send("flee")]])
 hunger = 12
 friends = {"Mara","Tom"}
 setClipboardText("Example")
+mistOpenText("heal.lua","if hp < 20 then -- low\\n  send('drink')\\nend",function() return false,"Line 2: missing end" end)
 `);
 // Name, how it opens, what it is. A name with a dash is a part of the panel before it.
 const click = id => page => page.evaluate(id => document.getElementById(id).click(),id);
@@ -50,6 +51,15 @@ const panels = [
     await page.fill("#notepad-note","# Shops\n\n| Shop | Price |\n| --- | --- |\n| Herbs | 12 |\n\n- [ ] ask **Mara** about `sage`\n- [map](https://example.com)\n---\nend"); },"#notepad"],
   ["notepad formatting",async page => { await click("notepad-open")(page); await page.click("#notepad-help"); },"#notepad"],
   ["notepad find",async page => { await click("notepad-open")(page); await page.click("#notepad-find-open"); await page.fill("#notepad-find-text","er"); },"#notepad"],
+  // The folders of a game need the game. These stand in for them.
+  ["files",async page => { await click("files-open")(page); await page.waitForSelector("#files-text:not([readonly])"); await page.click("#files-save");
+    await page.waitForSelector("#files-message:not(:empty)");
+    await page.evaluate(() => {
+      document.getElementById("files-middle").classList.remove("alone");
+      document.getElementById("files-trouble").textContent = "door.c does not exist.";
+      document.getElementById("files-list").innerHTML = '<div role="option" class="folder">rooms</div><div role="option" aria-selected="true">heal.lua</div><div role="option">rules.txt</div>';
+    }); },"#files"],
+  ["files find",async page => { await click("files-open")(page); await page.waitForSelector("#files-text:not([readonly])"); await page.click("#files-find-open"); await page.fill("#files-find-text","e"); },"#files"],
   ["errors",click("show-errors"),"#lua-errors"],
   ["room data",click("room-inspect"),"#room-inspector"],
   ["record",click("record"),"#record-dialog"],

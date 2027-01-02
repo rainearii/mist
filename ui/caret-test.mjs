@@ -43,6 +43,29 @@ try {
   assert.equal(await caret(),"manual");
   await page.click("#line");
   assert.equal(await caret(),"auto","a click makes it blink again");
+  // Typing and Backspace reach the command from elsewhere on the page, without a click on it.
+  const line = () => page.inputValue("#line"), away = () => page.evaluate(() => document.activeElement.blur());
+  await page.fill("#line","nort");
+  await away();
+  await page.keyboard.press("Backspace");
+  assert.equal(await line(),"nor","the first Backspace already deletes");
+  assert.equal(await page.evaluate(() => document.activeElement.id),"line");
+  await page.keyboard.press("Backspace");
+  assert.equal(await line(),"no");
+  await away();
+  await page.keyboard.press("w");
+  assert.equal(await line(),"now");
+  // A command that was sent is selected, and goes as a whole.
+  await page.keyboard.press("Enter");
+  await away();
+  await page.keyboard.press("Backspace");
+  assert.equal(await line(),"");
+  // Other fields keep their own Backspace.
+  await page.fill("#line","west");
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("ab");
+  await page.keyboard.press("Backspace");
+  assert.equal(await line(),"west");
   console.log("Text cursor at rest: PASS");
 } finally {
   child?.kill();

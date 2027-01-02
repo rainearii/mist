@@ -47,7 +47,9 @@
     <script defer src="/emoji.js"></script>
     <script defer src="/app.js"></script>
     <script defer src="/note-editor.js"></script>
+    <script defer src="/paper.js"></script>
     <script defer src="/notepad.js"></script>
+    <script defer src="/files.js"></script>
     <script defer src="/tour.js"></script>
   </head>
   <body>
@@ -55,9 +57,9 @@
       <div id="announcements" aria-live="polite"></div>
       <div id="urgent-announcements" aria-live="assertive"></div>
     </div>
-    <section id="notepad" role="dialog" aria-labelledby="notepad-title" hidden>
+    <section id="notepad" class="sheet-window" role="dialog" aria-labelledby="notepad-title" hidden>
       <h2 id="notepad-title" class="screen-reader-only">Notepad</h2>
-      <div id="notepad-head"><div id="notepad-tabs" role="tablist" aria-label="Notes"></div><button id="notepad-new" type="button" aria-label="New note" title="New note">+</button><span id="notepad-status" role="status"></span><div id="notepad-acts"><button id="notepad-back" type="button" aria-label="Bring back" hidden><span class="wide">Bring back</span><span class="thin" aria-hidden="true">↶</span></button><button id="notepad-help" type="button" aria-label="Formatting" aria-expanded="false" aria-controls="notepad-guide" title="How to format a note"><span aria-hidden="true">Aa</span></button><button id="notepad-find-open" type="button" aria-label="Find" aria-pressed="false" title="Find"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 15 15"/></svg></button><button id="notepad-save" type="button" hidden>Save</button><button id="notepad-shut" type="button" aria-label="Close tab" hidden><span class="wide">Close tab</span><span class="thin" aria-hidden="true">Close</span></button></div><button id="notepad-close" type="button" aria-label="Close notepad" title="Close notepad">×</button></div>
+      <div id="notepad-head"><div id="notepad-tabs" role="tablist" aria-label="Notes"></div><button id="notepad-new" type="button" aria-label="New note" title="New note">+</button><span id="notepad-status" role="status"></span><div id="notepad-acts"><button id="notepad-back" type="button" aria-label="Bring back" hidden><span class="wide">Bring back</span><span class="thin" aria-hidden="true">↶</span></button><button id="notepad-help" type="button" aria-label="Formatting" aria-expanded="false" aria-controls="notepad-guide" title="How to format a note"><span aria-hidden="true">Aa</span></button><button id="notepad-find-open" type="button" aria-label="Find" aria-pressed="false" title="Find"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 15 15"/></svg></button></div><button id="notepad-close" type="button" aria-label="Close notepad" title="Close notepad">×</button></div>
       <div id="notepad-message" role="status"></div>
       <div id="notepad-find" role="search" hidden><input id="notepad-find-text" type="text" aria-label="Find in this tab" autocomplete="off" spellcheck="false"><span id="notepad-found" role="status"></span><button id="notepad-previous" type="button" aria-label="Previous match" title="Previous match">↑</button><button id="notepad-next" type="button" aria-label="Next match" title="Next match">↓</button></div>
       <div id="notepad-guide" role="region" aria-label="Formatting" tabindex="0" hidden>
@@ -79,10 +81,30 @@
         </tbody></table>
       </div>
       <div id="notepad-body" role="tabpanel" aria-label="Note">
-        <div id="notepad-paper"><div class="gutter"><div id="notepad-lines" aria-hidden="true" hidden></div></div><div class="sheet"><div id="notepad-marks" aria-hidden="true"></div><textarea id="notepad-text" aria-label="Notes" placeholder="Notes for this game" readonly></textarea></div></div>
+        <div id="notepad-paper"><div class="gutter"><div id="notepad-lines" aria-hidden="true" hidden></div></div><div class="sheet"><div id="notepad-marks" aria-hidden="true"></div><div id="notepad-code" aria-hidden="true"></div><textarea id="notepad-text" aria-label="Notes" placeholder="Notes for this game" readonly></textarea></div></div>
         <div id="notepad-note" role="textbox" aria-multiline="true" aria-label="Notes" aria-readonly="true" data-placeholder="Notes for this game" hidden></div>
       </div>
       <input id="notepad-file" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
+    </section>
+    <section id="files" class="sheet-window" role="dialog" aria-labelledby="files-title" hidden>
+      <h2 id="files-title" class="screen-reader-only">Files</h2>
+      <div id="files-head"><button id="files-folders" type="button" aria-label="Folders" title="Folders" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg></button><div id="files-tabs" role="tablist" aria-label="Open files"></div><div id="files-acts"><span id="files-actions"></span><button id="files-save" type="button" title="Save (Ctrl+S)" hidden>Save</button><button id="files-find-open" type="button" aria-label="Find" aria-pressed="false" title="Find (Ctrl+F)" hidden><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 15 15"/></svg></button></div><button id="files-close" type="button" aria-label="Close files" title="Close files">×</button></div>
+      <div id="files-middle">
+        <div id="files-side">
+          <div id="files-nav"><button id="files-back" type="button" aria-label="Back" title="Back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><button id="files-up" type="button" aria-label="Up" title="Up"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button><button id="files-refresh" type="button" aria-label="Refresh" title="Refresh"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button><input id="files-where" type="text" aria-label="Folder or file" title="Type a folder or a file, then press Enter" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div>
+          <div id="files-trouble" role="status"></div>
+          <div id="files-list" role="listbox" aria-label="Files in this folder"></div>
+        </div>
+        <div id="files-area">
+          <div id="files-find" role="search" hidden><input id="files-find-text" type="text" aria-label="Find in this file" autocomplete="off" spellcheck="false"><span id="files-found" role="status"></span><button id="files-previous" type="button" aria-label="Previous match" title="Previous match">↑</button><button id="files-next" type="button" aria-label="Next match" title="Next match">↓</button></div>
+          <div id="files-body" role="tabpanel" aria-label="File">
+            <p id="files-empty">Choose a file, or type its name above the list.</p>
+            <div id="files-paper" class="code" hidden><div class="gutter"><div id="files-lines" aria-hidden="true"></div></div><div class="sheet"><div id="files-spot" aria-hidden="true" hidden></div><div id="files-marks" aria-hidden="true"></div><div id="files-code" aria-hidden="true"></div><textarea id="files-text" aria-label="File" wrap="off" spellcheck="false" autocapitalize="off" readonly></textarea></div></div>
+          </div>
+          <div id="files-message" role="status"></div>
+        </div>
+      </div>
+      <div id="files-foot"><span id="files-path"></span><span id="files-status" role="status"></span><button id="files-place" type="button" title="Go to line (Ctrl+G)" hidden></button></div>
     </section>
     <div id="notifications" role="status" aria-label="Game notifications"></div>
     <header id="menubar" aria-label="Game controls">
@@ -115,6 +137,7 @@
             <button id="package-manager-open" data-shortcut="Alt+O" aria-haspopup="dialog" aria-controls="package-manager" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v9l-8 4-8-4z M4 8l8 4 8-4 M12 12v9"/></svg>Package Manager</button>
             <button id="backups-open" aria-haspopup="dialog" aria-controls="backups" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v4H3z M5 9v10h14V9 M10 13h4"/></svg>Backups</button>
             <button id="notepad-open" data-shortcut="Alt+N" aria-pressed="false" aria-controls="notepad">Notepad</button>
+            <button id="files-open" aria-pressed="false" aria-controls="files" hidden>Files</button>
             <button id="show-map" data-shortcut="Alt+M" aria-pressed="false">Show map</button>
           </div>
           <div class="menu-group">
@@ -219,6 +242,7 @@
       <span class="divider"></span>
       <button type="button" data-for="show-map"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14"/></svg><span>Map</span></button>
       <button type="button" data-for="notepad-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z M14 20v-5h5 M8 9h8"/></svg><span>Notepad</span></button>
+      <button type="button" data-for="files-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z M8 12h8 M8 15.5h5"/></svg><span>Files</span></button>
       <span class="divider"></span>
       <button type="button" data-for="mute"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z M16 9l5 6 M21 9l-5 6"/></svg><span>Mute</span></button>
       <button type="button" data-for="display-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16 M4 17h16 M9 4v6 M15 14v6"/></svg><span>Preferences</span></button>

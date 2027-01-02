@@ -18,6 +18,8 @@ pub enum Event {
     Ready(tauri::Url),
     Focus,
     Status(u8),
+    /// Whether the game has texts that are not saved.
+    Unsaved(bool),
     Resize((i32, i32)),
     /// True only for a successful exit after the console opened.
     Exit(bool),
@@ -148,6 +150,11 @@ fn read_events(
                 continue;
             }
             Event::Status(flags.as_bytes()[0] - b'0')
+        } else if let Some(unsaved) = line.strip_prefix("MudUnsaved: ") {
+            match unsaved.split_once(' ') {
+                Some((nonce, flag @ ("0" | "1"))) if nonce == key => Event::Unsaved(flag == "1"),
+                _ => continue,
+            }
         } else if token.is_some() && line.strip_prefix("MudFocus: ") == Some(key) {
             Event::Focus
         } else if let Some(delta) = token.as_ref().and_then(|_| crate::resize_delta(line, key)) {

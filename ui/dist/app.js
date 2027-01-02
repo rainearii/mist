@@ -1875,7 +1875,8 @@ function paintConsole(view, settings) {
 function shownRows() { return [...current?.lines ?? [], ...current?.tail ?? []]; }
 // Rows with working links differ from the same rows without them.
 function rowKey(line) {
-    return JSON.stringify(line) + (line.some(r => r.uri || r.look) && current?.connected && !current.secret && !current.replay ? "live" : "");
+    return JSON.stringify(line) + (line.some(r => r.uri || r.look) && current?.connected && !current.secret && !current.replay ? "live" : "") +
+        (Files.offering() && line.some(r => r.text.includes(".") || r.uri) ? "files" : "");
 }
 // Output has arrived since the log was drawn. Only its last rows can differ.
 let missed = false;
@@ -2016,7 +2017,10 @@ function drawRows(view, lines, gone) {
         const key = rowKey(line);
         if (old?.dataset.row === key)
             return;
-        const plain = !line.some(run => run.link || run.suggestion || run.look || run.uri);
+        const offered = Files.offering();
+        if (offered)
+            line = FileLinks.split(line);
+        const plain = !line.some(run => run.link || run.suggestion || run.look || run.uri || run.file);
         const used = !plain || !reuse ? undefined : old ? plainRows.has(old) ? old : undefined : spare.pop();
         const row = used ?? document.createElement("div");
         if (used) {
@@ -2044,7 +2048,9 @@ function drawRows(view, lines, gone) {
             const node = run.link ? linkButton(run.link) : run.suggestion ? MxpReview.button(run.suggestion) :
                 look?.spoiler ? LinkLooks.spoiler(look) :
                     look?.commands?.length && live ? MxpReview.button([look.id, look.commands], look) :
-                        run.uri && live ? GameUrl.label(run.uri, look?.id) : before ?? document.createElement("span");
+                        run.file ? FileLinks.button(run.file, true) :
+                            offered && run.uri && FileLinks.parse(run.uri) ? FileLinks.button(FileLinks.parse(run.uri)) :
+                                run.uri && live ? GameUrl.label(run.uri, look?.id) : before ?? document.createElement("span");
             const text = node.childNodes.length === 1 ? node.firstChild : null;
             if (text instanceof Text)
                 text.data = run.text;
@@ -5078,7 +5084,7 @@ function update(s) {
     renderSharing(s);
     offerGame(s);
     PackageOffer.update(s.packageOffer);
-    Notepad.update(s.texts);
+    Files.update(s.texts, s.files);
     MapOffer.update(s.mapOffer, s.mapDownload);
     SafeStart.update(!!s.safeStart);
     renderAttention(s);
@@ -5132,7 +5138,10 @@ function update(s) {
     if (el("history").textContent !== historyLabel)
         menuText(el("history"), historyLabel);
     setStatus(s.connected, s.connected ? "Connected" : s.startupIdle && !s.retry ? "Disconnected" : "Reconnecting", false, reconnectOnly);
-    if (!gameDialog.open && focus && !RetryBar.focused() && !StuckBar.focused() && !field.disabled && !matchMedia("(pointer:coarse)").matches)
+    Files.hiding(s.connected && s.secret);
+    // Somebody writing in Files or in a note goes on there.
+    const writing = !!document.activeElement?.closest(".sheet-window");
+    if (!gameDialog.open && focus && !writing && !RetryBar.focused() && !StuckBar.focused() && !field.disabled && !matchMedia("(pointer:coarse)").matches)
         field.focus();
     say(el("profile"), s.profile);
     // A long address breaks before the port, never inside it.
@@ -5509,30 +5518,107 @@ function shortcut(event) {
     }).catch(() => notice("Key action delivery unconfirmed."));
     return true;
 }
+/** Keys that change the command, also while the input line does not have the focus. */
+const writes = (event) => event.key === "Backspace" || [...event.key].length === 1;
 // In a separate window, keys that nothing there uses work as in the game.
 OwnWindow.onDocument("keydown", event => {
     if (event.view === window || event.defaultPrevented ||
         OwnWindow.element(event.target)?.closest("input,textarea,select,button,a,dialog,#link-menu"))
         return;
     if (shortcut(event) || event.defaultPrevented || !connected || event.isComposing || event.ctrlKey || event.metaKey ||
-        event.altKey || event.key === " " || [...event.key].length !== 1 || document.querySelector("dialog[open]"))
+        event.altKey || event.key === " " || !writes(event) || document.querySelector("dialog[open]"))
         return;
     event.preventDefault();
     OwnWindow.toMain();
     field.focus({ preventScroll: true });
     if (field.disabled || field.readOnly)
         return;
+    if (event.key === "Backspace") {
+        document.execCommand("delete");
+        return;
+    }
     field.setRangeText(event.key, field.selectionStart, field.selectionEnd, "end");
     field.dispatchEvent(new Event("input", { bubbles: true }));
 });
+// The Linux desktop window has no keys of its own to undo in a text field, and only one history for all the fields
+// of the page. So each field has its own here.
+if ("__TAURI_INTERNALS__" in window && navigator.userAgent.includes("Linux")) {
+    const pasts = new Map();
+    let busy = false;
+    const takes = (field) => field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLInputElement && field.type !== "password" && field.selectionStart !== null;
+    /** Before each edit: a field that the program has filled meanwhile begins anew. */
+    const look = (event) => {
+        if (busy)
+            return;
+        for (const [field, past] of pasts)
+            if (!field.isConnected || !takes(field) || field.value !== past.value)
+                pasts.delete(field);
+        for (const field of [event.target, document.activeElement])
+            if (takes(field) && !pasts.has(field))
+                pasts.set(field, { value: field.value, done: [], undone: [] });
+    };
+    for (const name of ["focusin", "keydown", "pointerdown", "beforeinput", "paste", "drop"])
+        document.addEventListener(name, look, true);
+    document.addEventListener("input", event => {
+        const field = event.target, past = takes(field) && pasts.get(field);
+        if (busy || !past)
+            return;
+        const old = past.value, now = field.value, most = Math.min(old.length, now.length);
+        let at = 0, end = 0;
+        // What was written ends at the cursor, also among the same letters.
+        const after = Math.min(most, now.length - field.selectionEnd);
+        while (end < after && old[old.length - 1 - end] === now[now.length - 1 - end])
+            end++;
+        while (at < most - end && old[at] === now[at])
+            at++;
+        const edit = { at, out: old.slice(at, old.length - end), in: now.slice(at, now.length - end) }, last = past.done.at(-1);
+        past.value = now;
+        if (!edit.out && !edit.in)
+            return;
+        // A word goes in one step, and so do letters deleted in a row.
+        if (last && !past.undone.length && !edit.out && !last.out && edit.in.length === 1 && at === last.at + last.in.length && !(/\s$/.test(last.in) && /\S/.test(edit.in)))
+            last.in += edit.in;
+        else if (last && !past.undone.length && !edit.in && !last.in && edit.out.length === 1 && at + 1 === last.at) {
+            last.at = at;
+            last.out = edit.out + last.out;
+        }
+        else
+            past.done.push(edit);
+        if (past.done.length > 500)
+            past.done.shift();
+        past.undone = [];
+    }, true);
+    document.addEventListener("keydown", event => {
+        const key = /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : { KeyZ: "z", KeyY: "y" }[event.code], field = event.target;
+        if (event.defaultPrevented || event.isComposing || !event.ctrlKey || event.altKey || event.metaKey || key !== "z" && key !== "y" ||
+            !takes(field) || field.readOnly)
+            return;
+        event.preventDefault();
+        const past = pasts.get(field), redo = key === "y" || event.shiftKey, edit = (redo ? past?.undone : past?.done)?.pop();
+        if (!past || !edit)
+            return;
+        (redo ? past.done : past.undone).push(edit);
+        const [out, now] = redo ? [edit.out, edit.in] : [edit.in, edit.out], { at } = edit;
+        busy = true;
+        field.setSelectionRange(at, at + out.length);
+        // This also scrolls there, but takes long for a long text.
+        if (now.length > 10_000 || !document.execCommand(now ? "insertText" : "delete", false, now)) {
+            field.setRangeText(now, at, at + out.length, "end");
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        busy = false;
+        past.value = field.value;
+    });
+}
 document.addEventListener("keydown", (event) => {
     const consoleTarget = event.target === document.body || event.target === logView;
     if (consoleTarget)
         shortcut(event);
     // Allow the browser to insert the first character natively, including
-    // replacing a selected command. Keep control keys and dialogs independent.
+    // replacing a selected command. Backspace deletes in the same way. Keep control keys and dialogs independent.
     if (consoleTarget && connected && !event.defaultPrevented && !event.isComposing &&
-        !event.ctrlKey && !event.metaKey && !event.altKey && [...event.key].length === 1 &&
+        !event.ctrlKey && !event.metaKey && !event.altKey && writes(event) &&
         !document.querySelector("dialog[open], #menubar details[open]") && linkMenu.hidden) {
         field.focus({ preventScroll: true });
     }
@@ -6227,7 +6313,7 @@ el("toggle").onclick = () => {
     sidebar(el("side").hidden);
 };
 el("quit").onclick = async () => {
-    if (!current?.replay && !confirm("Disconnect this session?"))
+    if (!current?.replay && !confirm("Disconnect this session?" + Files.warning()))
         return;
     try {
         await post({ type: "quit" });

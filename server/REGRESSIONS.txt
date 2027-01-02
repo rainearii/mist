@@ -22,3 +22,6 @@ Games listed with M*st (settings.js, gateway.js), 30-DEC-2026
   or its neighbours; an error while it looks for them ends the server; all addresses are given on when Node asks for all;
   without the prefixes that carry IPv4 addresses inside IPv6 (NAT64, 6to4);
   refuses a name that also has an address outside; settings.js lists a bare IP address
+
+Number of web servers in front (server.js caller), 01-JAN-2027
+- the count ignored; no answer when the header has fewer addresses than that: "an address is told apart as its owner"

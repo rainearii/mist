@@ -11,7 +11,8 @@ else {
     // The worker puts the real key on each request, so the page never has it.
     Object.defineProperty(window, "mistBoot", {
         configurable: true,
-        value: { token: "0".repeat(64), packages: history.state?.packages === true },
+        // This one only tells what belongs to this game and player: another one in the same browser tab gets another.
+        value: { token: parent.mistPage ??= Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join(""), packages: history.state?.packages === true },
     });
     // The most a package may have here: MAX_LOCAL_ARCHIVE of mud-package on 32 bits.
     document.documentElement.dataset.packageMebibytes = "768";

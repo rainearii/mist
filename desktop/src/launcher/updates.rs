@@ -243,22 +243,22 @@ fn restore(cmd: &mut Command, var: impl Fn(&str) -> Option<OsString>) {
 }
 
 /// Closes M*st and starts the selected release. With games open in tabs it does nothing and returns their
-/// number, unless `close` says that they may end. Games in their own windows stay open.
+/// number and how many of them have texts that are not saved, unless `close` says that they may end. Games in their own windows stay open.
 #[tauri::command]
-pub async fn restart(app: AppHandle, close: bool) -> Result<usize> {
+pub async fn restart(app: AppHandle, close: bool) -> Result<(usize, usize)> {
     tauri::async_runtime::spawn_blocking(move || {
         let folder = folder(&app.state::<Launcher>()).ok_or(INVALID)?;
         folder.selection().ok_or(INVALID)?;
         let open = app.state::<Tabs>().count.load(Ordering::SeqCst);
         if open > 0 && !close {
-            return Ok(open);
+            return Ok((open, app.state::<Tabs>().unsaved()));
         }
         if !super::tabs::close_all(&app, CLOSE_TIME) {
             return Err("A game did not close. Close it and try again.".into());
         }
         *app.state::<Restart>().0.lock().unwrap() = Some(folder);
         app.exit(0);
-        Ok(0)
+        Ok((0, 0))
     })
     .await
     .map_err(|_| FAILED)?

@@ -211,7 +211,7 @@ try {
       assert.ok((await page.textContent("#pref-keys")).includes("Alt+P"));
       assert.ok((await page.textContent("#pref-keys")).includes("Ctrl+K"));
       const mapKey = page.locator("#bind-show-map");
-      assert.equal(await page.locator("#pref-keys select").count(),48);
+      assert.equal(await page.locator("#pref-keys select").count(),49);
       await page.selectOption("#bind-automation-scripts","Alt+M");
       assert.equal(await mapKey.evaluate(n=>n.checkValidity()),false);
       await mapKey.selectOption("Alt+P");
@@ -347,7 +347,7 @@ try {
       await page.click("#automation-scripts");
       await page.click("#ae-add");
       const code = page.locator("#ae-source");
-      const hints = page.locator("#ae-completion");
+      const hints = page.locator("#automation-editor .lua-names");
       await code.fill("");
       await code.pressSequentially("tem");
       assert.ok(await hints.isHidden());
@@ -358,6 +358,20 @@ try {
       assert.equal(await code.inputValue(),"tempRegexTrigger");
       await code.press("Control+z");
       assert.equal(await code.inputValue(),"tempRegex");
+      // Tab takes a name, too. A new line goes deeper in a block, and one Ctrl+Z takes it back.
+      await code.fill("");
+      await code.pressSequentially("tempRegexT");
+      await code.press("Tab");
+      assert.equal(await code.inputValue(),"tempRegexTrigger");
+      await code.fill("if hp then");
+      await code.press("Enter");
+      assert.equal(await code.inputValue(),"if hp then\n  ");
+      await code.pressSequentially("end");
+      assert.equal(await code.inputValue(),"if hp then\nend");
+      await code.fill("if hp then");
+      await code.press("Enter");
+      await code.press("Control+z");
+      assert.equal(await code.inputValue(),"if hp then");
       await code.fill("funct");
       await code.press("Control+Space");
       assert.match(await hints.innerText(),/function/);

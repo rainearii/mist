@@ -1,7 +1,7 @@
 //! Notes kept with one saved game, one file each. Neither scripts nor the game can read them here.
 //! The first is notes.txt, from when there was only one. The others are in the folder notes.
 use crate::{storage::Storage, texts};
-use mud_client::Session;
+use mud_client::{game_texts::FIRST as FIRST_OF_GAME, Session};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -327,16 +327,46 @@ pub enum Request {
         id: String,
     },
     Restore,
-    /// The rest is about a text that a script opened.
+    /// The rest is about a text that a script or the game opened.
     ReadText {
         text: u64,
     },
     SaveText {
         text: u64,
         content: String,
+        /// For a text of the game: the one these words began with, whether to save over a newer
+        /// one, and whether to do so without encryption.
+        #[serde(default)]
+        revision: u64,
+        #[serde(default)]
+        overwrite: bool,
+        #[serde(default)]
+        agree: bool,
+        #[serde(default)]
+        by: u64,
     },
     CloseText {
         text: u64,
+    },
+    /// The folder that the game sent last.
+    Folder,
+    /// Asks the game for a file or a folder.
+    Get {
+        path: String,
+        line: Option<u64>,
+        #[serde(default)]
+        create: bool,
+    },
+    /// One of the things that the game offers for a text.
+    Act {
+        text: u64,
+        action: String,
+    },
+    /// Whether the page has texts that are not saved.
+    Unsaved {
+        unsaved: bool,
+        #[serde(default)]
+        page: u64,
     },
 }
 
@@ -345,11 +375,36 @@ impl Request {
         // These run scripts, so the notes must not be borrowed.
         match self {
             Self::ReadText { text } => return texts::read(session, text),
-            Self::SaveText { text, content } => return texts::save(session, text, content),
+            Self::SaveText {
+                text,
+                content,
+                revision,
+                overwrite,
+                agree,
+                by,
+            } if text >= FIRST_OF_GAME => {
+                return texts::save_to_game(session, text, content, revision, overwrite, agree, by)
+            }
+            Self::SaveText {
+                text,
+                content,
+                revision,
+                overwrite,
+                by,
+                ..
+            } => return texts::save(session, text, content, revision, overwrite, by),
             Self::CloseText { text } => {
                 texts::close(session, text);
                 return Ok(Value::Null);
             }
+            Self::Folder => return Ok(session.game_texts.borrow().folder()),
+            Self::Get { path, line, create } => {
+                return session.get_game_file(&path, line, create).map(|()| Value::Null)
+            }
+            Self::Unsaved { unsaved, page } => {
+                return Ok(crate::window::unsaved(session, page, unsaved).into());
+            }
+            Self::Act { text, action } => return session.act_on_game_text(text, &action).map(|()| Value::Null),
             _ => {}
         }
         let state = session.lua.app_data_ref::<RefCell<Notes>>().ok_or(UNAVAILABLE)?;

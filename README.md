@@ -62,6 +62,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 - [Highlights](docs/highlights.md), [shortcuts](docs/action-search.md) and [earlier output](docs/scroll.md)
 - [The chat panel](docs/chat-panel.md)
 - [Notes for each game](docs/notepad.md)
+- [Files of a game](docs/files.md), and [how a game can offer them](docs/game-editing.md)
 - [Colors for color-blind players](docs/color-vision.md)
 - [Playing with a screen reader](docs/screen-reader.md)
 - [Recordings and replay](docs/replay.md)

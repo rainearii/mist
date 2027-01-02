@@ -120,43 +120,39 @@ try {
 
   await part("texts",async () => {
     const line = page.locator("#line"), command = async value => { await line.fill(value); await line.press("Enter"); };
-    const text = page.locator("#notepad-text"), shows = value => kit.until(async () => await text.isVisible() && await text.inputValue() === value,value);
+    const text = page.locator("#files-text"), shows = value => kit.until(async () => await text.isVisible() && await text.inputValue() === value,value);
     await key("Escape");
     await command("oa");
     await shows("text of A");
     await page.focus("#line");
     await command("ob");
     await shows("text of B");
-    await page.click("#notepad-close");
-    await page.waitForSelector("#notepad",{state:"hidden"});
+    await page.click("#files-close");
+    await page.waitForSelector("#files",{state:"hidden"});
     // The field still holds B as A opens again.
     await command("oa");
     await shows("text of A");
-    await page.click("#notepad-save");
+    await page.click("#files-save");
     await kit.until(() => fs.existsSync(kit.file("A.lua")) && fs.readFileSync(kit.file("A.lua"),"utf8"),"A saved");
     assert.equal(fs.readFileSync(kit.file("A.lua"),"utf8"),"text of A");
     // An empty text takes what is written in it.
     await page.focus("#line");
     await command("oc");
-    await page.waitForSelector('#notepad-tabs [aria-selected=true]:has-text("C.lua")');
-    await page.waitForSelector("#notepad-text:not([readonly])");
+    await page.waitForSelector('#files-tabs [aria-selected=true]:has-text("C.lua")');
+    await page.waitForSelector("#files-text:not([readonly])");
     await text.focus();
     await key("Control+End");
     await page.keyboard.type("new");
-    await page.click("#notepad-save");
+    await page.click("#files-save");
     await kit.until(() => fs.existsSync(kit.file("C.lua")) && fs.readFileSync(kit.file("C.lua"),"utf8") === "new","C saved");
-    await page.locator("#notepad-tabs [role=tab]").first().click();
+    await page.click("#files-close");
+    await key("Alt+n");
     await ready();
   });
 
   await part("long",async () => {
-    // A long note uses the same plain field as the texts of packages.
+    // A long note is a plain field.
     const long = "private\n".repeat(4100);
-    await page.fill("#line","ob");
-    await page.press("#line","Enter");
-    await kit.until(async () => await page.inputValue("#notepad-text") === "text of B","B");
-    await page.locator("#notepad-tabs [role=tab]").first().click();
-    await ready();
     await key("Control+a");
     await paste(long);
     await page.waitForSelector("#notepad-text:focus");
@@ -164,14 +160,8 @@ try {
     await kit.until(() => saved() === long,"saved");
     await key("Escape");
     await page.waitForSelector("#notepad",{state:"hidden"});
-    await page.fill("#line","ob");
-    await page.press("#line","Enter");
-    await kit.until(async () => await page.inputValue("#notepad-text") === "text of B","B, not the private note");
-    await page.click("#notepad-save");
-    await kit.until(() => fs.existsSync(kit.file("B.lua")) && fs.readFileSync(kit.file("B.lua"),"utf8"),"B saved");
-    assert.equal(fs.readFileSync(kit.file("B.lua"),"utf8"),"text of B");
+    await key("Alt+n");
     // Shortened and opened again it is formatted, with the words it has now.
-    await page.locator("#notepad-tabs [role=tab]").first().click();
     await kit.until(async () => await page.inputValue("#notepad-text") === long,"the note again");
     await page.fill("#notepad-text","**short**");
     await key("Control+s");

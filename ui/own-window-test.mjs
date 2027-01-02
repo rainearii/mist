@@ -162,6 +162,10 @@ try {
   await got("f6");
   await child1.keyboard.press("k");
   await until(async () => await page.locator("#line").inputValue() === "k", "typing");
+  await page.locator("#line").fill("north");
+  await own.locator(".panel-bar strong").click();
+  await child1.keyboard.press("Backspace");
+  await until(async () => await page.locator("#line").inputValue() === "nort", "Backspace");
   await page.locator("#line").fill("");
 
   // A password prompt closes the child's command line and hides its text there.

@@ -111,7 +111,7 @@ reboot. Put the settings in the service, not only in your shell.
 | `MIST_DIR` | Folder with the built page | `server/site` |
 | `MIST_HOST` | Address to listen on | `127.0.0.1` |
 | `MIST_PORT` | Port to listen on | `8080` |
-| `MIST_BEHIND_PROXY` | `yes` if players can only come through your web server and that is on another computer, or this server is in a container | `no` |
+| `MIST_BEHIND_PROXY` | `yes` if players can only come through your web server and that is on another computer, or this server is in a container. If there are more in a row, such as a CDN and your web server, their number: `2` | `no` |
 | `MIST_MAX_PER_ADDRESS` | Games that one address can have open at once, with those of desktop players who came through this server; `0` means no limit | `20` |
 
 ### A few games instead of one
@@ -181,8 +181,11 @@ There is nothing else to turn on:
   of `X-Forwarded-For`, which the web server in front must set as above; without
   it there is no limit. If that web server is on another computer, or this server
   is in a container, it needs `MIST_BEHIND_PROXY=yes`. If players come through another service first, such as a
-  CDN, make your web server pass on their real address (nginx: `real_ip_header`),
-  or many players count as one. `MIST_MAX_PER_ADDRESS` changes the limit.
+  CDN or Cloudflare Tunnel, many players would count as one. Then set
+  `MIST_BEHIND_PROXY` to the number of web servers they pass, `2` in that case. Each
+  must add to the header and not replace it, and players must not get past the
+  first one: otherwise they can make up an address. Or keep `yes` and make your
+  web server pass on only their real address (nginx: `real_ip_header`). `MIST_MAX_PER_ADDRESS` changes the limit.
 - With `telnet://`, traffic between this server and the game is not encrypted.
   That is fine on one computer or a private network.
 - The server keeps no logs of what players type and no passwords.

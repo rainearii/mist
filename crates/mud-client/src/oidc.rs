@@ -597,7 +597,17 @@ fn callback_code(request: &str, expected: &Expected) -> Option<Step<String>> {
     if fields.get("iss").is_none_or(|iss| iss != expected.issuer) {
         return Some(Err(failure::PROVIDER));
     }
-    Some(code.map(|code| code.to_string()).ok_or(failure::DENIED))
+    // RFC 6749, 4.1.2.1 and RFC 8707, 2. The service's own words stay out of the game window.
+    Some(
+        code.map(|code| code.to_string())
+            .ok_or_else(|| match fields["error"].as_ref() {
+                "invalid_scope" => failure::SCOPE,
+                "invalid_target" => failure::RESOURCE,
+                "invalid_request" | "unauthorized_client" | "unsupported_response_type" => failure::CLIENT,
+                "server_error" | "temporarily_unavailable" => failure::SERVICE_DOWN,
+                _ => failure::DENIED,
+            }),
+    )
 }
 
 async fn callback(listener: TcpListener, expected: &Expected<'_>) -> Step<String> {
