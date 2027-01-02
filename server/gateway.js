@@ -13,7 +13,6 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { pipeline } = require('node:stream');
 const tls = require('node:tls');
 
 const TYPES = {
@@ -392,6 +391,24 @@ function connect(ws, req, games, ip) {
   ws.on('close', () => mud.destroy());
 }
 
+// The files of the page stay in memory, one copy for all visitors: reading them
+// again for each of many visitors at once would hold up everybody's game.
+const kept = new Map();
+function contents(file, done) {
+  fs.stat(file, (err, stat) => {
+    if (err || !stat.isFile()) return done(err || new Error('Not a file'));
+    // A weak tag, since a web server in front that compresses files itself may remove a strong one.
+    const tag = `W/"${stat.size.toString(36)}-${Math.trunc(stat.mtimeMs).toString(36)}"`;
+    let entry = kept.get(file);
+    if (entry?.tag !== tag) {
+      entry = { tag, body: fs.promises.readFile(file) };
+      kept.set(file, entry);
+      entry.body.catch(() => { if (kept.get(file) === entry) kept.delete(file); });
+    }
+    entry.body.then(body => done(null, { tag, body }), done);
+  });
+}
+
 // Answers a request for `name` in the folder `dir`. The page reads the games
 // from games.json, and gets the same list that connect() goes by.
 function serve(req, res, name, dir, games) {
@@ -415,24 +432,21 @@ function serve(req, res, name, dir, games) {
   const websites = games.filter(game => game.passkey).map(game => ` ${new URL(game.passkey.api).origin}`).join('');
   const file = path.join(dir, name);
   const zipped = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-  const send = (from, encoding, otherwise) => fs.stat(from, (err, stat) => {
-    if (err || !stat.isFile()) return otherwise();
-    const tag = `"${stat.size.toString(36)}-${Math.trunc(stat.mtimeMs).toString(36)}"`;
+  const send = (from, encoding, otherwise) => contents(from, (err, { tag, body } = {}) => {
+    if (err) return otherwise();
     res.setHeader('ETag', tag);
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('Content-Security-Policy', POLICY.replace("connect-src 'self'", `$&${websites}`));
     res.setHeader('Referrer-Policy', 'no-referrer');
-    if (req.headers['if-none-match'] === tag) {
+    if ((req.headers['if-none-match'] || '').split(',').some(known => known.trim() === tag)) {
       res.writeHead(304);
       return res.end();
     }
     res.setHeader('Content-Type', TYPES[path.extname(name)] || 'application/octet-stream');
-    res.setHeader('Content-Length', stat.size);
+    res.setHeader('Content-Length', body.length);
     if (encoding) res.setHeader('Content-Encoding', encoding);
     res.writeHead(200);
-    if (req.method === 'HEAD') return res.end();
-    // Also closes the file when the visitor leaves before the end.
-    pipeline(fs.createReadStream(from), res, () => {});
+    res.end(req.method === 'HEAD' ? undefined : body);
   });
   const plain = () => send(file, null, missing);
   if (zipped) send(`${file}.gz`, 'gzip', plain);

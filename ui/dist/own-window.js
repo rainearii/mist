@@ -99,6 +99,11 @@ var OwnWindow;
         }
     }
     OwnWindow.addFont = addFont;
+    function removeFont(face) {
+        for (const doc of documents())
+            doc.fonts.delete(face);
+    }
+    OwnWindow.removeFont = removeFont;
     function copyLook(from, to, own = "") {
         for (const { name } of [...to.attributes])
             if (!from.hasAttribute(name))

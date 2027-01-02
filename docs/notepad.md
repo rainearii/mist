@@ -5,6 +5,7 @@ Nothing you type there is sent to the game.
 
 - **+** adds a note. Type its name, press Enter, and write.
 - Notes save by themselves a few seconds after you stop typing, and when you leave or close them.
+  This also works while you are not connected to the game.
 - Right-click a tab, or press the menu key on it, to rename, move or delete the note. You can
   also double-click a tab to rename it, and drag tabs to sort them.
 - **Bring back** returns a deleted note. It works until you close the game.

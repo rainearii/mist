@@ -260,12 +260,12 @@ try {
       await page.click("#pref-access");
       await display.locator("[name=blink]").uncheck();
       await page.click("#pref-privacy");
-      assert.ok(!await display.locator("[name=discord]").isChecked());
+      assert.equal(await display.locator("[name=discordStatus]").inputValue(),"off");
       const discordId=display.locator("[name=discordId]");
       await discordId.fill("not a number");
       assert.equal(await discordId.evaluate(n=>n.checkValidity()),false);
       await discordId.fill(" 123456789012345678 ");
-      await display.locator("[name=discord]").check();
+      await display.locator("[name=discordStatus]").selectOption("game");
       await page.click("#pref-access");
       await display.locator("[name=reduceMotion]").check();
       await page.fill("#pref-search","nonsense");
@@ -609,7 +609,7 @@ try {
       assert.ok(await display.locator("[name=reduceMotion]").isChecked());
       assert.ok(!await display.locator("[name=blink]").isChecked());
       assert.equal(await display.locator("[name=iconSize]").inputValue(),"150");
-      assert.ok(await display.locator("[name=discord]").isChecked());
+      assert.equal(await display.locator("[name=discordStatus]").inputValue(),"game");
       assert.equal(await display.locator("[name=discordId]").inputValue(),"123456789012345678");
       assert.equal(await display.locator("[name=editorTab]").inputValue(),"4");
       assert.ok(await display.locator("[name=editorAuto]").isChecked());

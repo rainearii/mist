@@ -10,7 +10,7 @@ import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 /** `game` gets each connection, for a test where the game itself answers. */
-export async function start(lua, size = {width:1000,height:700}, game = () => {}) {
+export async function start(lua, size = {width:1000,height:700}, game = () => {}, more = []) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(),"mist-notes-"));
   const kit = {home,received:"",file:name => path.join(home,name)};
   const server = net.createServer(s => {
@@ -22,7 +22,7 @@ export async function start(lua, size = {width:1000,height:700}, game = () => {}
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   const binary = process.env.MUD_CLIENT ?? path.join(import.meta.dirname,"../target/debug/mist-client");
-  const options = ["127.0.0.1",String(server.address().port),"--web","--no-browser","--home",home];
+  const options = ["127.0.0.1",String(server.address().port),"--web","--no-browser","--home",home,...more];
   if (lua) {
     fs.writeFileSync(kit.file("test.lua"),lua);
     options.push("--script",kit.file("test.lua"));
@@ -31,13 +31,14 @@ export async function start(lua, size = {width:1000,height:700}, game = () => {}
   const child = spawn(binary,options,{stdio:["ignore","ignore","pipe"]});
   child.stderr.on("data",chunk => diagnostic += chunk);
   for (let i=0; i<400 && !diagnostic.includes("Console: "); i++) await pause(50);
+  if (!diagnostic.includes("Console: ")) throw Error(diagnostic);
   kit.url = diagnostic.match(/Console: (\S+)/)[1];
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
   const context = await browser.newContext({viewport:size,acceptDownloads:true,permissions:["clipboard-read","clipboard-write"]});
   // For seeing a test fail: another notepad.js, without a new build.
   if (process.env.EDITOR_JS) await context.route("**/note-editor.js",route => route.fulfill({path:process.env.EDITOR_JS,contentType:"text/javascript"}));
   if (process.env.NOTEPAD_JS) await context.route("**/notepad.js",route => route.fulfill({path:process.env.NOTEPAD_JS,contentType:"text/javascript"}));
-  for (const name of ["files","paper"]) {
+  for (const name of ["files","paper","widgets"]) {
     const other = process.env[name.toUpperCase()+"_JS"];
     if (other) await context.route(`**/${name}.js`,route => route.fulfill({path:other,contentType:"text/javascript"}));
   }

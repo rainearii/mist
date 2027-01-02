@@ -15,10 +15,14 @@ pub fn read(path: &Path) -> Option<bool> {
 }
 
 pub fn write(path: &Path, on: bool) -> io::Result<()> {
-    // A game that starts meanwhile must not read half a file.
+    replace(path, if on { "on\n" } else { "off\n" })
+}
+
+/// A game that starts meanwhile must not read half a file.
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
     let mut new = path.as_os_str().to_owned();
     new.push(format!(".{}", std::process::id()));
-    fs::write(&new, if on { "on\n" } else { "off\n" })
+    fs::write(&new, text)
         .and_then(|()| fs::rename(&new, path))
         .inspect_err(|_| {
             let _ = fs::remove_file(&new);

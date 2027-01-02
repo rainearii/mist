@@ -1,5 +1,15 @@
 # Changes
 
+## 0.7.5 (January 2027)
+
+- [Discord status](docs/discord.md): while you play, Discord shows M\*st and how long you have been connected, and what
+  the game shares, such as its name. This is on by default, and a note tells you the first time. To turn it off or to show
+  only M\*st, go to **Preferences → Privacy and sharing**. Your choice counts for all your games.
+- Notes are now saved while you are not connected to the game. Before, what you wrote then was only saved after you
+  connected again. If a save gets no answer, M\*st tries again by itself.
+- [Fonts inside a package](docs/format.md#fonts-and-borders) now work, as in Mudlet.
+- M\*st in the browser, on your own server: the page loads faster when many players open it at the same time.
+
 ## 0.7.4 (January 2027)
 
 - [Files](docs/files.md): a game can let you look through its folders and edit its files, in a window with tabs, colors

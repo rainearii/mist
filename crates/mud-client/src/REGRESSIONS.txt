@@ -207,3 +207,23 @@ a_save_needs_the_same_connection_the_right_text_and_encryption_or_the_players_wo
     newer text and missing encryption, each let through
 only_the_live_game_opens_texts: recordings let through
 texts.rs unencrypted_saves_are_agreed_once_for_each_game: one answer for all games; the answer not kept on disk
+
+Discord status, 02-JAN-2027. discord.rs
+M*st only shows nothing of a game or a script; Mudlet's own application ID used; the game told although the player shows
+    M*st only; the note again after an answer, before Discord is there, or for --discord; open games that do not follow the
+    answer; an untouched default saved as an answer; control characters and long texts from a game; the earlier invitation
+    lost to a bad one; no picture for a game's own application; the address of a private server shown
+a_game_that_missed_the_choice_does_not_undo_it: an unchanged choice saved with other settings; "OK" without a look at the
+    file; "Turn it off" ignored once another game said yes; a saved choice still held as one for this game only
+the_profiles_own_choice_moves_to_the_file_for_all: the profile's choice dropped
+a_choice_for_one_game_holds_until_it_closes: another game's choice taken over it
+a_reloaded_profile_keeps_the_choice_for_this_game: main.rs without discord::carry
+an_answer_that_cannot_be_saved_holds_here: the note again with the next update
+a_choice_that_cannot_be_read_shows_nothing_and_changes_nothing: an unreadable file, and an unknown word, each taken as no choice
+only_the_name_of_a_server_is_shown: short and hexadecimal addresses shown
+texts_from_a_game_are_cut_or_refused: characters that turn the text around let through
+discord/ipc.rs every_open_game_follows_also_without_discord: the file read only while Discord is there
+discord/ipc.rs a_party_of_nobody_is_left_out: a party of 0 sent
+discord/ipc.rs discord_may_answer_late: an answer after more than five seconds not waited for; a status sent although it was
+    turned off during the wait
+discord_data.rs: keys that are not in the standard kept

@@ -127,11 +127,11 @@ through callers. Neither column establishes runtime safety.
 | `jsonwebtoken` 12.0.0 | A | MIT | – | Clear | Checks the signature and expiry of ID tokens for `--oidc`, in memory. |
 | `mio` 1.2.6 | L | MIT | hit | Clear | Connects and polls TCP streams for Lua sockets. |
 | `mlua` 0.12.3 | ALT | MIT | hit | Clear | Embeds Lua 5.1. File and socket access depend on exposed libraries and host callbacks. |
-| `mud-core` 0.7.4 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
-| `mud-feed` 0.7.4 | AU | GPL-3.0-or-later | – | Local | Fetches and checks the signed release list and its downloads. |
-| `mud-lua` 0.7.4 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
-| `mud-net` 0.7.4 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
-| `mud-package` 0.7.4 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
+| `mud-core` 0.7.5 | ALPT | GPL-3.0-or-later | – | Local | Text, automation and maps, including reading and writing map files. |
+| `mud-feed` 0.7.5 | AU | GPL-3.0-or-later | – | Local | Fetches and checks the signed release list and its downloads. |
+| `mud-lua` 0.7.5 | AT | GPL-3.0-or-later | hit | Local | Script bindings, profile files, SQLite and Lua sockets. |
+| `mud-net` 0.7.5 | ALT | GPL-3.0-or-later | – | Local | Processes Telnet and compressed bytes supplied by the host. |
+| `mud-package` 0.7.5 | AT | GPL-3.0-or-later | – | Local | Reads local archives and buffers without extracting entries. |
 | `pcre2` 0.2.11 | C | Unlicense OR MIT | hit | Clear | Native regular expression matching on supplied text. |
 | `pcre2-sys` 0.2.10 | L | Unlicense OR MIT | hit | Clear | Native PCRE2 bindings for Lua patterns. |
 | `png` 0.18.1 | CDT | MIT or Apache-2.0 | – | Clear | Decodes images and writes map exports to supplied streams. |

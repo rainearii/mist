@@ -68,6 +68,7 @@ generated.
 | the package manager | `crates/mud-client/src/package_manager.rs`, `ui/package-manager.ts` |
 | packages offered by a game | `crates/mud-lua/src/package_offer.rs` reads the message, `crates/mud-client/src/offers.rs` asks and installs, `ui/package-offer.ts` |
 | maps offered by a game | `package_offer.rs` as above, `crates/mud-client/src/offers/maps.rs`, `crates/mud-lua/src/mapper/offered.rs`, `ui/map-offer.ts` |
+| the Discord status | `crates/mud-client/src/discord.rs`, `discord/ipc.rs` talks to Discord, `discord_data.rs` reads the game's messages, `ui/discord-note.ts` |
 | Make a package | `crates/mud-client/src/package_export.rs`, `ui/package-maker.ts` |
 | TLS, SSH and trusted hosts | `crates/mud-client/src/transport.rs`, `ssh_pins.rs`, `certificates.rs` |
 | proxies | `crates/mud-client/src/proxy.rs`, `desktop/src/launcher/proxy.rs` |

@@ -5086,6 +5086,7 @@ function update(s) {
     PackageOffer.update(s.packageOffer);
     Files.update(s.texts, s.files);
     MapOffer.update(s.mapOffer, s.mapDownload);
+    DiscordNote.update(s.discordNote);
     SafeStart.update(!!s.safeStart);
     renderAttention(s);
     Speak.update(s);

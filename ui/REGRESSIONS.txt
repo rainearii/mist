@@ -201,3 +201,10 @@ After the sixth blind audit, 02-JAN-2027, each seen failing with the client from
 
 web/test-files.mjs, 02-JAN-2027: a file that arrives on the game with a letter missing; a page without the Files window;
     the example game with a save in one large piece
+
+notepad-offline-test.mjs, 02-JAN-2027, seen failing with the 0.7.4 client: a save while the game is disconnected.
+package-fonts-test.mjs, 02-JAN-2027, each by changing widgets.js (WIDGETS_JS): the font of a label, of its style sheet, of a
+    miniconsole and of the main console; bold and normal told apart; the fonts of a package that was removed stay.
+    package_fonts.rs (Rust): a family name with quotes or over 96 letters; files that are not fonts by name; no limit on
+    the number of fonts, on one font and on all of them together.
+discord-note-test.mjs, 02-JAN-2027: a second open game that does not follow the answer; "Turn it off" taken as "Keep it on".

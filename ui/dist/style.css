@@ -943,6 +943,7 @@ canvas {
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
+.discord-note-choices { display: flex; gap: 8px; margin-top: 12px; }
 .game-offer-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .game-offer-choices button { display: block; text-align: left; padding: 8px 10px; white-space: normal; }
 .game-offer-choices :is(b, span) { display: block; }

@@ -158,6 +158,9 @@ pub struct Windows {
     pub user_window_sizes: HashMap<String, (i32, i32)>,
     last_reported_sizes: HashMap<String, (i32, i32)>,
     pub app_style_sheet: String,
+    /// Families that packages brought, and how often some were added.
+    pub package_fonts: BTreeSet<String>,
+    pub fonts_added: u32,
     pub profile_style_sheet: String,
     main_text_sheet_font: (Option<String>, Option<i32>),
     main_console_sheet_font: (Option<String>, Option<i32>),

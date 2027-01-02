@@ -51,7 +51,7 @@ Each browser test uses a disposable local server and profile.
     npm run build --prefix ui
     cargo build --locked -p mud-client
     export CHROMIUM=/path/to/chromium
-    for suite in browser multiline highlights attention window own-window dock-size walk editor key graph toolbar svg mapinfo format speech history scroll scroll-rows views anchors buttons button-editor media replay reset server sharing style package-offer map-offer launcher-updates silence variables health last-location emergency-stop retry stuck; do
+    for suite in browser multiline highlights attention window own-window dock-size walk editor key graph toolbar svg mapinfo format speech history scroll scroll-rows views anchors buttons button-editor media replay reset server sharing style package-offer map-offer discord-note launcher-updates silence variables health last-location emergency-stop retry stuck; do
         node "ui/$suite-test.mjs" || break
     done
 

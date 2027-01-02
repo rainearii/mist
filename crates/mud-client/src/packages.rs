@@ -459,6 +459,7 @@ fn bundled_loader(
     let approved = lua.create_function(move |_, path: String| Ok(pins.contains(&path) && !staged(&path)))?;
     let allowed = allowed.clone();
     let art = art.clone();
+    let windows = std::rc::Rc::downgrade(&session.profile.windows);
     let install_bundle = lua.create_function(
         move |lua, (files, path, bytes): (Table, String, Option<mlua::LuaString>)| {
             if records.borrow().saving {
@@ -475,6 +476,9 @@ fn bundled_loader(
             }
             // Before its scripts run, as they may draw at once.
             art.mount(&package);
+            if let Some(windows) = windows.upgrade() {
+                windows.borrow_mut().add_fonts(art.fonts(|fonts| fonts.families(&name)));
+            }
             if let Err(error) = install(lua, &records, &state, &files, package, Path::new(&path)) {
                 art.unmount(&name);
                 records.borrow_mut().detach(lua, &name)?;
@@ -579,6 +583,8 @@ pub(crate) fn load_packages(
             art.register(index)?;
         }
         art.mount(&package);
+        let families = art.fonts(|fonts| fonts.families(&package.name));
+        session.profile.windows.borrow_mut().add_fonts(families);
         let home: String = session.lua.globals().get::<Function>("getMudletHomeDir")?.call(())?;
         for (file, data) in &package.files {
             if file.ends_with(".mpackage") {

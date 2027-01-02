@@ -199,6 +199,10 @@ pub enum Command {
     },
     /// "Download map from the game". It only opens the question.
     MapDownload,
+    /// The answer to the note that Discord shows M*st.
+    DiscordNote {
+        keep: bool,
+    },
     /// The user opened a spoiler or used an OSC 8 link.
     LinkClick {
         id: u32,
@@ -761,6 +765,23 @@ async fn image(State(console): State<Arc<Console>>, Query(query): Query<ImageReq
     }
 }
 
+#[derive(Deserialize)]
+struct FontRequest {
+    id: Option<u32>,
+}
+
+/// The list of fonts from packages, or the font with this number.
+async fn package_fonts(State(console): State<Arc<Console>>, Query(query): Query<FontRequest>) -> Response {
+    let art = console.art.lock().unwrap().clone();
+    let Some(id) = query.id else {
+        return axum::Json(art.fonts(crate::package_fonts::Fonts::list)).into_response();
+    };
+    match art.fonts(|fonts| fonts.data(id)) {
+        Some(data) => data.to_vec().into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 async fn map_shaders(
     State(console): State<Arc<Console>>,
     axum::Json(request): axum::Json<crate::map_shaders::Request>,
@@ -1112,6 +1133,7 @@ async fn submit(State(console): State<Arc<Console>>, Json(mut command): Json<Com
         Command::GameLink { id, .. } | Command::PackageOffer { id, .. } | Command::MapOffer { id, .. } => *id > 0,
         Command::LinkClick { id } => *id > 0,
         Command::MapDownload
+        | Command::DiscordNote { .. }
         | Command::StartupReconnect
         | Command::StopRetry
         | Command::MapPress { .. }
@@ -1529,6 +1551,11 @@ pub(crate) async fn bind(
             include_str!("../../../ui/dist/map-offer.js"),
         ),
         (
+            "/discord-note.js",
+            "text/javascript; charset=utf-8",
+            include_str!("../../../ui/dist/discord-note.js"),
+        ),
+        (
             "/safe-start.js",
             "text/javascript; charset=utf-8",
             include_str!("../../../ui/dist/safe-start.js"),
@@ -1723,6 +1750,7 @@ pub(crate) async fn bind(
             "/font-packs",
             get(fonts::list).post(fonts::handle).layer(DefaultBodyLimit::max(512)),
         )
+        .route("/package-fonts", get(package_fonts))
         .route("/display", post(display).layer(DefaultBodyLimit::max(512 * 1024)))
         .route("/theme", post(set_theme))
         .route("/atlas", post(atlas))

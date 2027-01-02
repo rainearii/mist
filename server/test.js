@@ -520,7 +520,10 @@ test('files have their type, policy and version', async () => {
   assert.equal(await wasm.text(), 'wasm');
   assert.equal(wasm.headers.get('content-encoding'), 'gzip');
   assert.equal(wasm.headers.get('content-type'), 'application/wasm');
-  assert.equal((await get('/mist_client.wasm', { 'if-none-match': wasm.headers.get('etag') })).status, 304);
+  const tag = wasm.headers.get('etag');
+  assert.match(tag, /^W\//);
+  assert.equal((await get('/mist_client.wasm', { 'if-none-match': tag })).status, 304);
+  assert.equal((await get('/mist_client.wasm', { 'if-none-match': `"other", ${tag}` })).status, 304);
   const plain = await get('/mist_client.wasm', { 'accept-encoding': 'identity' });
   assert.equal(plain.headers.get('content-encoding'), null);
   assert.equal(await plain.text(), 'wasm');
@@ -528,25 +531,31 @@ test('files have their type, policy and version', async () => {
   assert.notEqual((await get('/..%2fserver.js')).status, 200);
 });
 
-test('a download that is cut off closes its file', { skip: process.platform !== 'linux', timeout: 20000 }, async t => {
+test('many visitors share one copy of a file, and a new version replaces it', { timeout: 20000 }, async t => {
   const big = path.join(folder, 'big.wasm');
-  fs.writeFileSync(big, Buffer.alloc(32 * 1024 * 1024));
-  const opened = () => fs.readdirSync('/proc/self/fd').filter(fd => {
-    try { return fs.readlinkSync(`/proc/self/fd/${fd}`) === big; } catch { return false; }
-  }).length;
+  const size = 16 * 1024 * 1024;
+  fs.writeFileSync(big, Buffer.alloc(size, 'a'));
+  let reads = 0;
+  const { readFile } = fs.promises;
+  t.after(() => { fs.promises.readFile = readFile; });
+  fs.promises.readFile = (...args) => { reads++; return readFile(...args); };
+  // Some leave before the end. That must not disturb the others.
   const { port } = new URL(bases.open);
-  let most = 0;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 5; i++) {
     const socket = net.connect(port, host);
     t.after(() => socket.destroy());
     socket.write(`GET /big.wasm HTTP/1.1\r\nHost: ${host}\r\n\r\n`);
     await once(socket, 'data');
-    most = Math.max(most, opened());
     socket.destroy();
   }
-  assert.ok(most > 0, 'the file was never seen open');
-  for (let tries = 0; opened() && tries < 200; tries++) await new Promise(done => setTimeout(done, 10));
-  assert.equal(opened(), 0);
+  const get = async () => Buffer.from(await (await fetch(`${bases.open}/big.wasm`)).arrayBuffer());
+  for (const body of await Promise.all(Array.from({ length: 5 }, get))) assert.ok(body.equals(Buffer.alloc(size, 'a')));
+  assert.equal(reads, 1);
+  fs.writeFileSync(big, 'the next version');
+  assert.equal((await get()).toString(), 'the next version');
+  assert.equal(reads, 2);
+  fs.rmSync(big);
+  assert.equal((await fetch(`${bases.open}/big.wasm`)).status, 404);
 });
 
 test('a block over the limit is dropped whole', () => {

@@ -10,6 +10,8 @@ impl Launcher {
 
     pub(super) fn send_reader(&self, cmd: &mut Command) {
         cmd.env(shared_reader::FILE, self.reader_file());
+        // The game reads and writes this one itself.
+        cmd.env("MIST_DISCORD_FILE", self.directory.join("discord-status"));
     }
 }
 
@@ -41,10 +43,13 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(
             sent,
-            [(
-                "MIST_SCREEN_READER_FILE".into(),
-                tmp.path().join("screen-reader").into()
-            )]
+            [
+                ("MIST_DISCORD_FILE".into(), tmp.path().join("discord-status").into()),
+                (
+                    "MIST_SCREEN_READER_FILE".into(),
+                    tmp.path().join("screen-reader").into()
+                )
+            ]
         );
     }
 }

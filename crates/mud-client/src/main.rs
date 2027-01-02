@@ -49,6 +49,7 @@ mod offers;
 mod oidc;
 mod overlay;
 mod package_export;
+mod package_fonts;
 mod package_list;
 mod package_manager;
 mod packages;
@@ -1406,6 +1407,7 @@ async fn drive(
                 Some(Command::PackageOffer{id,answer})=>offers::respond(session,id,answer),
                 Some(Command::MapOffer{id,answer})=>offers::maps::respond(session,id,answer),
                 Some(Command::MapDownload)=>offers::maps::open(session),
+                Some(Command::DiscordNote{keep})=>discord::answer(session,keep),
                 Some(Command::LinkClick{id}) => if !session.remote_echo {
                     session.profile.windows.borrow_mut().main.buffer.link_hint_click(id);
                 },
@@ -1514,7 +1516,12 @@ enum Offline<T> {
     Stopped,
 }
 
-async fn offline<T>(input: &mut Input, future: impl std::future::Future<Output = T>) -> io::Result<Offline<T>> {
+/// Passes commands about notes on to `notes`, since those need no game.
+async fn offline<T>(
+    input: &mut Input,
+    notes: mpsc::UnboundedSender<Command>,
+    future: impl std::future::Future<Output = T>,
+) -> io::Result<Offline<T>> {
     tokio::pin!(future);
     loop {
         tokio::select! {
@@ -1522,6 +1529,9 @@ async fn offline<T>(input: &mut Input, future: impl std::future::Future<Output =
             line = input.recv() => match line? {
                 None | Some(Command::Quit) => return Ok(Offline::Closed),
                 Some(Command::StopRetry) => return Ok(Offline::Stopped),
+                Some(command @ Command::Notepad { .. }) => {
+                    let _ = notes.send(command);
+                }
                 Some(_) => eprintln!("Disconnected. Input discarded."),
             },
             result = &mut future => return Ok(Offline::Done(result)),
@@ -1692,6 +1702,7 @@ fn prepare_session(
     sharing::register(&session, options.web)?;
     window::register(&session, options.web)?;
     if let Some(old) = previous {
+        discord::carry(old, &session);
         preferences::flush(old);
     }
     preferences::register(&session, options)?;
@@ -2192,7 +2203,7 @@ async fn run_live(
         // Keep the same pairing and permissions across a Lua VM reload only.
         let mut mcp = mcp::Server::start(session).await;
         let result = 'drive: loop {
-            let presence = discord::start(session);
+            let presence = discord::start(session, connected_at);
             let result = drive(
                 session,
                 &mut *socket,

@@ -15,6 +15,7 @@ use mud_net::{Decoder, Event};
 
 pub mod auth;
 pub mod chat;
+pub mod discord_data;
 mod feed;
 pub mod game_texts;
 mod leaving;
@@ -64,6 +65,8 @@ pub struct Session {
     pub package_offers: Vec<PackageOffer>,
     /// The address of the last map the connected game offered, for the host.
     pub map_offer: Option<String>,
+    /// What the connected game wants Discord to show, for the host.
+    pub discord: RefCell<discord_data::Fields>,
     /// Texts the game opened for the player to edit.
     pub game_texts: RefCell<game_texts::GameTexts>,
 
@@ -152,6 +155,7 @@ impl Session {
             room_data: Default::default(),
             package_offers: vec![],
             map_offer: None,
+            discord: Default::default(),
             game_texts: Default::default(),
 
             dimensions: (80, 24),
@@ -1124,6 +1128,7 @@ impl Session {
                     self.package_offer(recorded, || mud_lua::package_offer::gmcp(&data));
                     if !recorded {
                         self.map_offer = mud_lua::package_offer::map(&data).or(self.map_offer.take());
+                        discord_data::observe(self.discord.get_mut(), &data);
                     }
                     let accept_gui = self.profile.config.borrow().switch("acceptServerGUI") == Some(true);
                     if json::receive_gmcp_with_gui_preference(&self.lua, &self.profile.automation, &data, accept_gui)

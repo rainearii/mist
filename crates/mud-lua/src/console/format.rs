@@ -197,9 +197,18 @@ pub(crate) fn families() -> &'static BTreeSet<String> {
     })
 }
 
-pub(super) fn fonts(lua: &Lua, _: &mut Windows, _: &Args) -> Ret {
+impl Windows {
+    pub fn add_fonts(&mut self, families: Vec<String>) {
+        if !families.is_empty() {
+            self.package_fonts.extend(families);
+            self.fonts_added += 1;
+        }
+    }
+}
+
+pub(super) fn fonts(lua: &Lua, w: &mut Windows, _: &Args) -> Ret {
     let fonts = lua.create_table()?;
-    for name in families() {
+    for name in families().iter().chain(&w.package_fonts) {
         fonts.raw_set(name.as_str(), true)?;
     }
     ret(lua, fonts)
@@ -207,14 +216,14 @@ pub(super) fn fonts(lua: &Lua, _: &mut Windows, _: &Args) -> Ret {
 
 // Qt reads trailing style words of a family name ("DejaVu Sans Mono Bold")
 // as weight and slant, so the family stays the base one.
-fn family_of(requested: &str) -> Option<&'static String> {
+fn family_of<'a>(own: &'a BTreeSet<String>, requested: &str) -> Option<&'a String> {
     const STYLES: [&str; 12] = [
         "thin", "light", "regular", "normal", "medium", "demibold", "semibold", "bold", "black", "heavy", "italic",
         "oblique",
     ];
     let mut name = requested;
     loop {
-        if let Some(family) = families().iter().find(|n| n.eq_ignore_ascii_case(name)) {
+        if let Some(family) = own.iter().chain(families()).find(|n| n.eq_ignore_ascii_case(name)) {
             return Some(family);
         }
         let (rest, word) = name.rsplit_once(' ')?;
@@ -234,22 +243,22 @@ pub(super) fn font(lua: &Lua, w: &mut Windows, a: &Args) -> Ret {
     if requested.trim().is_empty() {
         return warn(lua, "font must not be empty");
     }
-    let Some(family) = family_of(requested.trim()) else {
+    let Some(family) = family_of(&w.package_fonts, requested.trim()).cloned() else {
         return warn(lua, format!("font '{requested}' is not available"));
     };
     if let Some(console) = w.console_mut(&name) {
         if is_main(&name) || console.is_buffer {
-            console.font_family.clone_from(family);
+            console.font_family = family;
         } else {
             let previous = script_font(w, &name).expect("sub-console");
             // Family changes use the size under the current console rule.
             let size = crate::geyser::console_rule(w, &name).1.unwrap_or(previous.1);
-            if previous.0 != *family || previous.1 != size {
-                crate::geyser::set_console_font(w, &name, (family.clone(), size), true);
+            if previous.0 != family || previous.1 != size {
+                crate::geyser::set_console_font(w, &name, (family, size), true);
             }
         }
     } else if let Some(label) = w.labels.get_mut(&name) {
-        label.font_family = Some(family.clone());
+        label.font_family = Some(family);
     } else {
         return not_found(lua, &name);
     }

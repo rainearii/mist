@@ -5,7 +5,7 @@ if (window === parent)
     location.replace("play.html" + location.search);
 else {
     const local = new Set(["/state", "/input", "/display", "/theme", "/art", "/map-image", "/audio", "/movie", "/atlas", "/map-copy",
-        "/map-shaders", "/packages", "/package-review", "/package-catalogue", "/automation", "/font-packs", "/mcp-settings",
+        "/map-shaders", "/package-fonts", "/packages", "/package-review", "/package-catalogue", "/automation", "/font-packs", "/mcp-settings",
         "/scrollback", "/forget-history", "/map-games", "/notepad", "/package-export", "/tour",
         "/variables"]);
     // The worker puts the real key on each request, so the page never has it.

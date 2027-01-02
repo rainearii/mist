@@ -448,7 +448,10 @@ struct Interface {
     blink: bool,
     /// Percent size of menus, script buttons and map controls.
     icon_size: u8,
-    /// Whether scripts may show activity in Discord, and an own application ID.
+    /// What Discord shows. Saved here only if no file holds the choice for all games.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    discord_status: Option<discord::Mode>,
+    /// The switch that `discord_status` replaced. On was the same as its `Game`.
     discord: bool,
     discord_id: String,
     focus_outline: bool,
@@ -566,6 +569,7 @@ impl Default for Interface {
             reduce_motion: false,
             blink: true,
             icon_size: 100,
+            discord_status: None,
             discord: false,
             discord_id: String::new(),
             focus_outline: false,
@@ -647,7 +651,11 @@ impl Settings {
             .lua
             .set_app_data(mud_client::snapshot::ControlPictures(self.interface.control_pictures));
         chat::with(&session.lua, |chat| chat.mode = self.interface.chat_panel);
-        discord::configure(session, self.interface.discord, discord::id(&self.interface.discord_id));
+        discord::configure(
+            session,
+            self.interface.discord_status,
+            discord::id(&self.interface.discord_id),
+        );
         let mut windows = session.profile.windows.borrow_mut();
         let buffer = &mut windows.main.buffer;
         let limit = self.interface.buffer_lines;
@@ -744,14 +752,15 @@ pub fn reconnect_key(session: &Session) -> Option<String> {
     Some(key.to_string())
 }
 
-/// The player's Discord choice: whether presence is on, and their own application ID.
-pub fn discord(session: &Session) -> (bool, Option<u64>) {
+/// The Discord choice saved for this game, and the player's own application ID.
+pub fn discord(session: &Session) -> (Option<discord::Mode>, Option<u64>) {
     session
         .lua
         .app_data_ref::<RefCell<Display>>()
-        .map_or((false, None), |state| {
+        .map_or((None, None), |state| {
             let interface = &state.borrow().interface;
-            (interface.discord, discord::id(&interface.discord_id))
+            let old = interface.discord.then_some(discord::Mode::Game);
+            (interface.discord_status.or(old), discord::id(&interface.discord_id))
         })
 }
 
@@ -780,6 +789,7 @@ pub fn snapshot(session: &Session) -> Settings {
             mute_api: config.switch("muteMediaAPI") == Some(true),
             mute_game: config.switch("muteMediaGame") == Some(true),
             auto_clear: config.switch("autoClearInputLine") == Some(true),
+            discord_status: discord::mode(session),
             ..display
                 .as_ref()
                 .map(|s| s.borrow().interface.clone())
@@ -831,7 +841,11 @@ impl Request {
             let Some(file) = &mut state.file else {
                 return false;
             };
-            let Ok(bytes) = serde_json::to_vec_pretty(&self.after) else {
+            let mut saved = self.after.clone();
+            if discord::file().is_some() {
+                saved.interface.discord_status = None;
+            }
+            let Ok(bytes) = serde_json::to_vec_pretty(&saved) else {
                 return false;
             };
             if file.save(&bytes).is_err() {
@@ -856,6 +870,9 @@ impl Request {
         drop(display);
         if let Some(on) = share {
             crate::reader::share(session, on);
+        }
+        if let Some(mode) = self.after.interface.discord_status.filter(|_| self.persist) {
+            discord::share(session, mode);
         }
         self.after.apply(session).is_ok()
     }

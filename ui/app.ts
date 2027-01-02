@@ -192,7 +192,7 @@ interface State {
   savedCommands?: string[] | null;
   actions?: AddonAction[];
   buttons?: LegacyButton[];
-  discordInvite?: [string,string] | null;
+  discordInvite?: [string,string] | null; discordNote?: boolean | null;
   sharing?: { text: string | null; link: [number,string] | null; revision:number } | null;
   attention?: { unread?: boolean; alert: number | null; notices: [number, string, string, number][] };
   trackMouse?: boolean;
@@ -4847,6 +4847,7 @@ function update(s: State) {
   PackageOffer.update(s.packageOffer);
   Files.update(s.texts,s.files);
   MapOffer.update(s.mapOffer,s.mapDownload);
+  DiscordNote.update(s.discordNote);
   SafeStart.update(!!s.safeStart);
   renderAttention(s);
   Speak.update(s);

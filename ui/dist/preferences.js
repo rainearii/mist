@@ -13,7 +13,7 @@ var Preferences;
     }));
     const form = byId("display-form");
     const control = (key) => form.elements.namedItem(key);
-    const booleans = ["compactInput", "inputGrow", "f3Search", "inputConsoleFont", "avoidMap", "routePreview", "editorNumbers", "editorSyntax", "muteApi", "muteGame", "completion", "selectHistory", "unixEndings", "ignoreGa", "activity", "notifications", "alerts", "autoClear", "toolbar", "menuBar", "sendButton", "passwordButton", "editorWrap", "announcements", "reduceMotion", "blink", "discord", "focusOutline", "shortcuts"];
+    const booleans = ["compactInput", "inputGrow", "f3Search", "inputConsoleFont", "avoidMap", "routePreview", "editorNumbers", "editorSyntax", "muteApi", "muteGame", "completion", "selectHistory", "unixEndings", "ignoreGa", "activity", "notifications", "alerts", "autoClear", "toolbar", "menuBar", "sendButton", "passwordButton", "editorWrap", "announcements", "reduceMotion", "blink", "focusOutline", "shortcuts"];
     const numbers = ["inputSize", "inputRows", "spacing", "iconSize", "editorSize", "editorTab"];
     const logging = ["logHtml", "logTime"];
     const families = {
@@ -650,6 +650,7 @@ var Preferences;
         control("webSearch").value = settings.webSearch ?? "off";
         control("logTemplate").value = settings.logTemplate || "";
         control("discordId").value = settings.discordId;
+        control("discordStatus").value = settings.discordStatus;
         for (const key of logging)
             control(key).value = String(settings[key] ?? "");
         loadAnsi(settings.ansi ?? []);
@@ -709,6 +710,7 @@ var Preferences;
         settings.webSearch = control("webSearch").value;
         settings.logTemplate = control("logTemplate").value;
         settings.discordId = control("discordId").value.trim();
+        settings.discordStatus = control("discordStatus").value;
         for (const key of logging)
             settings[key] = control(key).value === "" ? null : control(key).value === "true";
         for (const key of colors)

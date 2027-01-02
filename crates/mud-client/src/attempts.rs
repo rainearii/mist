@@ -133,9 +133,10 @@ async fn pending(
     dial: impl std::future::Future<Output = io::Result<Result<transport::Connection>>>,
 ) -> io::Result<Outcome> {
     let controls = destinations::control(session);
+    let (notes, mut asked) = mpsc::unbounded_channel();
     let network = async {
         match input {
-            Some(input) => offline(input, dial).await,
+            Some(input) => offline(input, notes, dial).await,
             None => Ok(Offline::Done(dial.await)),
         }
     };
@@ -158,6 +159,11 @@ async fn pending(
                     Outcome::Cancel
                 }
             }),
+            Some(command)=asked.recv()=>{
+                if let Command::Notepad{request,reply}=command {
+                    if !reply.is_closed() { let _ = reply.send(request.run(session)); }
+                }
+            }
             _=sleep(delay)=>{
                 session.take_stop();
                 session.tick();
@@ -796,6 +802,43 @@ mod tests {
         game.session.lua.load("assert(idle)").exec().unwrap();
         assert!(matches!(console.input, Some(Input::Web(_))));
     }
+    #[tokio::test]
+    async fn notes_are_kept_while_a_dial_is_in_flight() {
+        let home = tempfile::tempdir().unwrap();
+        let opts = local(23, home.path(), &["--web", "--no-browser"]);
+        let relay = script_io::peers::Relay::new(false);
+        let mut game = prepare(&opts, &relay, None).unwrap();
+        let interrupt = game.session.profile.automation.borrow().interrupt.clone();
+        let mut bridge = bridge::start(game.art, true, home.path().into(), interrupt)
+            .await
+            .unwrap();
+        let (tx, rx) = mpsc::channel(4);
+        bridge.input = rx;
+        let mut input = Input::Web(bridge);
+        let player = async {
+            let mut answers = Vec::new();
+            for request in [
+                serde_json::json!({"do":"new","name":"Shop","text":"Sells rope"}),
+                serde_json::json!({"do":"list"}),
+            ] {
+                let (reply, answer) = tokio::sync::oneshot::channel();
+                let request = serde_json::from_value(request).unwrap();
+                assert!(tx.send(Command::Notepad { request, reply }).await.is_ok());
+                answers.push(answer.await.expect("an answer before the dial ends").unwrap());
+            }
+            assert!(tx.send(Command::Quit).await.is_ok());
+            answers
+        };
+        let dial = pending(&mut game.session, Some(&mut input), Redial::Any, std::future::pending());
+        let (outcome, answers) = timeout(Duration::from_secs(5), async { tokio::join!(dial, player) })
+            .await
+            .unwrap();
+        assert!(matches!(outcome.unwrap(), Outcome::Close));
+        assert_eq!(answers[1]["notes"][1]["name"], "Shop");
+        let id = answers[0]["opened"].as_str().unwrap();
+        assert_eq!(std::fs::read_to_string(home.path().join(id)).unwrap(), "Sells rope");
+    }
+
     #[tokio::test]
     async fn cancelling_an_in_flight_dial_drops_it_without_a_failure_event() {
         let home = tempfile::tempdir().unwrap();

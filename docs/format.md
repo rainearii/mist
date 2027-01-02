@@ -58,6 +58,14 @@ Vera Sans Mono. On Unix the first lookup also checks `/usr/bin/fc-list`
 when available. A separate browser may substitute its own fonts. The
 terminal keeps its own font and does not draw the graphical borders.
 
+As in Mudlet, every `.ttf` and `.otf` file in a package can be used by the
+scripts of that game, wherever it is in the package. Nothing has to be
+called for that: the names are in `getAvailableFonts()`, `setFont` takes them,
+and so does `font-family` in the style sheet of a label. They do not change
+the menus of M\*st. A font can have at most 16 MB. All packages
+of a game together can bring 64 fonts with 64 MB. Font collections
+(`.ttc`, `.otc`) are not read.
+
 The border color fills the space reserved by the main console borders.
 Each component must be between 0 and 255. The initial reported color is
 black and the renderer keeps the theme background until a color is set.

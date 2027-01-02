@@ -119,6 +119,9 @@ namespace OwnWindow {
       try { doc.fonts.add(face); } catch { /* One of a style sheet, which is copied itself. */ }
     }
   }
+  export function removeFont(face: FontFace) {
+    for (const doc of documents()) doc.fonts.delete(face);
+  }
   function copyLook(from: HTMLElement, to: HTMLElement, own = "") {
     for (const {name} of [...to.attributes]) if (!from.hasAttribute(name)) to.removeAttribute(name);
     for (const {name, value} of from.attributes)

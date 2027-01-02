@@ -88,6 +88,47 @@ namespace Widgets {
     borders: [number, number, number, number];
     borderColor: [number,number,number] | null;
     family: string;
+    /** How often packages added fonts, and the names of these. */
+    fonts: [number, string[]];
+  }
+
+  // Fonts in packages. Their names start with "Mist Package" here, so that
+  // they never change the client's own menus.
+  let packaged = new Set<string>();
+  let fontsAdded = 0;
+  const faces = new Map<number, FontFace[]>();
+  function fontName(family: string) {
+    return packaged.has(family.toLowerCase()) ? '"Mist Package ' + family + '"' : family;
+  }
+  function packageFonts([added, names]: [number, string[]]) {
+    if (added === fontsAdded) return;
+    fontsAdded = added;
+    packaged = new Set(names.map(name => name.toLowerCase()));
+    void loadFonts(added).catch(() => {});
+  }
+  async function loadFonts(added: number) {
+    const get = async (query: string) => {
+      const reply = await fetch("/package-fonts" + query, {headers: auth});
+      if (!reply.ok) throw Error(String(reply.status));
+      return reply;
+    };
+    type Face = {family: string; weight: string; italic: boolean; stretch: string};
+    const list = await (await get("")).json() as {id: number; faces: Face[]}[];
+    await Promise.all(list.filter(font => !faces.has(font.id)).map(async font => {
+      const data = await (await get("?id=" + font.id)).arrayBuffer();
+      const loaded = await Promise.all(font.faces.map(({family, weight, italic, stretch}) =>
+        new FontFace("Mist Package " + family, data, {weight, stretch, style: italic ? "italic" : "normal"}).load()));
+      if (added !== fontsAdded || faces.has(font.id)) return;
+      faces.set(font.id, loaded);
+      for (const face of loaded) OwnWindow.addFont(face);
+    }).map(font => font.catch(() => { /* A damaged font. The others still load. */ })));
+    if (added !== fontsAdded) return;
+    for (const [id, old] of faces) if (!list.some(font => font.id === id)) {
+      for (const face of old) OwnWindow.removeFont(face);
+      faces.delete(id);
+    }
+    // The browser does not tell of fonts that were loaded before they were added.
+    document.fonts.dispatchEvent(new Event("loadingdone"));
   }
 
   // Qt accepts alpha as a byte, CSS uses a fraction.
@@ -230,8 +271,8 @@ namespace Widgets {
           break;
         case "font-family": {
           const family = value.replace(/^(["'])([^"']+)\1$/,"$2");
-          if (/^(Consolas|DejaVu Sans Mono|Courier New|Liberation Mono|ui-monospace|monospace|sans-serif|serif)$/i.test(family))
-            node.style.setProperty(key,family);
+          if (/^(Consolas|DejaVu Sans Mono|Courier New|Liberation Mono|ui-monospace|monospace|sans-serif|serif)$/i.test(family) || packaged.has(family.toLowerCase()))
+            node.style.setProperty(key,fontName(family));
           break;
         }
         case "qproperty-text":
@@ -728,7 +769,7 @@ namespace Widgets {
   // TConsole sets the widget font. Matching Qt sheet declarations take
   // precedence, including after a later setMiniConsoleFontSize call.
   function consoleFont(node: HTMLElement, item: Item) {
-    if (item.family) node.style.fontFamily = item.family + ", monospace";
+    if (item.family) node.style.fontFamily = fontName(item.family) + ", monospace";
     if (item.font && item.font > 0) node.style.fontSize = Math.min(96, item.font) + "pt";
   }
 
@@ -1051,7 +1092,7 @@ namespace Widgets {
   }
 
   export function mainField(input: CommandField, data: Snapshot) {
-    el("log").style.fontFamily = data.family + ", monospace";
+    el("log").style.fontFamily = fontName(data.family) + ", monospace";
     el("scroll-area").style.boxShadow = data.borderColor ? "0 0 0 100vmax rgb(" + data.borderColor.join(",") + ")" : "";
     const editor = commandsEnabled ? data.main : null;
     input.placeholder = current?.secret ? MenuLanguage.text("Hidden input") : editor?.placeholder || MenuLanguage.text("Enter a command");
@@ -1152,7 +1193,7 @@ namespace Widgets {
     field.placeholder = data.placeholder;
     field.setAttribute("aria-label", item.title || data.placeholder || item.name);
     field.style.fontSize = data.size ? data.size + "pt" : "";
-    field.style.fontFamily = data.font;
+    field.style.fontFamily = fontName(data.font);
   }
 
   // Position in a command history, oldest line first. Index lines.length is
@@ -2239,7 +2280,7 @@ namespace Widgets {
     }
     if (item.kind === "label") {
       styleLabel(view,item);
-      if (item.family) node.style.fontFamily = item.family;
+      if (item.family) node.style.fontFamily = fontName(item.family);
     }
     for (const removed of previous.slice(view.inline?.length ?? 0))
       if (removed.blob) URL.revokeObjectURL(removed.blob);
@@ -2408,6 +2449,7 @@ namespace Widgets {
   let latest: Snapshot | undefined;
   export function render(data: Snapshot) {
     latest = data;
+    packageFonts(data.fonts);
     const root = document.getElementById("widgets")!;
     const live = new Set<string>();
     const last = new Map<HTMLElement, HTMLElement>();

@@ -23,7 +23,7 @@ namespace Notepad {
   const buttons = Object.fromEntries(["find-open","help","back"]
     .map(name => [name,get<HTMLButtonElement>("-"+name)])) as Record<string,HTMLButtonElement>;
   const LIMIT = 1024*1024;
-  const PAUSE = 3000, LONGEST = 30_000;
+  const PAUSE = 3000, LONGEST = 30_000, AGAIN = 10_000;
   let notes:Tab[] = [], tab:Tab|undefined, deleted:string|null = null;
   /** Names this page and the order of its saves, for the host. */
   const me = Math.random().toString(36).slice(2);
@@ -31,7 +31,7 @@ namespace Notepad {
 
   const {ask,words,tidy} = Paper;
   const dirty = (t:Tab) => t.ready && t.value !== t.saved;
-  const LATER = "Not saved yet. Your next edit tries again.";
+  const LATER = "Not saved yet. Trying again soon.";
   /** Shows a message: a few words in the bar, a problem on a line of its own. */
   function tell(words:string, problem = words.length > 12) {
     status.textContent = status.title = problem ? "" : words;
@@ -76,11 +76,14 @@ namespace Notepad {
       const value = t.sent = t.value;
       say(t,"Saving…");
       try {
-        t.seen = (await ask<{version:string}>({do:"save",id:t.key,seen:t.seen,by:[me,++order],text:value})).version;
+        t.seen = (await ask<{version:string}>({do:"save",id:t.key,seen:t.seen,by:[me,++order],text:value},LATER)).version;
         t.saved = value;
         say(t,"Saved");
       } catch (error) {
-        say(t,words(error,LATER));
+        const problem = words(error,LATER);
+        say(t,problem);
+        // No answer came. A refusal would only come again.
+        if (problem === LATER) t.timer = window.setTimeout(() => save(t),AGAIN);
         return;
       }
       if (t === tab) grab();

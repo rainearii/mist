@@ -32,6 +32,7 @@
     <script defer src="/package-manager.js"></script>
     <script defer src="/package-offer.js"></script>
     <script defer src="/map-offer.js"></script>
+    <script defer src="/discord-note.js"></script>
     <script defer src="/safe-start.js"></script>
     <script defer src="/backups.js"></script>
     <script defer src="/package-maker.js"></script>
@@ -791,10 +792,10 @@ HP 100/100   SP 80/100</pre>
                 <label><input type="checkbox" name="passwordButton"> Allow holding the eye button to reveal hidden input</label>
                 <p>Commands entered while the server requests hidden input stay out of command history. To limit a configured history file, open History (Ctrl+R) and choose Manage saved file separately.</p>
               </fieldset>
-              <fieldset data-keywords="rich presence activity status"><legend>Discord status</legend>
-                <label><input type="checkbox" name="discord"> Let scripts show what you are playing in Discord</label>
+              <fieldset id="discord-settings" data-keywords="rich presence activity status"><legend>Discord status</legend>
+                <label>Show in Discord<select name="discordStatus"><option value="off">Nothing</option><option value="app">Only M*st and the time</option><option value="game">M*st and what the game shares</option></select></label>
                 <label>Discord application ID (optional)<input name="discordId" inputmode="numeric" pattern="\s*[0-9]{1,20}\s*" maxlength="24" autocomplete="off"></label>
-                <p>Every script and package in this profile can then set the status on the Discord account signed in on this computer. Nothing shows until one does. Leave the ID empty if your package brings its own.</p>
+                <p>This is the status of the Discord account signed in on this computer. With the last choice, the game and your scripts and packages can add to it. Your choice counts for all your games. An application ID of your own replaces the name and picture of M*st in this game.</p>
               </fieldset>
               <fieldset data-keywords="google bing duckduckgo selection"><legend>Web search</legend>
                 <label>Search engine<select name="webSearch"><option value="off">Off</option><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="bing">Bing</option></select></label>

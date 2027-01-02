@@ -25,3 +25,7 @@ Games listed with M*st (settings.js, gateway.js), 30-DEC-2026
 
 Number of web servers in front (server.js caller), 01-JAN-2027
 - the count ignored; no answer when the header has fewer addresses than that: "an address is told apart as its owner"
+
+Files of the page (gateway.js contents()), 02-JAN-2027
+- a strong tag, or no list in If-None-Match: "a page that did not change is not sent again" and its neighbours
+- a file read again for each visitor; a new version never noticed: "many visitors share one copy of a file, and a new version replaces it"

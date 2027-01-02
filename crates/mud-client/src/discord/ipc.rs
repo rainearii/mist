@@ -1,48 +1,44 @@
 //! Discord local RPC framing and SET_ACTIVITY (docs.discord.com/developers/topics/rpc).
 //! The worker only sees explicitly selected presence fields, never Lua or the session.
-use super::{watch, Activity};
+use super::{change, follow, watch, Activity};
 use serde_json::{json, Value};
 use std::{io, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    time::{sleep, timeout},
+    time::{sleep, timeout, Instant},
 };
 
 impl Activity {
-    fn payload(&self) -> Value {
-        if !self.enabled || self.id().is_none() {
-            return Value::Null;
-        }
+    /// The application and what it shows. None clears the status.
+    fn payload(&self) -> Option<(u64, Value)> {
+        let (id, card) = self.card()?;
         let mut data = json!({});
-        for (key, text) in [("details", &self.details), ("state", &self.state)] {
+        for (key, text) in [("details", &card.details), ("state", &card.state)] {
             if !text.is_empty() {
                 data[key] = json!(text);
             }
         }
         for (key, text) in [
-            ("large_image", &self.large_image),
-            ("large_text", &self.large_text),
-            ("small_image", &self.small_image),
-            ("small_text", &self.small_text),
+            ("large_image", &card.large_image),
+            ("large_text", &card.large_text),
+            ("small_image", &card.small_image),
+            ("small_text", &card.small_text),
         ] {
             if !text.is_empty() {
                 data["assets"][key] = json!(text);
             }
         }
-        if self.party.1 > 0 {
-            data["party"] = json!({"size":self.party});
+        // Discord takes no party of nobody, and would refuse the rest with it.
+        if card.party.0 > 0 && card.party.1 > 0 {
+            data["party"] = json!({"size":card.party});
         }
-        if self.times.0 > 0 {
-            data["timestamps"] = json!({"start":self.times.0});
+        if card.times.0 > 0 {
+            data["timestamps"] = json!({"start":card.times.0});
         }
-        if self.times.1 > 0 {
-            data["timestamps"] = json!({"end":self.times.1});
+        if card.times.1 > 0 {
+            data["timestamps"] = json!({"end":card.times.1});
         }
-        if data == json!({}) {
-            Value::Null
-        } else {
-            data
-        }
+        Some((id, data))
     }
 }
 
@@ -82,6 +78,8 @@ async fn connect() -> io::Result<tokio::net::windows::named_pipe::NamedPipeClien
 }
 
 const DEADLINE: Duration = Duration::from_secs(5);
+/// How soon another open game's choice counts here.
+const FOLLOW: Duration = Duration::from_secs(10);
 
 async fn write(stream: &mut (impl AsyncWrite + Unpin), op: u32, bytes: &[u8]) -> io::Result<()> {
     timeout(DEADLINE, async {
@@ -104,47 +102,55 @@ async fn read(stream: &mut (impl AsyncRead + Unpin)) -> io::Result<(u32, Vec<u8>
     Ok((op, bytes))
 }
 
-async fn session(stream: impl AsyncRead + AsyncWrite + Unpin, rx: &mut watch::Receiver<Activity>) -> io::Result<()> {
-    let Some(app) = rx.borrow().id() else {
+async fn session(stream: impl AsyncRead + AsyncWrite + Unpin, tx: &watch::Sender<Activity>) -> io::Result<()> {
+    let mut rx = tx.subscribe();
+    let Some((app, _)) = rx.borrow().payload() else {
         return Ok(());
     };
     let (mut reader, mut writer) = tokio::io::split(stream);
     let hello = json!({"v":1,"client_id":app.to_string()});
     write(&mut writer, 0, hello.to_string().as_bytes()).await?;
-    let (op, body) = timeout(DEADLINE, read(&mut reader)).await??;
+    // No deadline, as in Discord's own library. Discord answers an application only a few times in
+    // a row and then keeps it waiting for half a minute or more. Asking again makes that longer.
+    let (op, body) = read(&mut reader).await?;
     if op != 1 || serde_json::from_slice::<Value>(&body)?["evt"] != "READY" {
         return Err(io::ErrorKind::InvalidData.into());
     }
+    // The player can have turned it off in the meantime.
+    follow(tx);
+    if tx.borrow().payload().is_none() {
+        return Ok(());
+    }
     let mut nonce = 0u64;
     let mut dirty = true;
+    let mut shown = None;
     let mut due = Box::pin(sleep(Duration::ZERO));
     // Keep a partial frame alive when a Lua update wins the select.
     let mut incoming = Box::pin(read(&mut reader));
     loop {
         tokio::select! {
-            result = rx.changed() => {
-                if result.is_err() {
+            Ok(()) = rx.changed() => dirty = true,
+            _ = &mut due, if dirty => {
+                dirty = false;
+                let new = rx.borrow_and_update().payload();
+                if new.as_ref().is_some_and(|(id, _)| *id != app) {
                     return Ok(());
                 }
-                dirty = true;
-            }
-            _ = &mut due, if dirty => {
-                let data = rx.borrow_and_update().clone();
-                let activity = data.payload();
-                if data.id() != Some(app) && !activity.is_null() {
-                    return Ok(());
+                if new == shown {
+                    continue;
                 }
                 nonce += 1;
-                let clear = activity.is_null();
+                let activity = new.as_ref().map(|(_, activity)| activity);
                 let message = json!({
                     "cmd": "SET_ACTIVITY", "nonce": nonce.to_string(),
                     "args": {"pid": std::process::id(), "activity": activity}
                 });
                 write(&mut writer, 1, message.to_string().as_bytes()).await?;
-                if clear {
+                if new.is_none() {
                     return Ok(());
                 }
-                dirty = false;
+                shown = new;
+                change(tx, |data| data.reached = true);
                 due = Box::pin(sleep(Duration::from_secs(4)));
             }
             reply = &mut incoming => {
@@ -166,34 +172,57 @@ async fn session(stream: impl AsyncRead + AsyncWrite + Unpin, rx: &mut watch::Re
     }
 }
 
-pub(super) async fn run(mut rx: watch::Receiver<Activity>) {
-    let mut warned = false;
+pub(super) async fn run(tx: watch::Sender<Activity>) {
+    tokio::select! {
+        _ = keep_following(&tx) => {}
+        _ = keep_showing(&tx) => {}
+    }
+}
+
+/// Also while nothing is shown, or Discord is not there.
+async fn keep_following(tx: &watch::Sender<Activity>) {
+    while super::file().is_some() {
+        follow(tx);
+        sleep(FOLLOW).await;
+    }
+    std::future::pending().await
+}
+
+async fn keep_showing(tx: &watch::Sender<Activity>) {
+    let mut rx = tx.subscribe();
+    follow(tx);
+    // Most players do not run Discord all day, so looking for it must cost next to nothing.
+    let mut wait = 15;
     loop {
-        if rx.has_changed().is_err() {
-            return;
-        }
-        while rx.borrow_and_update().payload().is_null() {
+        while rx.borrow_and_update().payload().is_none() {
             if rx.changed().await.is_err() {
                 return;
             }
         }
         if let Ok(Ok(stream)) = timeout(DEADLINE, connect()).await {
-            if session(stream, &mut rx).await.is_ok() {
-                warned = false;
+            let began = Instant::now();
+            if session(stream, tx).await.is_ok() {
+                wait = 15;
                 continue;
             }
+            // Discord closed, which is not the same as refusing the application at once.
+            if began.elapsed() > Duration::from_secs(60) {
+                wait = 15;
+            }
+        } else if rx.borrow().launch_id.is_some() && wait == 15 {
+            eprintln!("Discord was not found. M*st keeps looking.");
         }
-        if !warned {
-            eprintln!("Discord IPC unavailable. Retrying while presence is active.");
-            warned = true;
-        }
-        sleep(Duration::from_secs(15)).await;
+        sleep(Duration::from_secs(wait)).await;
+        wait = 60;
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        super::{tests::test_activity, Fields, Mode},
+        *,
+    };
 
     #[cfg(unix)]
     #[tokio::test]
@@ -213,17 +242,20 @@ mod tests {
     #[tokio::test]
     async fn discord_mock_handshake_presence_ping_and_clear() {
         let (mut server, client) = tokio::io::duplex(4096);
-        let (tx, mut rx) = watch::channel(Activity {
-            enabled: true,
-            default_id: Some(999),
-            app: Some(123),
-            details: "Fishing".into(),
-            large_image: "fish".into(),
-            party: (1, 2),
-            times: (789, 0),
-            ..Activity::default()
+        let (tx, _rx) = watch::channel(Activity {
+            own_id: Some(999),
+            script: Fields {
+                app: Some(123),
+                details: "Fishing".into(),
+                large_image: "fish".into(),
+                party: (1, 2),
+                times: (789, 0),
+                ..Fields::default()
+            },
+            ..test_activity(Mode::Game)
         });
-        let worker = tokio::spawn(async move { session(client, &mut rx).await });
+        let sender = tx.clone();
+        let worker = tokio::spawn(async move { session(client, &sender).await });
         timeout(Duration::from_secs(10), async {
             let (op, body) = read(&mut server).await.unwrap();
             assert_eq!(op, 0);
@@ -246,7 +278,8 @@ mod tests {
             );
             write(&mut server, 3, b"probe").await.unwrap();
             assert_eq!(read(&mut server).await.unwrap(), (4, b"probe".to_vec()));
-            tx.send_replace(Activity::default());
+            assert!(tx.borrow().reached);
+            tx.send_modify(|data| data.choose(Mode::Off));
             let (op, body) = read(&mut server).await.unwrap();
             assert_eq!(op, 1);
             let clear = serde_json::from_slice::<Value>(&body).unwrap();
@@ -255,6 +288,60 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn discord_may_answer_late() {
+        for mode in [Mode::App, Mode::Off] {
+            let (mut server, client) = tokio::io::duplex(4096);
+            let (tx, _rx) = watch::channel(Activity {
+                mist_id: Some(7),
+                ..test_activity(Mode::App)
+            });
+            let sender = tx.clone();
+            let worker = tokio::spawn(async move { session(client, &sender).await });
+            read(&mut server).await.unwrap();
+            sleep(Duration::from_secs(100)).await;
+            tx.send_modify(|data| data.choose(mode));
+            write(&mut server, 1, br#"{"evt":"READY"}"#).await.unwrap();
+            let status = timeout(Duration::from_secs(60), read(&mut server)).await.unwrap();
+            if mode == Mode::App {
+                assert_eq!(status.unwrap().0, 1);
+                worker.abort();
+            } else {
+                assert!(status.is_err());
+                worker.await.unwrap().unwrap();
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn every_open_game_follows_also_without_discord() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("discord-status");
+        super::super::tests::FILE_HERE.set(Some(path.clone()));
+        // No application, so nothing is sent to a Discord that runs on this computer.
+        let (tx, _rx) = watch::channel(Activity {
+            mist_id: None,
+            ..test_activity(Mode::Game)
+        });
+        let worker = tokio::spawn(run(tx.clone()));
+        for (name, mode) in [("off", Mode::Off), ("game", Mode::Game), ("app", Mode::App)] {
+            sleep(Duration::from_secs(1)).await;
+            std::fs::write(&path, name).unwrap();
+            sleep(FOLLOW).await;
+            assert_eq!(tx.borrow().mode, mode);
+        }
+        worker.abort();
+    }
+
+    #[test]
+    fn a_party_of_nobody_is_left_out() {
+        for (party, sent) in [((0, 4), false), ((1, 4), true)] {
+            let mut data = test_activity(Mode::Game);
+            data.game.party = party;
+            assert_eq!(data.payload().unwrap().1.get("party").is_some(), sent);
+        }
     }
 
     #[tokio::test]

@@ -30,9 +30,9 @@ restore configuration and permanent automation. You can also
 
 The graphical console lets you [review web links and share clipboard text](sharing.md).
 Trusted scripts can use [IRC](irc.md) with `--irc`,
-[Discord status](discord.md) once it is on in Preferences,
+[Discord status](discord.md) unless you limit it in Preferences,
 and [child processes](script-io.md#child-processes) with `--allow-spawn`.
-All three are off by default.
+IRC and child processes are off by default.
 
 Scripts can [add right-click actions to console selections](mouse.md)
 and [inspect version and memory usage](diagnostics.md).

@@ -148,6 +148,9 @@ pub(super) async fn wait(
                 Some(Command::Scrollback{request,reply}) => {
                     if let Input::Web(ui) = &*input { request.answer(ui,session,reply); }
                 }
+                Some(Command::Notepad{request,reply}) => {
+                    if !reply.is_closed() { let _ = reply.send(request.run(session)); }
+                }
                 Some(Command::Page{revision,to}) => screen::page(session,revision,to),
                 Some(Command::Latest{revision,name}) => screen::latest(session,revision,name.as_deref()),
                 Some(Command::StartupReconnect) if can_dial && !session.remote_echo => break Wake::Manual,

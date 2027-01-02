@@ -27,6 +27,7 @@ struct Mounts {
     lazy: HashMap<String, mud_package::LazyImages>,
     /// By `Package/file`. Only map_shaders.rs hands these out.
     shaders: HashMap<String, Shader>,
+    fonts: crate::package_fonts::Fonts,
 }
 
 #[derive(Clone)]
@@ -63,7 +64,12 @@ impl Art {
         for (file, data) in &package.files {
             self.mount_artwork(&package.name, file, data);
             self.mount_shader(&package.name, file, data);
+            self.mounts.write().unwrap().fonts.add(&package.name, file, data);
         }
+    }
+
+    pub fn fonts<T>(&self, read: impl FnOnce(&crate::package_fonts::Fonts) -> T) -> T {
+        read(&self.mounts.read().unwrap().fonts)
     }
 
     pub fn unmount(&self, package: &str) {
@@ -71,6 +77,7 @@ impl Art {
         let mut mounts = self.mounts.write().unwrap();
         mounts.generated.remove(&folder);
         mounts.lazy.remove(package);
+        mounts.fonts.remove(package);
         mounts.shaders.retain(|_, shader| shader.package != package);
         mounts
             .embedded

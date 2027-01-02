@@ -34,12 +34,12 @@ namespace Preferences {
     editorAuto:boolean; editorMin:number; editorApi:boolean;
     luaText:string; luaBackground:string; luaGutter:string; luaKeyword:string;
     luaString:string; luaNumber:string; luaCall:string; luaComment:string;
-    editorWrap:boolean; announcements:boolean; speechCaptions:boolean; reviewKey:"off"|"f7"|"ctrlf7"; reduceMotion:boolean; blink:boolean; iconSize:number; discord:boolean; discordId:string; focusOutline:boolean; shortcuts:boolean; menuKeys:Record<string,string>;
+    editorWrap:boolean; announcements:boolean; speechCaptions:boolean; reviewKey:"off"|"f7"|"ctrlf7"; reduceMotion:boolean; blink:boolean; iconSize:number; discordStatus:"off"|"app"|"game"; discordId:string; focusOutline:boolean; shortcuts:boolean; menuKeys:Record<string,string>;
     reader?:Speak.Settings;
   }
   const form = byId("display-form") as HTMLFormElement;
   const control = (key:string) => form.elements.namedItem(key) as HTMLInputElement;
-  const booleans = ["compactInput","inputGrow","f3Search","inputConsoleFont","avoidMap","routePreview","editorNumbers","editorSyntax","muteApi","muteGame","completion","selectHistory","unixEndings","ignoreGa","activity","notifications","alerts","autoClear","toolbar","menuBar","sendButton","passwordButton","editorWrap","announcements","reduceMotion","blink","discord","focusOutline","shortcuts"] as const;
+  const booleans = ["compactInput","inputGrow","f3Search","inputConsoleFont","avoidMap","routePreview","editorNumbers","editorSyntax","muteApi","muteGame","completion","selectHistory","unixEndings","ignoreGa","activity","notifications","alerts","autoClear","toolbar","menuBar","sendButton","passwordButton","editorWrap","announcements","reduceMotion","blink","focusOutline","shortcuts"] as const;
   const numbers = ["inputSize","inputRows","spacing","iconSize","editorSize","editorTab"] as const;
   const logging = ["logHtml","logTime"] as const;
   const families = {
@@ -608,6 +608,7 @@ namespace Preferences {
     control("webSearch").value = settings.webSearch ?? "off";
     control("logTemplate").value = settings.logTemplate || "";
     control("discordId").value = settings.discordId;
+    control("discordStatus").value = settings.discordStatus;
     for (const key of logging) control(key).value = String(settings[key] ?? "");
     loadAnsi(settings.ansi ?? []);
     for (const key of colors) setColor(key,settings[key] ?? "");
@@ -659,6 +660,7 @@ namespace Preferences {
     settings.webSearch = control("webSearch").value as Settings["webSearch"];
     settings.logTemplate = control("logTemplate").value;
     settings.discordId = control("discordId").value.trim();
+    settings.discordStatus = control("discordStatus").value as Settings["discordStatus"];
     for (const key of logging) settings[key] = control(key).value === "" ? null : control(key).value === "true";
     for (const key of colors) settings[key] = control(key).dataset.custom === "true" ? control(key).value : "";
     const panel = control("chatPanel").value as Settings["chatPanel"];

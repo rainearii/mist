@@ -478,7 +478,7 @@ pub fn snapshot_with_links(
         hidden.sort_unstable();
     }
     let (family, points) = windows.main_text_font();
-    json!({"hiddenWindows":hidden,"items":items,"appStyle":windows.app_style_sheet,"profileStyle":clip(&windows.profile_style_sheet, 64 * 1024),"mainFont":points,"main":main,"geometry":geometry,"borders":windows.frame_borders(),"borderColor":windows.border_color,"family":family,"mapBox":map_box})
+    json!({"hiddenWindows":hidden,"items":items,"appStyle":windows.app_style_sheet,"profileStyle":clip(&windows.profile_style_sheet, 64 * 1024),"mainFont":points,"main":main,"geometry":geometry,"borders":windows.frame_borders(),"borderColor":windows.border_color,"family":family,"fonts":[windows.fonts_added,windows.package_fonts],"mapBox":map_box})
 }
 
 #[cfg(test)]

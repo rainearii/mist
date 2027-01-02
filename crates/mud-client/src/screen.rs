@@ -254,6 +254,7 @@ pub fn publish_with_startup(
 ) {
     crate::window::flush(session);
     crate::chat_panel::update(session);
+    crate::discord::update(session);
     // Keep primary and secondary PNG IDs alive together, with one shared budget.
     let (chart, views) = {
         let mut frame = bridge.images.frame();
@@ -320,6 +321,7 @@ pub fn publish_with_startup(
     snapshot["builtInMap"] = json!(session.profile.config.borrow().switch("mistBuiltInMap"));
     snapshot["packageOffer"] = crate::offers::snapshot(session);
     snapshot["mapOffer"] = crate::offers::maps::snapshot(session);
+    snapshot["discordNote"] = json!(crate::discord::note_for_page(session));
     snapshot["mapDownload"] = json!(crate::offers::maps::available(session));
     // Set here because the literal above is at the macro's recursion limit.
     if let Some(tail) = tail {
